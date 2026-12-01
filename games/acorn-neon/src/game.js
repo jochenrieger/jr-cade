@@ -14,8 +14,8 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage may be full or blocked */ } },
   };
-  const de = n => Math.round(n).toLocaleString('de-DE');
-  const dec = (n, d) => n.toFixed(d == null ? 1 : d).replace('.', ',');
+  const num = n => Math.round(n).toLocaleString('en-US');
+  const dec = (n, d) => n.toFixed(d == null ? 1 : d);
   const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
   const view = $('view'), vg = view.getContext('2d');
@@ -96,7 +96,7 @@
     wake();
     shutter(() => begin(m, seed));
   }
-  function pause() { if (state === 'play') { setState('pause'); snd.roll(0, false); snd.hush(true); $('pauseInfo').textContent = 'Der Verschluss bleibt offen. ' + de(S.score) + ' Lux bisher.'; } }
+  function pause() { if (state === 'play') { setState('pause'); snd.roll(0, false); snd.hush(true); $('pauseInfo').textContent = 'The shutter stays open. ' + num(S.score) + ' Lux so far.'; } }
   function resume() { if (state === 'pause') { setState('play'); acc = 0; snd.hush(false); } }
   function finish() {
     if (state === 'developing' || state === 'print') return;
@@ -161,16 +161,16 @@
       if (!S) return;
       const t = S.limit ? Math.max(0, S.limit - S.time) : S.time;
       this.put('hudTime', clock(S.limit ? Math.ceil(t) : t));
-      this.put('hudScore', de(S.score));
+      this.put('hudScore', num(S.score));
       const mult = (1 + 0.25 * Math.min(S.chain, 8)) * (S.od > 0 ? 2 : 1);
-      this.put('hudChain', S.chain > 0 || S.od > 0 ? '×' + dec(mult, 2).replace(/,?0+$/, '') + (S.chain > 0 ? ' · Kette ' + S.chain : '') : '');
+      this.put('hudChain', S.chain > 0 || S.od > 0 ? '×' + dec(mult, 2).replace(/\.?0+$/, '') + (S.chain > 0 ? ' · Chain ' + S.chain : '') : '');
       const turns = $('hudTurns').children, done = Math.floor(S.time / Sc.BEAM_PERIOD);
       for (let i = 0; i < turns.length; i++) turns[i].classList.toggle('on', i < done);
       const pips = $('hudAcorns').querySelectorAll('.pips i');
       for (let i = 0; i < pips.length; i++) pips[i].classList.toggle('on', i < S.pips);
       const od = S.od > 0;
       $('hudAcorns').classList.toggle('drive', od);
-      this.put('hudAcornLabel', od ? 'Overdrive ' + dec(S.od) + ' s' : 'Eicheln');
+      this.put('hudAcornLabel', od ? 'Overdrive ' + dec(S.od) + ' s' : 'Acorns');
       if (od) $('hudOd').style.width = Math.min(100, S.od / Sim.OD_TIME * 100) + '%';
       const cue = S.c > 0.3 ? Sim.pumpCue(S) : 0, go = cue > 0.3 && S.c > 0.5;
       $('hudPump').style.width = Math.round(cue * 100) + '%';
@@ -180,9 +180,9 @@
       // one line of coaching until the player has shown each skill once
       const st = S.stats, tap = document.body.classList.contains('touch');
       let hint = '';
-      if (st.pumps < 2) hint = 'Juno pumpt von selbst. Mehr Schwung: ' + (tap ? 'PUMP' : 'Leertaste') + ' im Flat halten, in der Kurve loslassen';
-      else if (st.bestAir > 1.2 && st.flips + st.whips === 0) hint = tap ? 'In der Luft: ◀ oder ▶ für einen Flip, TAIL für den Tail Whip' : 'In der Luft: ← oder → für einen Flip, T für den Tail Whip';
-      else if (st.acorns === 0 && st.airs >= 4 && S.time > 14) hint = (tap ? '▲ ▼' : '↑ ↓') + ' wechseln die Spur zur Eichel';
+      if (st.pumps < 2) hint = 'Juno pumps a bit on her own. For more speed: hold ' + (tap ? 'PUMP' : 'Space') + ' on the flat, release in the curve';
+      else if (st.bestAir > 1.2 && st.flips + st.whips === 0) hint = tap ? 'In the air: ◀ or ▶ to flip, TAIL for a Tail Whip' : 'In the air: ← or → to flip, T for a Tail Whip';
+      else if (st.acorns === 0 && st.airs >= 4 && S.time > 14) hint = (tap ? '▲ ▼' : '↑ ↓') + ' switch lanes to grab the acorn';
       this.put('hudHint', hint);
     },
   };
@@ -231,7 +231,7 @@
     else if (e.type === 'acorn') {
       const a = Sc.proj(e.side * (Sim.WALL_X - 0.6), Sim.H_COPING + e.h, e.z, Q);
       stage.flare(a.x, a.y, Sc.GELS[e.gel].wheelA, 80 * a.k, 0.5); sparks(a.x, a.y, 26, Sc.GELS[e.gel].wheelA, 260, 0.7);
-      if (live) { snd.acorn(); hud.call('Eichel', 'Sicher landen', '', 1100); }
+      if (live) { snd.acorn(); hud.call('Acorn', 'Land it clean', '', 1100); }
     } else if (e.type === 'bank') {
       lastHeight = e.height;
       if (e.best && apexPose && apexId === e.airId) bestPose = apexPose;
@@ -242,14 +242,14 @@
       const tricks = e.items.filter(i => i.k !== 'air').map(i => i.label), air = e.items.find(i => i.k === 'air');
       if (e.gain > 0 && (tricks.length || e.height >= 1)) {
         const title = (tricks.length ? tricks.join(' + ') : air.label);
-        const note = e.result === 'clean' ? (e.perfect ? ' · perfekt gelandet' : '') + (e.mult > 1 ? ' · ×' + dec(e.mult, 2).replace(/,?0+$/, '') : '') : ' · wacklig: halbe Lux, weniger Tempo';
-        hud.call(title, '+' + de(e.gain) + ' Lux' + (tricks.length && air ? ' · ' + air.label : '') + note, e.result === 'clean' ? '' : 'bad', 1700);
+        const note = e.result === 'clean' ? (e.perfect ? ' · perfect landing' : '') + (e.mult > 1 ? ' · ×' + dec(e.mult, 2).replace(/\.?0+$/, '') : '') : ' · sketchy: half Lux, lost speed';
+        hud.call(title, '+' + num(e.gain) + ' Lux' + (tricks.length && air ? ' · ' + air.label : '') + note, e.result === 'clean' ? '' : 'bad', 1700);
       }
     } else if (e.type === 'bail') {
       cam.shake = 12; sparks(at.x, at.y, 30, '#ff5a3c', 260, 0.6);
-      if (live) { snd.bail(); hud.call('Sturz', e.reason === 'whip' ? 'Tail Whip kaum begonnen' : 'Flip zu weit weg von den Füßen', 'bad', 1700); }
-    } else if (e.type === 'overdrive') { if (live) hud.call('Overdrive', 'Doppelte Lux · ' + Sim.OD_TIME + ' Sekunden', 'drive', 2200); }
-    else if (e.type === 'chainLost') { if (live) hud.call('Kette gerissen', 'Die Kante nicht erreicht', 'bad', 1100); }
+      if (live) { snd.bail(); hud.call('Bail', e.reason === 'whip' ? 'Tail Whip barely started' : 'Flip came down off-axis', 'bad', 1700); }
+    } else if (e.type === 'overdrive') { if (live) hud.call('Overdrive', 'Double Lux · ' + Sim.OD_TIME + ' seconds', 'drive', 2200); }
+    else if (e.type === 'chainLost') { if (live) hud.call('Chain Broken', 'Came up short of the coping', 'bad', 1100); }
   }
 
   function tick() {
@@ -432,27 +432,27 @@
     // caption
     const count = store.get(KEY.count, 0) + 1, secs = Math.round(S.time), ink = '#211c1c', y0 = H + B;
     if (!TEST) store.set(KEY.count, count);
-    const date = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const date = new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
     g.fillStyle = ink; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.font = '64px Anton, Impact, sans-serif'; g.fillText('ACORN OVERDRIVE', B, y0 + 92);
     const tw = g.measureText('ACORN OVERDRIVE').width;
     g.font = '700 30px "Space Grotesk", sans-serif'; g.fillStyle = '#c2572b';
     g.fillText('N E O N   T R A I L S', B + tw + 34, y0 + 90);
     g.fillStyle = ink; g.font = '500 28px "Space Grotesk", sans-serif';
-    g.fillText('Kap Koralle · ' + date + ' · Belichtung ' + (mode === 'timed' ? '60 s' : 'Bulb ' + clock(secs)) + ' · f/8 · ISO 100', B, y0 + 142);
+    g.fillText('Cape Coral · ' + date + ' · Exposure ' + (mode === 'timed' ? '60 s' : 'Bulb ' + clock(secs)) + ' · f/8 · ISO 100', B, y0 + 142);
     g.textAlign = 'right';
-    g.font = '64px Anton, Impact, sans-serif'; g.fillText(de(S.score) + ' LUX', W + B, y0 + 92);
+    g.font = '64px Anton, Impact, sans-serif'; g.fillText(num(S.score) + ' LUX', W + B, y0 + 92);
     g.font = '500 28px "Space Grotesk", sans-serif';
-    g.fillText('Höchster Air ' + dec(st.bestAir) + ' m · ' + st.flips + (st.flips === 1 ? ' Flip' : ' Flips') + ' · ' + st.acorns + (st.acorns === 1 ? ' Eichel' : ' Eicheln') + ' · Nr. ' + String(count).padStart(3, '0'), W + B, y0 + 142);
+    g.fillText('Highest Air ' + dec(st.bestAir) + ' m · ' + st.flips + (st.flips === 1 ? ' Flip' : ' Flips') + ' · ' + st.acorns + (st.acorns === 1 ? ' Acorn' : ' Acorns') + ' · No. ' + String(count).padStart(3, '0'), W + B, y0 + 142);
     photo = c;
     // screen
     const paper = $('paper'); paper.textContent = ''; paper.appendChild(c);
     const best = store.get(KEY.best, {}), record = S.score > (best[mode] || 0) && S.score > 0;
     if (record && !TEST) { best[mode] = S.score; store.set(KEY.best, best); }
-    $('printKicker').textContent = record ? 'Neue Bestmarke' : mode === 'timed' ? 'Entwickelt · 60 s' : 'Entwickelt · Bulb ' + clock(secs);
-    $('printLux').textContent = de(S.score);
+    $('printKicker').textContent = record ? 'New Personal Best' : mode === 'timed' ? 'Developed · 60 s' : 'Developed · Bulb ' + clock(secs);
+    $('printLux').textContent = num(S.score);
     hof.offer();
-    const rows = [['Höchster Air', dec(st.bestAir) + ' m'], ['Flips', st.flips], ['Tail Whips', st.whips], ['Eicheln', st.acorns], ['Längste Kette', st.chainBest], ['Stürze', st.bails], ['Schnellste Fahrt', dec(st.topSpeed * 3.6, 0) + ' km/h']];
+    const rows = [['Highest Air', dec(st.bestAir) + ' m'], ['Flips', st.flips], ['Tail Whips', st.whips], ['Acorns', st.acorns], ['Best Chain', st.chainBest], ['Bails', st.bails], ['Top Speed', dec(st.topSpeed * 3.6, 0) + ' km/h']];
     $('printStats').innerHTML = rows.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('');
     if (!TEST) {
       const th = Sc.canvas(480, 270); th.getContext('2d').drawImage(c, B, B, W, H, 0, 0, 480, 270);
@@ -474,18 +474,18 @@
   // ---- menu ------------------------------------------------------------------------------------
   function renderMenu() {
     const best = store.get(KEY.best, {}), parts = [];
-    if (best.timed) parts.push('Bestmarke 60 s: ' + de(best.timed) + ' Lux');
-    if (best.bulb) parts.push('Bulb: ' + de(best.bulb) + ' Lux');
+    if (best.timed) parts.push('Best 60 s: ' + num(best.timed) + ' Lux');
+    if (best.bulb) parts.push('Bulb: ' + num(best.bulb) + ' Lux');
     $('menuBest').textContent = parts.join(' · ');
     const sheet = store.get(KEY.sheet, []);
     $('sheet').hidden = !sheet.length;
     $('sheetFrames').innerHTML = '';
     for (const f of sheet.slice(0, 4)) {
-      const fig = document.createElement('figure'), img = new Image(); img.src = f.img; img.alt = 'Aufnahme Nr. ' + f.nr;
-      const cap = document.createElement('figcaption'); cap.innerHTML = '<span>' + String(f.nr).padStart(3, '0') + '</span><span>' + de(f.lux) + ' Lux</span>';
+      const fig = document.createElement('figure'), img = new Image(); img.src = f.img; img.alt = 'Exposure No. ' + f.nr;
+      const cap = document.createElement('figcaption'); cap.innerHTML = '<span>' + String(f.nr).padStart(3, '0') + '</span><span>' + num(f.lux) + ' Lux</span>';
       fig.appendChild(img); fig.appendChild(cap); $('sheetFrames').appendChild(fig);
     }
-    $('btnSound').textContent = !snd.on ? 'Ton aus' : awake || TEST ? 'Ton an' : 'Ton starten'; $('btnSound').setAttribute('aria-pressed', String(snd.on));
+    $('btnSound').textContent = !snd.on ? 'Sound off' : awake || TEST ? 'Sound on' : 'Start sound'; $('btnSound').setAttribute('aria-pressed', String(snd.on));
   }
   function toggleSound() {
     if (!awake && snd.on && !TEST) { wake(); return; }      // the first press only lets the sound start
@@ -520,33 +520,33 @@
     send() {
       const id = this.runId;
       const name = $('hofName').value.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20).trim();
-      if (!name) { $('hofStatus').textContent = 'Bitte einen Namen eingeben.'; return; }
+      if (!name) { $('hofStatus').textContent = 'Please enter a name.'; return; }
       let client = store.get(KEY.client, '');
       if (!client) { client = (crypto.randomUUID ? crypto.randomUUID() : 'c' + Date.now() + '-' + Math.random().toString(36).slice(2)); store.set(KEY.client, client); }
       store.set(KEY.name, name);
       const st = S.stats;
-      $('hofSend').disabled = true; $('hofStatus').textContent = 'Wird eingetragen …';
+      $('hofSend').disabled = true; $('hofStatus').textContent = 'Submitting …';
       this.call('', { token: this.token, name, score: S.score, bestAir: Math.round(st.bestAir * 100) / 100, bestCombo: Math.min(S.score, st.bestBank), landed: st.airs, bails: st.bails, challenges: Math.min(st.acorns, st.airs), client })
         .then(r => {
           if (this.runId !== id) return;
           if (!r.ok) throw new Error(r.j.error || 'server');
           this.token = null; this.entries = r.j.entries; this.mine = r.j.id;
           $('hofForm').hidden = true;
-          $('hofStatus').textContent = r.j.rank <= 10 ? 'Platz ' + r.j.rank + ' in der Top Ten.' : 'Eingetragen auf Platz ' + r.j.rank + '. Für die Top Ten fehlt noch etwas.';
+          $('hofStatus').textContent = r.j.rank <= 10 ? '#' + r.j.rank + ' in the Top Ten!' : 'Recorded at #' + r.j.rank + '. Almost in the Top Ten!';
           if (r.j.rank <= 10) this.show();
         })
         .catch(err => {
           if (this.runId !== id) return;
           $('hofSend').disabled = false;
-          $('hofStatus').textContent = err.message === 'rate_limited' ? 'Zu viele Einträge. Bitte kurz warten.' : err.message === 'token_expired' ? 'Diese Aufnahme ist zu alt für einen Eintrag.' : 'Eintrag gerade nicht möglich.';
+          $('hofStatus').textContent = err.message === 'rate_limited' ? 'Too many submissions. Please wait a moment.' : err.message === 'token_expired' ? 'This exposure is too old to submit.' : 'Could not submit right now.';
         });
     },
     show() {
       const list = $('hofList'); list.textContent = '';
-      if (!this.entries.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Noch kein Eintrag. Die erste Aufnahme gehört dir.'; list.appendChild(li); }
+      if (!this.entries.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No entries yet. The first shot is yours.'; list.appendChild(li); }
       this.entries.forEach((e, i) => {
         const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), v = document.createElement('em');
-        b.textContent = i + 1; n.textContent = e.name; v.textContent = de(e.score) + ' Lux';
+        b.textContent = i + 1; n.textContent = e.name; v.textContent = num(e.score) + ' Lux';
         if (e.id === this.mine) li.className = 'me';
         li.append(b, n, v); list.appendChild(li);
       });

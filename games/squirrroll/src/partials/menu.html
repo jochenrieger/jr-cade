@@ -1,18 +1,18 @@
-<section id="menu" aria-label="squirrroll Hauptmenü">
+<section id="menu" aria-label="squirrroll main menu">
   <picture>
     <source media="(orientation:portrait) and (max-width:1000px)" width="1000" height="895" srcset="@@DATA(image/webp|assets/cover-portrait.webp)@@">
-    <img class="cover" width="1920" height="1080" src="@@DATA(image/webp|assets/cover.webp)@@" alt="Juno greift im Sprung nach ihrem Rollschuh. Im Morgenlicht leuchtet das Fenster der Backstube gegenüber.">
+    <img class="cover" width="1920" height="1080" src="@@DATA(image/webp|assets/cover.webp)@@" alt="Juno grabs her roller skate mid-air above sunlit rooftops. Across the alley, the bakery window glows in the dawn light.">
   </picture>
   <div class="station">
-    <p class="frequency">Eine Runde vor dem Frühstück?</p>
+    <p class="frequency">Up for a run before breakfast?</p>
     <h1><img width="542" height="208" src="@@DATA(image/svg+xml|assets/wordmark.svg)@@" alt="squirrroll"></h1>
-    <p class="story">Spiel dem Viertel den Morgen. Drüben knetet der Bäcker schon im Takt.</p>
-    <div class="mode-selector" role="group" aria-label="Spielmodus">
-      <button data-mode="tape" aria-pressed="true">Auf Sendung</button><button data-mode="bakery" aria-pressed="false">Backstube</button><button data-mode="session" aria-pressed="false">90 Sekunden</button><button data-mode="free" aria-pressed="false">Freifahrt</button><button data-mode="practice" aria-pressed="false">Grind üben</button>
+    <p class="story">Spin the morning across the neighborhood. Across the alley, the baker is already kneading on the beat.</p>
+    <div class="mode-selector" role="group" aria-label="Game mode">
+      <button data-mode="tape" aria-pressed="true">On Air</button><button data-mode="bakery" aria-pressed="false">Bakery</button><button data-mode="session" aria-pressed="false">90 Seconds</button><button data-mode="free" aria-pressed="false">Free Ride</button><button data-mode="practice" aria-pressed="false">Grind Drill</button>
     </div>
     <p id="modeNote"></p>
-    <button id="startBtn" class="primary" disabled><span>Die Rampe lädt…</span><i aria-hidden="true">▶</i></button>
-    <nav><button id="showTapePlan">Sendeplan</button><button id="howBtn">Steuerung</button><button id="settingsBtn">Mischpult</button><a class="arcade-back" href="@@VAR(ARCADE_HOME)@@">← @@VAR(SITE_NAME)@@</a></nav>
+    <button id="startBtn" class="primary" disabled><span>Loading the ramp…</span><i aria-hidden="true">▶</i></button>
+    <nav><button id="showTapePlan">Setlist</button><button id="howBtn">Controls</button><button id="settingsBtn">Mixer</button><a class="arcade-back" href="@@VAR(ARCADE_HOME)@@">← @@VAR(SITE_NAME)@@</a></nav>
     <p id="loadError" hidden role="alert"></p>
   </div>
 </section>

@@ -1,41 +1,41 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#03050f">
 <title>Acorn Overdrive · Neon Trails</title>
 <link rel="canonical" href="@@VAR(GAME_URL)@@">
-<meta name="description" content="Nachtsession am Kap Koralle: Junos Rollschuhe und ihr Schweif malen Licht in eine Langzeitbelichtung. Am Ende bleibt ein Foto.">
+<meta name="description" content="Night session at Cape Coral: Juno's skates and tail paint glowing light trails into a long exposure. When the shutter closes, you keep the photo.">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="de_DE">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="@@VAR(SITE_NAME)@@">
 <meta property="og:title" content="Acorn Overdrive · Neon Trails">
-<meta property="og:description" content="Nachtsession am Kap Koralle: Junos Rollschuhe und ihr Schweif malen Licht in eine Langzeitbelichtung. Am Ende bleibt ein Foto.">
+<meta property="og:description" content="Night session at Cape Coral: Juno's skates and tail paint glowing light trails into a long exposure. When the shutter closes, you keep the photo.">
 <meta property="og:url" content="@@VAR(GAME_URL)@@">
 <meta property="og:image" content="@@VAR(OG_IMAGE_URL)@@">
 <meta property="og:image:secure_url" content="@@VAR(OG_IMAGE_URL)@@">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Lichtspuren in allen Farben zeichnen eine Halfpipe am Meer nach. Juno fliegt über der Kante, dahinter stehen Mond und Leuchtturm. Links der Schriftzug Acorn Overdrive Neon Trails.">
+<meta property="og:image:alt" content="Multicolored light trails trace a coastal halfpipe at night. Juno flies above the coping with the moon and lighthouse behind her, beside the title Acorn Overdrive Neon Trails.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Acorn Overdrive · Neon Trails">
-<meta name="twitter:description" content="Nachtsession am Kap Koralle: Junos Rollschuhe und ihr Schweif malen Licht in eine Langzeitbelichtung. Am Ende bleibt ein Foto.">
+<meta name="twitter:description" content="Night session at Cape Coral: Juno's skates and tail paint glowing light trails into a long exposure. When the shutter closes, you keep the photo.">
 <meta name="twitter:image" content="@@VAR(OG_IMAGE_URL)@@">
-<meta name="twitter:image:alt" content="Lichtspuren in allen Farben zeichnen eine Halfpipe am Meer nach. Juno fliegt über der Kante, dahinter stehen Mond und Leuchtturm. Links der Schriftzug Acorn Overdrive Neon Trails.">
+<meta name="twitter:image:alt" content="Multicolored light trails trace a coastal halfpipe at night. Juno flies above the coping with the moon and lighthouse behind her, beside the title Acorn Overdrive Neon Trails.">
 <meta name="hall-of-fame-api" content="@@VAR(HALL_OF_FAME_API)@@">
 <link rel="icon" type="image/svg+xml" sizes="any" href="@@DATA(image/svg+xml|assets/acorn.svg)@@">
 <style>@@TEXT(src/styles.css)@@</style>
 </head>
 <body class="is-menu">
-<canvas id="view" role="img" aria-label="Halfpipe am Kap Koralle bei Nacht. Juno fährt auf Rollschuhen und hinterlässt Lichtspuren."></canvas>
+<canvas id="view" role="img" aria-label="Halfpipe at Cape Coral by night. Juno roller-skates across the ramp, leaving glowing light trails."></canvas>
 <div id="shutter" aria-hidden="true"><i></i><i></i></div>
 
 <div id="hud" hidden>
   <div class="hud-rec"><b class="rec-dot"></b><span id="hudMode">60 s</span><strong id="hudTime">1:00</strong><span class="turns" id="hudTurns" aria-hidden="true"></span></div>
   <div class="hud-lux"><span>Lux</span><strong id="hudScore">0</strong><em id="hudChain"></em></div>
   <div class="hud-call" id="hudCall" aria-live="polite"><strong></strong><span></span></div>
-  <div class="hud-acorns" id="hudAcorns"><span class="pips"><i></i><i></i><i></i></span><span class="label" id="hudAcornLabel">Eicheln</span><span class="od-bar"><b id="hudOd"></b></span></div>
-  <div class="hud-meter" id="hudMeter"><span>Schwung</span><i><b id="hudPump"></b></i><em id="hudHeight">0,0 m</em></div>
+  <div class="hud-acorns" id="hudAcorns"><span class="pips"><i></i><i></i><i></i></span><span class="label" id="hudAcornLabel">Acorns</span><span class="od-bar"><b id="hudOd"></b></span></div>
+  <div class="hud-meter" id="hudMeter"><span>Pump</span><i><b id="hudPump"></b></i><em id="hudHeight">0.0 m</em></div>
   <p class="hud-hint" id="hudHint"></p>
   <button class="hud-pause" id="btnPause" type="button" aria-label="Pause">II</button>
 </div>
@@ -43,69 +43,69 @@
 <main id="menu">
   <div class="title">
     <a class="arcade-back" href="@@VAR(ARCADE_HOME)@@">← @@VAR(SITE_NAME)@@</a>
-    <p class="kicker">Kap Koralle · Nachtsession</p>
+    <p class="kicker">Cape Coral · Night Session</p>
     <h1><span class="t1">Acorn Overdrive</span><span class="t2">Neon Trails</span></h1>
     <svg class="streak" viewBox="0 0 520 44" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#ffb44a"/><stop offset=".4" stop-color="#ff4f8b"/><stop offset=".75" stop-color="#8f7bff"/><stop offset="1" stop-color="#3df0d0"/></linearGradient></defs><path d="M4 12 C 70 12 96 38 170 38 S 270 6 350 6 S 440 30 516 30" fill="none" stroke="url(#sg)" stroke-width="3" stroke-linecap="round"/></svg>
-    <p class="lead">Die Kamera steht, der Verschluss ist offen. Junos Rollen und ihr Schweif malen Licht in die Nacht. Am Ende bleibt ein Foto.</p>
+    <p class="lead">The camera is set, the shutter is open. Juno's wheels and tail paint light into the night. At the end, you keep the photo.</p>
     <div class="actions">
-      <button class="btn primary" id="btnTimed" type="button"><b>60 Sekunden belichten</b><span>Sechs Umläufe des Leuchtturms</span></button>
-      <button class="btn" id="btnBulb" type="button"><b>Bulb</b><span>Offen, solange du willst</span></button>
-      <div class="row"><button class="btn small" id="btnHelp" type="button">Steuerung</button><button class="btn small" id="btnTop" type="button" hidden>Top Ten</button><button class="btn small" id="btnSound" type="button" aria-pressed="true">Ton an</button></div>
+      <button class="btn primary" id="btnTimed" type="button"><b>60-Second Exposure</b><span>Six sweeps of the lighthouse</span></button>
+      <button class="btn" id="btnBulb" type="button"><b>Bulb</b><span>Open as long as you want</span></button>
+      <div class="row"><button class="btn small" id="btnHelp" type="button">Controls</button><button class="btn small" id="btnTop" type="button" hidden>Top Ten</button><button class="btn small" id="btnSound" type="button" aria-pressed="true">Sound on</button></div>
     </div>
     <p class="best" id="menuBest"></p>
   </div>
-  <aside class="sheet" id="sheet" hidden><h2>Kontaktbogen</h2><div class="frames" id="sheetFrames"></div></aside>
+  <aside class="sheet" id="sheet" hidden><h2>Contact Sheet</h2><div class="frames" id="sheetFrames"></div></aside>
 </main>
 
-<section id="help" class="modal-wrap" hidden aria-label="Steuerung"><div class="modal">
-  <h2>Steuerung</h2>
+<section id="help" class="modal-wrap" hidden aria-label="Controls"><div class="modal">
+  <h2>Controls</h2>
   <ul class="keys">
-    <li><span class="k"><kbd>Leertaste</kbd></span><div><b>Ducken und aufstehen.</b> Juno pumpt von selbst ein wenig. Für mehr Schwung im Flat ducken und in der Kurve loslassen: Aufstehen in der Kurve gibt Schwung. In der Luft dreht Juno geduckt schneller.</div></li>
-    <li><span class="k"><kbd>←</kbd><kbd>→</kbd></span><div><b>Flip.</b> In der Luft drücken: Juno dreht um die Coping-Achse. Loslassen bremst die Drehung, sie richtet sich zur Wand aus. Am Boden schieben die Pfeile an. Ein Pfeil, der vom Anschieben noch gehalten ist, startet keinen Flip.</div></li>
-    <li><span class="k"><kbd>T</kbd></span><div><b>Tail Whip.</b> Der Schweif malt einen Kreis. Vor der Landung muss er fertig sein.</div></li>
-    <li><span class="k"><kbd>↑</kbd><kbd>↓</kbd></span><div><b>Spur.</b> Nach hinten oder nach vorn carven, um die Eichel über der Kante zu treffen.</div></li>
+    <li><span class="k"><kbd>Space</kbd></span><div><b>Crouch and stand up.</b> Juno pumps a little on her own. For real speed, crouch on the flat and release in the curve: standing up in the curve builds speed. In the air, crouching tucks Juno so she spins faster.</div></li>
+    <li><span class="k"><kbd>←</kbd><kbd>→</kbd></span><div><b>Flip.</b> Press in the air to flip around the coping axis. Release to slow the spin and line up with the wall. On the ground, the arrows push off. An arrow still held from pushing won't start a flip.</div></li>
+    <li><span class="k"><kbd>T</kbd></span><div><b>Tail Whip.</b> Her tail paints a circle of light. Finish it before landing.</div></li>
+    <li><span class="k"><kbd>↑</kbd><kbd>↓</kbd></span><div><b>Lane.</b> Carve deeper or closer to line up with the acorn above the lip.</div></li>
   </ul>
-  <details><summary>Punkte, Eicheln und Overdrive</summary>
-    <p>Alles zählt erst nach einer sicheren Landung. Ein Air bringt 100 Lux pro Meter, ein Flip 500, ein doppelter 1500, ein dreifacher 3000. Der erste Tail Whip bringt 300, der zweite 200. Jede saubere Landung verlängert die Kette um ein Viertel bis ×3. Eine wacklige Landung steht, bringt aber nur halbe Lux und kostet Tempo, umso mehr, je schiefer sie ist. Die Kette bleibt, wächst aber nicht. Ein sauber gelandeter Flip mit den Füßen genau zur Wand zählt als perfekt und bringt ein Viertel mehr.</p>
-    <p>Drei sicher gelandete Eicheln zünden den Overdrive: zwölf Sekunden doppelte Lux und Licht in allen Farben. Jede Eichel wechselt die Farbe der Spur.</p>
+  <details><summary>Points, Acorns, and Overdrive</summary>
+    <p>Nothing banks until you land cleanly. Air scores 100 Lux per meter, a flip scores 500, a double 1,500, and a triple 3,000. The first Tail Whip scores 300, the second 200. Every clean landing extends your chain by a quarter up to ×3. A shaky landing still stands, but pays half Lux and costs speed depending on how far off you were. Your chain stays intact, but doesn't grow. A clean flip with your wheels aligned to the wall counts as perfect for a 25% bonus.</p>
+    <p>Three safely landed acorns trigger Overdrive: twelve seconds of double Lux and full-spectrum light trails. Every acorn shifts your trail color.</p>
   </details>
-  <details><summary>Schwung holen</summary>
-    <p>Die Kurve ist ein Pendel mit veränderlicher Länge. Wer in der Kurve aufsteht, wird schneller. Wer sich dort duckt, wird langsamer. Im Flat, an der Wand und in der Luft kostet Ducken nichts. Bei hohem Tempo drückt die Fliehkraft so stark, dass Juno erst weiter oben in der Kurve aufstehen kann. Die Anzeige Schwung leuchtet, wenn es sich lohnt.</p>
+  <details><summary>How Pumping Works</summary>
+    <p>The transition acts like a variable-length pendulum. Standing up in the curve adds speed; crouching there costs speed. On the flat, vertical wall, and in the air, crouching is free. At high speed, centrifugal load pushes down hard, so Juno can only extend higher up the transition. The Pump meter lights up when standing pays off.</p>
   </details>
-  <details><summary>Weitere Tasten</summary><p><kbd>P</kbd> oder <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton · <kbd>Enter</kbd> neue Aufnahme</p></details>
-  <button class="btn primary" id="btnHelpClose" type="button"><b>Verstanden</b></button>
+  <details><summary>More Keys</summary><p><kbd>P</kbd> or <kbd>Esc</kbd> Pause · <kbd>M</kbd> Sound · <kbd>Enter</kbd> New exposure</p></details>
+  <button class="btn primary" id="btnHelpClose" type="button"><b>Got it</b></button>
 </div></section>
 
 <section id="top" class="modal-wrap" hidden aria-label="Top Ten"><div class="modal narrow wide">
-  <h2>Top Ten</h2><p class="muted">60 Sekunden · alle Spieler. Gespeichert werden Name, Lux und die Eckdaten der Session, keine Fotos.</p>
+  <h2>Top Ten</h2><p class="muted">60 seconds · all players. Only your name, Lux score, and session stats are stored, never photos.</p>
   <ol class="hof-list" id="hofList"></ol>
-  <button class="btn primary" id="btnTopClose" type="button"><b>Schließen</b></button>
+  <button class="btn primary" id="btnTopClose" type="button"><b>Close</b></button>
 </div></section>
 
 <section id="pause" class="modal-wrap" hidden aria-label="Pause"><div class="modal narrow">
-  <h2>Pause</h2><p class="muted" id="pauseInfo">Der Verschluss bleibt offen.</p>
-  <button class="btn primary" id="btnResume" type="button"><b>Weiterfahren</b></button>
-  <button class="btn" id="btnClose" type="button"><b>Verschluss schließen</b><span>Foto jetzt entwickeln</span></button>
-  <button class="btn" id="btnRestart" type="button"><b>Neue Aufnahme</b></button>
-  <div class="row"><button class="btn small" id="btnPauseHelp" type="button">Steuerung</button><button class="btn small" id="btnMenu" type="button">Menü</button></div>
+  <h2>Paused</h2><p class="muted" id="pauseInfo">The shutter stays open.</p>
+  <button class="btn primary" id="btnResume" type="button"><b>Keep Skating</b></button>
+  <button class="btn" id="btnClose" type="button"><b>Close Shutter</b><span>Develop photo now</span></button>
+  <button class="btn" id="btnRestart" type="button"><b>New Exposure</b></button>
+  <div class="row"><button class="btn small" id="btnPauseHelp" type="button">Controls</button><button class="btn small" id="btnMenu" type="button">Menu</button></div>
 </div></section>
 
-<section id="print" hidden aria-label="Dein Foto">
+<section id="print" hidden aria-label="Your Photo">
   <figure class="paper" id="paper"></figure>
   <div class="print-side">
-    <p class="kicker" id="printKicker">Entwickelt</p>
+    <p class="kicker" id="printKicker">Developed</p>
     <strong class="print-lux" id="printLux">0</strong><span class="print-unit">Lux</span>
     <dl class="stats" id="printStats"></dl>
-    <form class="hof-form" id="hofForm" hidden><label for="hofName">Dein Name für die Top Ten</label><div class="row"><input id="hofName" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Name"><button class="btn small" id="hofSend" type="submit">Eintragen</button></div></form>
+    <form class="hof-form" id="hofForm" hidden><label for="hofName">Your name for the Top Ten</label><div class="row"><input id="hofName" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Name"><button class="btn small" id="hofSend" type="submit">Submit</button></div></form>
     <p class="hof-status" id="hofStatus" aria-live="polite"></p>
-    <button class="btn primary" id="btnAgain" type="button"><b>Noch eine Aufnahme</b></button>
-    <button class="btn" id="btnSave" type="button"><b>Foto speichern</b><span>PNG, 2560 × 1620</span></button>
-    <button class="btn small" id="btnPrintMenu" type="button">Menü</button>
+    <button class="btn primary" id="btnAgain" type="button"><b>Take Another Shot</b></button>
+    <button class="btn" id="btnSave" type="button"><b>Save Photo</b><span>PNG, 2560 × 1620</span></button>
+    <button class="btn small" id="btnPrintMenu" type="button">Menu</button>
   </div>
 </section>
 
 <div id="touch" hidden>
-  <div class="pad"><button data-k="up" type="button" aria-label="Spur nach hinten">▲</button><button data-k="left" type="button" aria-label="Links drehen">◀</button><button data-k="right" type="button" aria-label="Rechts drehen">▶</button><button data-k="down" type="button" aria-label="Spur nach vorn">▼</button></div>
+  <div class="pad"><button data-k="up" type="button" aria-label="Back lane">▲</button><button data-k="left" type="button" aria-label="Spin left">◀</button><button data-k="right" type="button" aria-label="Spin right">▶</button><button data-k="down" type="button" aria-label="Front lane">▼</button></div>
   <div class="acts"><button data-k="tail" type="button" class="tail">TAIL</button><button data-k="pump" type="button" class="pump" id="touchPump">PUMP</button></div>
 </div>
 

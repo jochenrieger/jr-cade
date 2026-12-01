@@ -2,6 +2,8 @@
 
 An open-source HTML5 browser game arcade. Every game compiles with Python's standard library alone into a single self-contained, offline-ready HTML file with embedded assets, fonts, and Web Audio synthesis — zero runtime dependencies, zero CDN calls.
 
+> **A quick note before you drop in:** I'm a passionate developer and AI engineer — and an equally passionate rollerskater — not a professional game developer. `jr-cade` is a personal playground where I bring those two worlds together and experiment with what's possible when building small, fun browser games with AI, purely for the joy of tinkering and without any expectation of shipping studio-grade games. Grab your keyboard (or thumbs) and have fun!
+
 Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
 
 ## Launch Lineup — The Juno Trilogy
@@ -9,7 +11,7 @@ Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
 | Episode | Game | Style | Docs |
 | --- | --- | --- | --- |
 | 01 | **squirrroll** | 3D rooftop vert halfpipe, live layered 97.3 FM pirate-radio synth mix, bakery rabbit across the alley | [README](games/squirrroll/README.md) · [Physics](games/squirrroll/docs/PHYSICS.md) |
-| 02 | **Acorn Overdrive** | 3D coastal arcade halfpipe at Kap Koralle, rounded quad-skate visuals, Brandungsbar rabbit | [README](games/acorn-overdrive/README.md) · [Physics](games/acorn-overdrive/docs/PHYSICS.md) |
+| 02 | **Acorn Overdrive** | 3D coastal arcade halfpipe at Cape Coral, rounded quad-skate visuals, Surf Bar rabbit | [README](games/acorn-overdrive/README.md) · [Physics](games/acorn-overdrive/docs/PHYSICS.md) |
 | 03 | **Acorn Overdrive · Neon Trails** | 2D long-exposure night canvas where Juno's skates, lamp, and tail paint a photo | [README](games/acorn-neon/README.md) · [Physics](games/acorn-neon/docs/PHYSICS.md) |
 
 ## Quick Start

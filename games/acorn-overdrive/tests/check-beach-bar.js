@@ -25,7 +25,7 @@
   const audioChecks=[];
   const atRightLip=()=>p.s>L-.25&&p.s<L&&p.u>0;
   const safe=()=>!p.air&&!p.bail&&!p.hop&&!p.coping&&!p.pendingContact;
-  const bartender=g.scene.getObjectByName('Brandungsbar bartender');
+  const bartender=g.scene.getObjectByName('Surf Bar bartender');
   function finishRecording(trick){
     const ctx=new OfflineAudioContext(2,96000,24000),stereo=ctx.createChannelMerger(2);
     stereo.connect(ctx.destination);
@@ -102,7 +102,7 @@
     until(()=>p.landed>landedBeforeWhip,'the Whip landing');
     checks.pourAtBank=p.lastBank?.type==='air'&&feedPose()==='pour'&&earned('pour')&&earned('shake');
     finishRecording('Tail Whip');
-    checks.bothServed=el('beachBarReply').textContent.includes('Beide Drinks');
+    checks.bothServed=el('beachBarReply').textContent.includes('Both drinks');
     click('pauseBtn');click('quitBtn');
     const cassette=el('beachBarCassette');
     checks.bothOnCassette=g.state==='results'&&!cassette.hidden&&
@@ -110,7 +110,7 @@
     click('againBtn');
     checks.cleanReplay=g.state==='playing'&&p.landed===0&&feedPose()==='waiting'&&g.broadcastLayers()===1;
     click('pauseBtn');click('quitBtn');
-    checks.freshBarHasNoDrinks=el('beachBarCassette').hidden&&el('resultTitle').textContent==='Barbesuch beendet';
+    checks.freshBarHasNoDrinks=el('beachBarCassette').hidden&&el('resultTitle').textContent==='Bar visit ended';
     click('menuBtn');
 
     // The broadcast opens with Kick. Both bar reactions already work on that channel.
@@ -163,7 +163,7 @@
         fresh.getElementById('timer').textContent==='∞'&&fresh.getElementById('results').hidden;
       fresh.getElementById('pauseBtn').click();
       fresh.getElementById('quitBtn').click();
-      checks.freeEndsByChoice=ride.state==='results'&&fresh.getElementById('resultTitle').textContent==='Deine Freifahrt';
+      checks.freeEndsByChoice=ride.state==='results'&&fresh.getElementById('resultTitle').textContent==='Your Free Ride';
       fresh.getElementById('menuBtn').click();
       fresh.querySelector('[data-mode=beachBar]').click();
       fresh.getElementById('showTapePlan').click();

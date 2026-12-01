@@ -6,7 +6,7 @@
   checks.menuFirst = t.state === 'menu' && !$('menu').hidden && $('hud').hidden;
   t.start('timed', 11);
   checks.hudShown = t.state === 'play' && !$('hud').hidden && $('menu').hidden;
-  checks.hintAtStart = /loslassen/.test($('hudHint').textContent);
+  checks.hintAtStart = /release/i.test($('hudHint').textContent);
   const half = t.run(30);
   checks.playing = half.state === 'play' && half.score > 0 && half.stats.airs > 3;
   checks.hudScore = $('hudScore').textContent.replace(/\D/g, '') === String(half.score);
@@ -31,6 +31,6 @@
   checks.storageUntouched = JSON.stringify(Object.keys(localStorage).filter(k => k.startsWith('acorn-neon')).sort()) === before;
   $('btnPrintMenu').click();
   checks.backToMenu = t.state === 'menu' && !$('menu').hidden;
-  checks.germanCopy = !/[—]/.test(document.body.innerText) && /Verschluss/.test($('menu').innerText);
+  checks.englishCopy = !/[—]/.test(document.body.innerText) && /shutter/i.test($('menu').innerText);
   return JSON.stringify({ allPass: checks, score: end.score, stats: end.stats });
 })()

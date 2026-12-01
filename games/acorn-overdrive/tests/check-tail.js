@@ -34,7 +34,7 @@
  tap('KeyT');step(24);
  g.updateHUD();
  out.whipPhase=p.tailTrick?.kind==='whip'&&Math.abs(p.tailTrick.phase-.5)<1e-8
-  &&p.base===100&&p.score===0&&text('trickName').includes('Tail Whip…')&&text('landing').includes('TRICK LÄUFT');
+  &&p.base===100&&p.score===0&&text('trickName').includes('Tail Whip…')&&text('landing').includes('TRICK IN PROGRESS');
  const active=p.tailTrick;tap('KeyT');
  out.secondTapCannotRestart=p.tailTrick===active;
  g.setState('paused');const frozen=JSON.stringify(p);tap('KeyT');step(100);g.render(0);
@@ -58,7 +58,7 @@
   out['rotorDirection'+side]=p.tailTrick?.kind==='rotor'&&p.tailTrick.direction===side;
   step(42);g.updateHUD();
   out['rotorCompletes'+side]=p.tailDone==='rotor'&&!p.tailTrick&&p.spinTotal===180&&p.score===0
-   &&text('trickName').includes('Tail Rotor')&&text('landing').includes('BEREIT');
+   &&text('trickName').includes('Tail Rotor')&&text('landing').includes('READY');
   finishAir();
   out['rotorGrabBank'+side]=p.landed===1&&p.combo===1&&!p.bail&&g.isFakie()
    &&p.stale['180° + Safety Grab + Tail Rotor']===1&&p.score===Math.round(p.base+Math.floor(p.apex*85));
@@ -83,11 +83,11 @@
   until(()=>p.vy<0&&g.remainingAir()<=seconds);
   const cue=g.rideTiming(),time=g.remainingAir();
   tap('Space');g.updateHUD();
-  const braced=text('timingAction')==='Schwanz in Position'&&!document.getElementById('timingCue').hidden;
+  const braced=text('timingAction')==='Tail braced'&&!document.getElementById('timingCue').hidden;
   if(holdGrab)key('keydown','KeyS');
   finishAir();g.updateHUD();
   if(holdGrab)key('keyup','KeyS');
-  return {cue,time,braced,hit:text('timingAction')==='Mit Schwanz abgefedert',flow:p.landingFlow,
+  return {cue,time,braced,hit:text('timingAction')==='Tail cushioned landing',flow:p.landingFlow,
    retention:Math.abs(p.u/p.vy),apex:p.apex,score:p.score,bail:p.bails};
  }
  for(const side of [-1,1]){
@@ -157,7 +157,7 @@
  key('keydown','KeyS');until(()=>p.grabDone);key('keyup','KeyS');until(()=>p.tailDone==='rotor');
  out.sessionPairAwaitsContact=p.challengeIndex===1;
  finishAir();key('keyup','Space');g.updateHUD();
- out.twoWallTailChallenge=p.challengeIndex===2&&p.bails===0&&text('challenge').includes('Liu Kang')&&text('trickSub').includes('Aufgabe +1000');
+ out.twoWallTailChallenge=p.challengeIndex===2&&p.bails===0&&text('challenge').includes('Liu Kang')&&text('trickSub').includes('Goal +1000');
  g.finish();
  out.sessionResultCountsTailGoals=text('resultNote').includes('2 / 10');
 

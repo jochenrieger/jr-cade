@@ -1,72 +1,72 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#16181a">
 <title>Acorn Overdrive</title>
 <link rel="canonical" href="@@VAR(GAME_URL)@@">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="de_DE">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="@@VAR(SITE_NAME)@@">
 <meta property="og:title" content="Acorn Overdrive">
-<meta property="og:description" content="Mit Juno in die Halfpipe von Kap Koralle: Hol Schwung, lande Tricks und misch deinen Soundtrack.">
+<meta property="og:description" content="Drop into the coastal halfpipe at Cape Coral with Juno: build speed, land tricks, and mix your soundtrack by the sea.">
 <meta property="og:url" content="@@VAR(GAME_URL)@@">
 <meta property="og:image" content="@@VAR(OG_IMAGE_URL)@@">
 <meta property="og:image:secure_url" content="@@VAR(OG_IMAGE_URL)@@">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Juno greift im Sprung nach ihrem Rollschuh. Hinter ihr liegen die blaue Küste von Kap Koralle und der goldene Schriftzug Acorn Overdrive.">
+<meta property="og:image:alt" content="Juno grabs her roller skate mid-air above the coastal halfpipe at Cape Coral, with the sunlit ocean and golden Acorn Overdrive wordmark behind her.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Acorn Overdrive">
-<meta name="twitter:description" content="Mit Juno in die Halfpipe von Kap Koralle: Hol Schwung, lande Tricks und misch deinen Soundtrack.">
+<meta name="twitter:description" content="Drop into the coastal halfpipe at Cape Coral with Juno: build speed, land tricks, and mix your soundtrack by the sea.">
 <meta name="twitter:image" content="@@VAR(OG_IMAGE_URL)@@">
-<meta name="twitter:image:alt" content="Juno greift im Sprung nach ihrem Rollschuh. Hinter ihr liegen die blaue Küste von Kap Koralle und der goldene Schriftzug Acorn Overdrive.">
+<meta name="twitter:image:alt" content="Juno grabs her roller skate mid-air above the coastal halfpipe at Cape Coral, with the sunlit ocean and golden Acorn Overdrive wordmark behind her.">
 <link rel="icon" type="image/svg+xml" sizes="any" href="@@DATA(image/svg+xml|assets/acorn.svg)@@">
-<meta name="description" content="Junos Küsten-Halfpipe in 16-Bit-Farben. Hol Schwung, lande Tricks und misch deinen Soundtrack. Ein Halfpipe-Spiel für Tastatur und Touch.">
+<meta name="description" content="Juno's coastal halfpipe in bright 16-bit colors. Build speed, land tricks, and mix your soundtrack at Cape Coral. A 3D halfpipe game for keyboard and touch.">
 <style>@@TEXT(src/styles.css)@@</style>
 </head>
 <body>
 <div id="cabinet">
-<header><div class="brand">97.3<span>FM</span></div><span class="edition">Küstenfunk</span><div class="header-right"><button id="recordBtn" class="icon" aria-pressed="false" title="Bis zu 20 Sekunden Spielvideo mit Spielton aufnehmen" hidden>● Clip</button><button id="photoBtn" hidden class="icon" title="Session-Foto als PNG speichern">↓ Foto</button><button id="headerHelp" class="icon" aria-label="Steuerung erklären">? Hilfe</button><button hidden id="cameraBtn" class="icon" aria-label="Kamera wechseln" title="Kamera (K)">CAM</button><button id="pauseBtn" class="icon" aria-label="Spiel pausieren" title="Pause (Esc)" hidden>Ⅱ</button></div></header>
+<header><div class="brand">97.3<span>FM</span></div><span class="edition">Coastal Radio</span><div class="header-right"><button id="recordBtn" class="icon" aria-pressed="false" title="Record up to 20 seconds of gameplay video with audio" hidden>● Clip</button><button id="photoBtn" hidden class="icon" title="Save session photo as PNG">↓ Photo</button><button id="headerHelp" class="icon" aria-label="Show controls">? Controls</button><button hidden id="cameraBtn" class="icon" aria-label="Switch camera" title="Camera (K)">CAM</button><button id="pauseBtn" class="icon" aria-label="Pause game" title="Pause (Esc)" hidden>Ⅱ</button></div></header>
 <main id="stage">
-<div id="copingHint" hidden aria-live="polite"></div><div id="balanceMeter" hidden role="meter" aria-label="Grind-Balance" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><i id="balanceNeedle"></i></div><canvas id="world" aria-label="Küsten-Halfpipe von Kap Koralle"></canvas>
+<div id="copingHint" hidden aria-live="polite"></div><div id="balanceMeter" hidden role="meter" aria-label="Grind balance" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><i id="balanceNeedle"></i></div><canvas id="world" aria-label="Coastal halfpipe at Cape Coral"></canvas>
 @@TEXT(src/partials/menu.html)@@
 
 <div id="hud" hidden>
 <figure id="beachBarFeed" hidden data-pose="waiting">
   <canvas id="beachBarCanvas" aria-hidden="true"></canvas>
-  <figcaption><small>Hörerpost · Brandungsbar</small><strong id="beachBarReply" role="status"></strong></figcaption>
+  <figcaption><small>Listener Request · Surf Bar</small><strong id="beachBarReply" role="status"></strong></figcaption>
 </figure>
-<div class="hud-top"><div><div class="hud-score"><div class="hud-label"><span>DEINE PUNKTE</span><span id="multiplier">×1</span></div><div id="score" class="score-number">000000</div></div><section id="tapeSlate" aria-label="Aktueller Sendekanal" hidden>
+<div class="hud-top"><div><div class="hud-score"><div class="hud-label"><span>YOUR SCORE</span><span id="multiplier">×1</span></div><div id="score" class="score-number">000000</div></div><section id="tapeSlate" aria-label="Current broadcast channel" hidden>
       <div class="slate-head"><span id="cutNumber"></span><span id="takeNumber"></span></div>
       <h2 id="cutTitle"></h2><div id="cutObjective" aria-live="polite"></div>
-      <p id="cutHint"></p><div id="broadcastLayers" role="group" aria-label="Sendekanäle"><span data-layer="kick">Kick</span><span data-layer="bass">Bass</span><span data-layer="melody">Melodie</span></div>
-    </section><div id="challenge">□ Lande einen Liu Kang · +500</div><div id="crewLine">◎ Crew-Line 1 · lande im türkisen Ring +750</div></div><div class="hud-time"><strong id="timer">∞</strong><small id="runType">FREIFAHRT</small></div></div><div id="trickReadout"><div id="trickName"></div><div id="trickPoints"></div><div id="trickSub"></div></div><div id="landing" hidden>● BEREIT ZUM LANDEN</div><div id="timingCue" hidden><strong id="timingAction"></strong><div class="timing-track"><b></b></div></div><div id="coach">Bergab drücken, über den Boden halten, bergauf lösen</div><div class="hud-bottom"><div class="telemetry"><div><strong id="speed">0.0</strong>KM/H</div><div><strong id="height">0.0</strong>M ÜBER COPING</div></div><div class="pump-panel"><div class="pump-label"><span id="pumpLabel">SPACE · PUMP</span><span id="specialLabel">SPECIAL</span></div><div class="meter"><i id="specialFill"></i></div></div></div></div>
+      <p id="cutHint"></p><div id="broadcastLayers" role="group" aria-label="Broadcast channels"><span data-layer="kick">Kick</span><span data-layer="bass">Bass</span><span data-layer="melody">Melody</span></div>
+    </section><div id="challenge">□ Land a Liu Kang · +500</div><div id="crewLine">◎ Crew Line 1 · land in the cyan ring +750</div></div><div class="hud-time"><strong id="timer">∞</strong><small id="runType">FREE RIDE</small></div></div><div id="trickReadout"><div id="trickName"></div><div id="trickPoints"></div><div id="trickSub"></div></div><div id="landing" hidden>● READY TO LAND</div><div id="timingCue" hidden><strong id="timingAction"></strong><div class="timing-track"><b></b></div></div><div id="coach">Press downhill, hold across the flat, release climbing up</div><div class="hud-bottom"><div class="telemetry"><div><strong id="speed">0.0</strong>KM/H</div><div><strong id="height">0.0</strong>M ABOVE COPING</div></div><div class="pump-panel"><div class="pump-label"><span id="pumpLabel">SPACE · PUMP</span><span id="specialLabel">SPECIAL</span></div><div class="meter"><i id="specialFill"></i></div></div></div></div>
 <div id="bailFlash"></div>
-<div id="outro" hidden aria-live="polite"><p class="outro-eyebrow">ZEIT IST UM · DEINE SESSION</p><div id="outroScore" class="outro-score">000000</div><p id="outroSub" class="outro-sub"></p></div>
+<div id="outro" hidden aria-live="polite"><p class="outro-eyebrow">TIME'S UP · YOUR SESSION</p><div id="outroScore" class="outro-score">000000</div><p id="outroSub" class="outro-sub"></p></div>
 <dialog id="tapePlan" aria-labelledby="planTitle">
   <div class="tape-sleeve">
-    <h2 id="planTitle">Der Sendeplan</h2>
+    <h2 id="planTitle">Broadcast Setlist</h2>
     <ol id="shotList"></ol>
     <dl id="drinkList" hidden>
-      <dt>Shaker · Hand Tap</dt><dd>Tippe D / HAND kurz vor der Kante. Nach der sicheren Rückkehr in die Rampe setzt der Bass mit kurzen Offbeats ein.</dd>
-      <dt>Zitruswirbel · Tail Whip</dt><dd>Tippe T / TAIL beim Abheben. Lande den Whip, dann gleitet der Bass von Ton zu Ton.</dd>
+      <dt>Shaker · Hand Tap</dt><dd>Tap D / HAND just before the lip. Roll back in clean and the bass drops in with crisp offbeats.</dd>
+      <dt>Citrus Swirl · Tail Whip</dt><dd>Tap T / TAIL at takeoff. Land the Whip cleanly and the bass glides from note to note.</dd>
     </dl>
     <p id="beachBarShelf" hidden></p>
-    <form method="dialog"><button class="text-button" autofocus>Zurück zum Menü</button></form>
+    <form method="dialog"><button class="text-button" autofocus>Back to menu</button></form>
   </div>
 </dialog>
-@@TEXT(src/partials/help.html)@@<section id="settings" class="modal-wrap" hidden aria-label="Sound und Einstellungen"><div class="modal"><h2>Mischpult</h2><div class="settings"><label for="musicVol">Musik<input id="musicVol" type="range" min="0" max="100" value="45"></label><label for="fxVol">Rollschuh-Sounds<input id="fxVol" type="range" min="0" max="100" value="65"></label><label for="highResolution">Hohe Auflösung<input id="highResolution" type="checkbox" checked></label><label for="assistMode">Landehilfe<input id="assistMode" type="checkbox" checked></label></div><p style="font-size:11px">Die Landehilfe vollendet die letzten Grade eines Spins. Ein unfertiger Kick, gehaltener Grab oder eine nicht gelöste F-Pose führt trotzdem zum Bail. Musik startet mit deiner Session.</p><div class="modal-links"><button class="text-button" id="closeSettings">Zurück zur Session</button></div></div></section>
-<section id="paused" class="modal-wrap" hidden aria-label="Spiel pausiert"><div class="modal"><h2>Kurze Pause</h2><p id="pauseObjectives"></p><a class="clip-download text-button" hidden download>Letzten Clip speichern</a><button class="primary" id="resumeBtn">WEITERFAHREN <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button><div class="modal-links"><button class="text-button" id="pauseHelp">Steuerung</button><button class="text-button" id="pauseSettings">Sound & Einstellungen</button><button class="text-button" id="retryTake" hidden>Kanal neu starten</button><button class="text-button" id="quitBtn">Session beenden</button></div></div></section>
-<section id="results" class="modal-wrap" hidden aria-label="Session-Ergebnis"><div class="modal"><p class="mini" id="resultBadge">SESSION BEENDET</p><h2 id="resultTitle">Ein letzter Run?</h2><div class="result-score" id="finalScore">000000</div><div class="result-stats"><div><strong id="bestAir">0.0 m</strong>HÖCHSTER AIR</div><div><strong id="bestCombo">0</strong>BESTE KOMBO</div><div><strong id="landedCount">0</strong>SAUBERE LANDUNGEN</div></div>
-<div id="beachBarCassette" hidden><canvas id="cassetteDrawing" width="108" height="72" aria-hidden="true"></canvas><span><small>Mitschnitt · 97.3 FM</small><strong id="cassetteTitle"></strong></span></div>
-<p id="resultNote"></p><label id="practicePace" hidden><input id="practiceSlow" type="checkbox" checked> Zeitlupe beim Kippen</label><ol id="filmedCuts" hidden aria-label="Aktive Kanäle"></ol><a class="clip-download text-button" hidden download>Letzten Clip speichern</a><button class="primary" id="againBtn"><span id="againLabel">NOCH EIN RUN</span> <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button><div class="modal-links"><button class="text-button" id="menuBtn">Zurück zum Menü</button></div></div></section>
+@@TEXT(src/partials/help.html)@@<section id="settings" class="modal-wrap" hidden aria-label="Sound and settings"><div class="modal"><h2>Mixer</h2><div class="settings"><label for="musicVol">Music<input id="musicVol" type="range" min="0" max="100" value="45"></label><label for="fxVol">Skate SFX<input id="fxVol" type="range" min="0" max="100" value="65"></label><label for="highResolution">High Resolution<input id="highResolution" type="checkbox" checked></label><label for="assistMode">Landing Assist<input id="assistMode" type="checkbox" checked></label></div><p style="font-size:11px">Landing Assist finishes the last few degrees of a spin. An unfinished kick, held grab, or unreleased F-pose still causes a bail. Music starts with your session.</p><div class="modal-links"><button class="text-button" id="closeSettings">Back to session</button></div></div></section>
+<section id="paused" class="modal-wrap" hidden aria-label="Game paused"><div class="modal"><h2>Quick Break</h2><p id="pauseObjectives"></p><a class="clip-download text-button" hidden download>Save last clip</a><button class="primary" id="resumeBtn">KEEP SKATING <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button><div class="modal-links"><button class="text-button" id="pauseHelp">Controls</button><button class="text-button" id="pauseSettings">Sound &amp; Settings</button><button class="text-button" id="retryTake" hidden>Restart channel</button><button class="text-button" id="quitBtn">End session</button></div></div></section>
+<section id="results" class="modal-wrap" hidden aria-label="Session results"><div class="modal"><p class="mini" id="resultBadge">SESSION COMPLETE</p><h2 id="resultTitle">One more run?</h2><div class="result-score" id="finalScore">000000</div><div class="result-stats"><div><strong id="bestAir">0.0 m</strong>HIGHEST AIR</div><div><strong id="bestCombo">0</strong>BEST COMBO</div><div><strong id="landedCount">0</strong>CLEAN LANDINGS</div></div>
+<div id="beachBarCassette" hidden><canvas id="cassetteDrawing" width="108" height="72" aria-hidden="true"></canvas><span><small>Recording · 97.3 FM</small><strong id="cassetteTitle"></strong></span></div>
+<p id="resultNote"></p><label id="practicePace" hidden><input id="practiceSlow" type="checkbox" checked> Slow-mo on tip</label><ol id="filmedCuts" hidden aria-label="Live channels"></ol><a class="clip-download text-button" hidden download>Save last clip</a><button class="primary" id="againBtn"><span id="againLabel">RUN IT BACK</span> <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button><div class="modal-links"><button class="text-button" id="menuBtn">Back to menu</button></div></div></section>
 
 @@TEXT(src/partials/touch.html)@@
 </main>
-<footer><div class="sound-display"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div><button id="soundButton" aria-label="Ton einschalten"><span id="trackName">97.3 FM</span><small id="soundState">Ton einschalten</small></button></div><span class="footer-right" id="footerHint">SPACE Pumpen · ↑ ↓ Spur · ← → Hop / Spin · A Kick · S Grab · D Hand · F Variante · T Tail</span></footer>
+<footer><div class="sound-display"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div><button id="soundButton" aria-label="Turn sound on"><span id="trackName">97.3 FM</span><small id="soundState">Turn sound on</small></button></div><span class="footer-right" id="footerHint">SPACE Pump · ↑ ↓ Lane · ← → Hop / Spin · A Kick · S Grab · D Hand · F Style · T Tail</span></footer>
 </div>
-<noscript>Dieses Spiel benötigt JavaScript und WebGL.</noscript>
+<noscript>This game requires JavaScript and WebGL.</noscript>
 <script>@@TEXT(assets/vendor/three.min.js)@@</script>
 <script>@@TEXT(src/clip.js)@@</script>
 <script>@@TEXT(src/beach-bar.js)@@</script>

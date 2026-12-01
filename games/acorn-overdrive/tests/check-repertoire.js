@@ -42,7 +42,7 @@
     until(()=>g.ramp(p.s).y<=pressHeight);freshSpace();
     until(()=>Math.abs(p.s)<C.FLAT);
     const cue=g.rideTiming();g.updateHUD();
-    if(cue?.kind!=='release'||!document.getElementById('timingAction').textContent.includes('halten'))throw Error('Flat hold cue missing');
+    if(cue?.kind!=='release'||!document.getElementById('timingAction').textContent.includes('hold'))throw Error('Flat hold cue missing');
     if(style==='interrupted'){releaseSpace();freshSpace()}
     until(()=>p.s*side<0&&g.ramp(p.s).y>=releaseHeight);
     if(style==='stroke'&&g.rideTiming()?.phase!=='ready')throw Error('Release window missing');
@@ -184,7 +184,7 @@
  approach('plant',1,9,true);out.fastTapRejected=p.air&&!p.coping&&p.score===0;
  for(const [style,modifier] of [['tuck',null],['stag','KeyA'],['onefoot','KeyS']]){
   launch(1);press('KeyF');if(modifier)press(modifier);step(30);out[style+'Registers']=p.airPoseDone.includes(style)&&p.base===100+g.AIR_POSES[style].points&&!p.grabDone&&!p.flipTime;
-  const base=p.base;step(15);out[style+'NoHoldFarming']=p.base===base;g.updateHUD();out[style+'UnsafeHUD']=document.getElementById('landing').textContent.includes('TRICK LÄUFT');
+  const base=p.base;step(15);out[style+'NoHoldFarming']=p.base===base;g.updateHUD();out[style+'UnsafeHUD']=document.getElementById('landing').textContent.includes('TRICK IN PROGRESS');
   release('KeyF');step(20);out[style+'Recovers']=p.airPoseBlend===0;until(()=>!p.air);out[style+'Lands']=p.landed===1&&!p.bail&&Object.keys(p.stale).some(n=>n.includes(g.AIR_POSES[style].name));
   if(modifier)release(modifier);
   launch(1);press('KeyF');if(modifier)press(modifier);until(()=>!p.air);out[style+'HeldBails']=p.bail>0&&p.score===0;

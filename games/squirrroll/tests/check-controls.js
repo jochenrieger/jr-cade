@@ -73,10 +73,10 @@
   approach(1,9);step(1);step(42);
   out.encoreWaitsForLanding=g.state==='playing'&&p.air&&tape().time===0;
   until(()=>g.state==='results');
-  out.finalMix=g.state==='results'&&!p.air&&tape().status==='complete'&&tape().clips.join()==='Kick,Bass,Melodie'
-    &&document.getElementById('finalScore').textContent==='3 / 3 Kanäle'
-    &&document.getElementById('filmedCuts').textContent.includes('Melodie · 180° + Safety Grab')
-    &&document.getElementById('resultNote').textContent.includes('Dein Bass: Hand Tap');
+  out.finalMix=g.state==='results'&&!p.air&&tape().status==='complete'&&tape().clips.join()==='Kick,Bass,Melody'
+    &&document.getElementById('finalScore').textContent==='3 / 3 channels'
+    &&document.getElementById('filmedCuts').textContent.includes('Melody · 180° + Safety Grab')
+    &&document.getElementById('resultNote').textContent.includes('Your bass: Hand Tap');
   click('againBtn');
   out.newMissionStartsFresh=g.state==='playing'&&tape().layers===0&&tape().bassOpener===null&&tape().melodyOpener===null&&tape().take===1;
   air(1,grab);air(-1,()=>press('KeyA'));
@@ -84,16 +84,16 @@
   g.setState('paused');click('retryTake');
   out.manualRetryKeepsBass=tape().layers===2&&tape().bassOpener==='Liu Kang'&&tape().take===2&&tape().time===90;
   p.s=0;p.u=0;step(90*120+1);
-  out.channelExpiry=g.state==='results'&&tape().status==='retry'&&tape().layers===2&&tape().reason.includes('Zeit');
+  out.channelExpiry=g.state==='results'&&tape().status==='retry'&&tape().layers===2&&tape().reason.includes('Time');
   click('againBtn');g.setState('paused');click('quitBtn');
   out.quit=g.state==='results'&&tape().status==='quit';
   g.setMode('tape');g.start();air(1,grab);
   approach(-1,9);step(1);press('KeyT');release('KeyT');step(50);g.updateHUD();
-  out.whipStillNeedsLanding=tape().layers===1&&document.getElementById('cutHint').textContent.includes('Tail Whip sitzt');
+  out.whipStillNeedsLanding=tape().layers===1&&document.getElementById('cutHint').textContent.includes('Tail Whip locked in');
   until(()=>!p.air);
   out.tailWhipOpensBass=tape().layers===2&&tape().bassOpener==='Tail Whip'&&lamps()==='kick live,bass live,melody next';
   approach(1,9);step(1);press('ArrowRight');press('KeyT');release('KeyT');release('ArrowRight');step(70);g.updateHUD();
-  out.rotorStillNeedsLanding=tape().layers===2&&tape().melodyOpener===null&&!p.grabDone&&document.getElementById('cutHint').textContent.includes('Tail Rotor sitzt');
+  out.rotorStillNeedsLanding=tape().layers===2&&tape().melodyOpener===null&&!p.grabDone&&document.getElementById('cutHint').textContent.includes('Tail Rotor locked in');
   g.audio.step=157;until(()=>!p.air);
   out.tailRotorOpensMelody=tape().status==='encore'&&tape().layers===3&&tape().melodyOpener==='Tail Rotor';
   const rotorEntry=checkBarEntry(157,160,3,'Tail Whip','Tail Rotor');

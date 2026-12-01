@@ -138,7 +138,7 @@
 
   function flipName(n, back) {
     const kind = back ? 'Backflip' : 'Frontflip';
-    return n === 1 ? kind : n === 2 ? 'Doppelter ' + kind : n === 3 ? 'Dreifacher ' + kind : n + '-facher ' + kind;
+    return n === 1 ? kind : n === 2 ? 'Double ' + kind : n === 3 ? 'Triple ' + kind : n + 'x ' + kind;
   }
 
   function land(S) {
@@ -162,8 +162,8 @@
     const items = [];
     if (n) items.push({ k: 'flip', label: flipName(n, back), pts: 500 * n * (n + 1) / 2 });
     for (let i = 0; i < A.whips; i++) items.push({ k: 'whip', label: 'Tail Whip', pts: i ? 200 : 300 });
-    if (A.acorns) items.push({ k: 'acorn', label: A.acorns > 1 ? A.acorns + ' Eicheln' : 'Eichel', pts: 250 * A.acorns });
-    if (A.peak >= 0.5) items.push({ k: 'air', label: A.peak.toFixed(1).replace('.', ',') + ' m Air', pts: Math.round(A.peak * 10) * 10 });
+    if (A.acorns) items.push({ k: 'acorn', label: A.acorns > 1 ? A.acorns + ' Acorns' : 'Acorn', pts: 250 * A.acorns });
+    if (A.peak >= 0.5) items.push({ k: 'air', label: A.peak.toFixed(1) + ' m Air', pts: Math.round(A.peak * 10) * 10 });
     let base = 0; for (const it of items) base += it.pts;
     const perfect = result === 'clean' && n > 0 && err <= PERFECT;
     const mult = (1 + 0.25 * Math.min(S.chain, 8)) * (S.od > 0 ? 2 : 1) * (result === 'sketchy' ? 0.5 : perfect ? PERFECT_BONUS : 1);

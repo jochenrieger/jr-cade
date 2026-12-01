@@ -60,7 +60,7 @@ function isFakie(p=player){return Math.abs(p.u)>.05&&p.facing*Math.sign(p.u)<0}
 function requestHop(dir){const p=player;if(state!=='playing'||p.air||p.hop||p.coping||p.bail||p.outro||p.ending||p.hopCooldown>0)return false;
  const end=p.s+p.u*MOVES.hopDuration;
  if(ramp(p.s).y>MOVES.hopMaxHeight||ramp(clamp(end,-L,L)).y>MOVES.hopMaxHeight)return false;
- p.hop={age:0,turnSign:dir,fromFacing:p.facing};p.hopCooldown=.45;p.popWindow=0;notice('180 HOP','Drehen, Tempo behalten, nächste Line.',.65);sfx('pop');return true;
+ p.hop={age:0,turnSign:dir,fromFacing:p.facing};p.hopCooldown=.45;p.popWindow=0;notice('180 HOP','Spin it, keep your speed, hit the next line.',.65);sfx('pop');return true;
 }
 function stepHop(dt){const p=player;if(!p.hop)return;p.hop.age+=dt;if(p.hop.age>=MOVES.hopDuration){p.facing=-p.hop.fromFacing;p.hop=null;p.landingCompression=.18;sfx('land')}}
 function stepAirPose(dt){const p=player;if(!down('KeyS'))p.poseGrabSuppressed=false;if(down('KeyF')&&down('KeyS'))p.poseGrabSuppressed=true;const style=down('KeyF')&&p.flipTime<=0&&p.specialTime<=0?(down('KeyS')?'onefoot':down('KeyA')?'stag':'tuck'):null;
@@ -81,7 +81,7 @@ function startTailTrick(steer=Number(down('ArrowRight'))-Number(down('ArrowLeft'
    p.tailRequest={steer,expires:clock+TAIL_TAKEOFF_GRACE};
    return;
   }
-  notice('ERST ÜBER DEM COPING','Nach dem Abheben T / TAIL neu antippen.',1.4);
+  notice('WAIT FOR THE LIP','Tap T / TAIL again once you clear the coping.',1.4);
   return;
  }
  if(p.tailTrick||p.tailDone||p.specialTime>0)return;
@@ -426,7 +426,7 @@ const consoleFace=printedTexture(512,128,ctx=>{
  ctx.fillStyle='#ffda67';ctx.font='bold 36px monospace';ctx.fillText('97.3 FM',20,60);
  ctx.fillStyle='#fbf1c6';ctx.font='bold 17px monospace';ctx.fillText('ACORN OVERDRIVE',20,92);
  ctx.font='bold 14px monospace';
- ['KICK','BASS','MELODIE'].forEach((word,i)=>ctx.fillText(word,228+i*90,98));
+ ['KICK','BASS','MELODY'].forEach((word,i)=>ctx.fillText(word,228+i*90,98));
 });
 box(6.8,1.7,.8,0x15506b,-2.3,.63,-9.35);
 const stationSign=mesh(new T.PlaneGeometry(6.65,1.62),new T.MeshBasicMaterial({map:consoleFace}));
@@ -480,7 +480,7 @@ const barSign=printedTexture(512,88,ctx=>{
  ctx.fillStyle='#285b59';ctx.fillRect(0,0,512,88);
  ctx.strokeStyle='#d9bb83';ctx.lineWidth=3;ctx.strokeRect(5,5,502,78);
  ctx.fillStyle='#ffebbd';ctx.textAlign='center';ctx.font='bold 50px Georgia, serif';
- ctx.fillText('Brandungsbar',256,61);
+ ctx.fillText('Surf Bar',256,61);
  for(const x of [44,468]){
   ctx.fillStyle='#ebb76c';ctx.beginPath();ctx.arc(x,45,15,0,TAU);ctx.fill();
   ctx.fillStyle='#f7dba4';ctx.fillRect(x-11,44,22,2);ctx.fillRect(x-1,34,2,22);
@@ -491,7 +491,7 @@ const shopSign=mesh(new T.PlaneGeometry(3.98,.67),new T.MeshBasicMaterial({map:b
 shopSign.position.set(0,1.61,.825);
 const beachBarNight=new T.Color(0xbabeb2),beachBarWarm=new T.Color(0xffe2b7);
 const bartender=mesh(new T.PlaneGeometry(4.8,3.2),new T.MeshBasicMaterial({map:beachBarTexture,color:beachBarNight,alphaTest:.35,side:T.DoubleSide}),shop);
-bartender.name='Brandungsbar bartender';
+bartender.name='Surf Bar bartender';
 bartender.position.set(0,-.41,-.14);
 bartender.castShadow=false;
 box(5.7,.83,1.1,seaGreen,0,-1.79,-.28,shop);
@@ -509,8 +509,8 @@ for(const [x,y,z] of [[2.08,-1.09,-.04],[2.28,-1.09,.08],[2.48,-1.09,-.06],[2.27
  const fruit=mesh(fruitSkin,0xd99b49,shop);fruit.position.set(x,y,z);
 }
 const beachBarMixes={
- shake:{trick:'Hand Tap',reply:'Hör mal, sogar das Eis hält den Takt!',recordingKey:'acorn-overdrive-bakery-knead'},
- pour:{trick:'Tail Whip',reply:'Ein Wirbel mit Limette für dich, Juno!',recordingKey:'acorn-overdrive-bakery-shuffle'}
+ shake:{trick:'Hand Tap',reply:'Listen, even the ice keeps the beat!',recordingKey:'acorn-overdrive-bakery-knead'},
+ pour:{trick:'Tail Whip',reply:'A citrus swirl with lime for you, Juno!',recordingKey:'acorn-overdrive-bakery-shuffle'}
 };
 const beachBar={served:new Set(),pose:'waiting',bankedAt:0,initialWarmth:0,bassStart:0,visualStart:0,previousBass:'pending'};
 let beachBarDrawnPose=null,beachBarFrame=-1;
@@ -521,10 +521,10 @@ function barWarmth(age){
  return lerp(beachBar.initialWarmth,1,T.MathUtils.smoothstep(age,0,.35))*fadeOut;
 }
 function barRequest(){
- if(beachBar.served.size===2)return 'Beide Drinks serviert. Spiel deinen Lieblingsmix!';
- if(beachBar.served.has('shake'))return 'Noch ein Tail Whip? Beim Abheben T / TAIL antippen.';
- if(beachBar.served.has('pour'))return 'Noch ein Hand Tap? Vor der Kante D / HAND antippen.';
- return 'Ein Hand Tap oder ein Tail Whip für meinen Mix?';
+ if(beachBar.served.size===2)return 'Both drinks served! Spin your favorite mix.';
+ if(beachBar.served.has('shake'))return 'Up for a Tail Whip? Tap T / TAIL at takeoff.';
+ if(beachBar.served.has('pour'))return 'Up for a Hand Tap? Tap D / HAND before the lip.';
+ return 'Drop a Hand Tap or Tail Whip for my mix?';
 }
 function renderBeachBar(){
  const age=clock-beachBar.bankedAt;
@@ -1153,7 +1153,7 @@ function unlockAudio() {
     if (!document.hidden && !muted) audio.ctx.resume().then(updateAudio).catch(()=>{});
     updateAudio();
   } catch {
-    $('soundState').textContent = 'Audio ist in diesem Browser nicht verfügbar.';
+    $('soundState').textContent = 'Audio is unavailable in this browser.';
   }
 }
 const freq = note => 440 * 2 ** ((note - 69) / 12);
@@ -1322,18 +1322,18 @@ function updateAudio() {
   const on = active && !muted && audio?.ctx.state === 'running';
   document.body.classList.toggle('sound-on', !!on);
   $('trackName').textContent = '97.3 FM';
-  const sessionMix=['','Beat','Beat + Bass','Beat + Bass + Melodie'][player.sessionLayers];
+  const sessionMix=['','Beat','Beat + Bass','Beat + Bass + Melody'][player.sessionLayers];
   $('soundState').textContent = active && mode==='session' && state==='playing' && (muted || on)
-    ? (muted?'Ton aus · ':'')+sessionMix
-    : muted ? 'Ton aus' : !active ? 'Sendepause'
-    : on ? (broadcastLayers() ? broadcastLayers()+' / 3 Kanäle live · 120 BPM' : 'Sendekennung · 120 BPM') : 'Tippen für Ton';
-  $('soundButton').setAttribute('aria-label', muted || audio?.ctx.state !== 'running' ? 'Ton einschalten' : 'Ton ausschalten');
+    ? (muted?'Sound off · ':'')+sessionMix
+    : muted ? 'Sound off' : !active ? 'Off air'
+    : on ? (broadcastLayers() ? broadcastLayers()+' / 3 channels live · 120 BPM' : 'Station ident · 120 BPM') : 'Tap for sound';
+  $('soundButton').setAttribute('aria-label', muted || audio?.ctx.state !== 'running' ? 'Turn sound on' : 'Turn sound off');
 }
 function clearInput(){endPumpHold(false);keys.clear();touchKeys.clear();player.tailRequest=null;player.poseGrabSuppressed=false;document.querySelectorAll('#touch button').forEach(b=>b.classList.remove('pressed'))}
 const syncClipDeck=createClipDeck($('world'),$('recordBtn'),()=>audio,notice);
-function setState(next){if(next==='menu'||next==='results'){acc=0;hasPreviousMotion=false;$('outro').hidden=true}syncClipDeck(next);if(next==='playing' && state!=='playing')last=performance.now();state=next;if(next==='playing' && !muted && audio?.ctx.state==='suspended')unlockAudio();clearInput();if(next!=='playing'){if($('copingHint'))$('copingHint').hidden=true;if($('balanceMeter'))$('balanceMeter').hidden=true;}for(const id of ['menu','paused','results'])$(id).hidden=id!==next;$('hud').hidden=!['playing','paused'].includes(next);$('photoBtn').hidden=next!=='playing';$('pauseBtn').hidden=next!=='playing';$('cameraBtn').hidden=next==='menu';$('headerHelp').hidden=next!=='menu';document.body.classList.toggle('playing',next==='playing');updateAudio();if(next==='paused'){$('retryTake').hidden=mode!=='beachBar'&&(mode!=='tape'||tapeRun?.status!=='filming');$('retryTake').textContent=mode==='beachBar'?'Anfahrt wiederholen':'Kanal neu starten';$('pauseObjectives').textContent=mode==='tape'
+function setState(next){if(next==='menu'||next==='results'){acc=0;hasPreviousMotion=false;$('outro').hidden=true}syncClipDeck(next);if(next==='playing' && state!=='playing')last=performance.now();state=next;if(next==='playing' && !muted && audio?.ctx.state==='suspended')unlockAudio();clearInput();if(next!=='playing'){if($('copingHint'))$('copingHint').hidden=true;if($('balanceMeter'))$('balanceMeter').hidden=true;}for(const id of ['menu','paused','results'])$(id).hidden=id!==next;$('hud').hidden=!['playing','paused'].includes(next);$('photoBtn').hidden=next!=='playing';$('pauseBtn').hidden=next!=='playing';$('cameraBtn').hidden=next==='menu';$('headerHelp').hidden=next!=='menu';document.body.classList.toggle('playing',next==='playing');updateAudio();if(next==='paused'){$('retryTake').hidden=mode!=='beachBar'&&(mode!=='tape'||tapeRun?.status!=='filming');$('retryTake').textContent=mode==='beachBar'?'Retry approach':'Restart channel';$('pauseObjectives').textContent=mode==='tape'
   ? $('cutObjective').textContent+' · '+$('cutHint').textContent
-  : mode==='beachBar'?barRequest():mode==='free'?'Freifahrt ohne Zeitlimit. Du beendest die Fahrt hier.':practice?'Warte, bis Juno kippt. Tippe dann T oder TAIL.':$('challenge').textContent+' · '+$('crewLine').textContent;$('resumeBtn').focus()};if(next==='results')$('againBtn').focus();}
+  : mode==='beachBar'?barRequest():mode==='free'?'Free Ride with no time limit. End your run here anytime.':practice?'Wait until Juno tips, then tap T or TAIL.':$('challenge').textContent+' · '+$('crewLine').textContent;$('resumeBtn').focus()};if(next==='results')$('againBtn').focus();}
 function start(){
  beachBar.served.clear();
  beachBar.previousBass='pending';
@@ -1355,23 +1355,23 @@ function startRide(){
  }else if(mode==='beachBar'){
   const s=-L+.24;
   Object.assign(player,{s,u:6.2,x:ramp(s).x,y:ramp(s).y});
-  notice('BRANDUNGSBAR',beachBar.served.size?barRequest():'An der nächsten Kante D / HAND kurz antippen.',2);
+  notice('SURF BAR',beachBar.served.size?barRequest():'Tap D / HAND right before the next lip.',2);
  }else if(mode==='tape')notice('97.3 FM · '+CHANNELS[tapeRun.cut].title,CHANNELS[tapeRun.cut].text,2);
- else if(mode==='free')notice('FREIFAHRT','Ohne Zeitlimit. Leertaste oder PUMP für Tempo halten.',2.8);
- else notice('90 SEKUNDEN','Jede saubere Landung zählt. Sammle Punkte bis zum Finale.',2.8);
+ else if(mode==='free')notice('FREE RIDE','No time limit. Hold Space or PUMP to build speed.',2.8);
+ else notice('90 SECONDS','Every clean landing counts. Rack up points before the finale.',2.8);
  updateHUD();
 }
 function notice(text,sub='',seconds=1.8){toastText=text;toastSub=sub;toastTime=seconds}
 
 const CHANNELS = [
-  {title:'Kick', key:'kick', seconds:60, text:'Lande einen Safety Grab.',
-   hint:'Im Air S / GRAB halten und vor der Landung lösen.',
+  {title:'Kick', key:'kick', seconds:60, text:'Land a Safety Grab.',
+   hint:'Hold S / GRAB in the air and release before landing.',
    bank:(b,p)=>b.type==='air' && p.grabDone},
-  {title:'Bass', key:'bass', seconds:75, text:'Wähle deinen Bass.',
-   hint:'D / HAND vor der Kante kurz antippen für Offbeats. T / TAIL im Air für Slides. Liu Kang spielt den Originalbass.',
+  {title:'Bass', key:'bass', seconds:75, text:'Pick your bassline.',
+   hint:'Tap D / HAND before the lip for offbeats. Tap T / TAIL in the air for slides. Liu Kang plays the original bass.',
    bank:(b,p)=>(b.type==='air' && (p.tailDone==='whip' || p.flipCount>0)) || (b.type==='plant' && b.variant==='tap')},
-  {title:'Melodie', key:'melody', seconds:90, text:'Wähle deine Melodie.',
-   hint:'← / → halten und T / TAIL antippen für ein Arpeggio. Ein 180er mit Safety Grab spielt lange Töne.',
+  {title:'Melody', key:'melody', seconds:90, text:'Pick your melody.',
+   hint:'Hold ← / → and tap T / TAIL for an arpeggio. A 180° with Safety Grab plays sustained notes.',
    bank:(b,p)=>b.type==='air' && p.spinTotal>=180 && (p.tailDone==='rotor' || p.grabDone)},
 ];
 const ENCORE_SECONDS = 16;
@@ -1409,9 +1409,9 @@ function tapeView() {
   if (!tapeRun) return null;
   const {cut,time,take,takes,status,reason,clips} = tapeRun;
   const channel = CHANNELS[cut], encore = status === 'encore', fullMix = clips.length === CHANNELS.length;
-  return {title:encore?'Zugabe':fullMix?'Auf Sendung':channel.title, cut:cut+1, total:CHANNELS.length,
-    objective:fullMix?'Alle drei Kanäle sind auf Sendung.':channel.text,
-    hint:fullMix?'Bass · '+tapeRun.bassOpener+' / Melodie · '+tapeRun.melodyOpener:channel.hint,
+  return {title:encore?'Encore':fullMix?'On Air':channel.title, cut:cut+1, total:CHANNELS.length,
+    objective:fullMix?'All three channels are live on air.':channel.text,
+    hint:fullMix?'Bass · '+tapeRun.bassOpener+' / Melody · '+tapeRun.melodyOpener:channel.hint,
     step:1, steps:1, time,take,takes,status,reason,clips:[...clips],layers:clips.length,encore,fullMix,bassOpener:tapeRun.bassOpener,melodyOpener:tapeRun.melodyOpener};
 }
 function cueBassBar(mix){
@@ -1425,7 +1425,7 @@ function recordSafeBank(bank) {
     cueSessionAccent(false);
     if(player.sessionLayers<3){
       player.sessionLayers++;
-      toastSub+=player.sessionLayers===2?' · Bass setzt ein':' · Melodie setzt ein';
+      toastSub+=player.sessionLayers===2?' · Bass drops in':' · Melody drops in';
       updateAudio();
     }
   }
@@ -1456,7 +1456,7 @@ function recordSafeBank(bank) {
   if (t.clips.length === CHANNELS.length) {
     t.status = 'encore';
     t.time = ENCORE_SECONDS;
-    notice('MELODIE · '+t.melodyOpener, 'Deine Zugabe beginnt.', 3);
+    notice('MELODY · '+t.melodyOpener, 'Your encore is live.', 3);
   } else {
     const next = CHANNELS[++t.cut];
     t.time = next.seconds;
@@ -1482,16 +1482,16 @@ function stepTape(dt) {
     t.time = 0;
     if (t.status === 'encore') {
       t.status = 'live';
-      notice('97.3 FM · LIVE','Dein Mix läuft weiter.',2);
+      notice('97.3 FM · LIVE','Your mix stays on air.',2);
       return;
     }
-    failTapeCut('Zeit abgelaufen');
+    failTapeCut("Time's up");
   }
   const p = player;
   if (t.status === 'retry' && !p.air && !p.bail && !p.hop && !p.coping && !p.pendingContact) {
     const reason=t.reason;
     nextTapeTake(t);
-    notice(CHANNELS[t.cut].title+' · Versuch '+t.take,reason+' · '+CHANNELS[t.cut].text,2);
+    notice(CHANNELS[t.cut].title+' · Take '+t.take,reason+' · '+CHANNELS[t.cut].text,2);
   }
 }
 function retryTapeCut() {
@@ -1509,13 +1509,13 @@ function quitRide(){
 }
 
 // Check one objective per safe bank. The timed run opens with two tail challenges.
-const challenges=[{text:'Lande einen Liu Kang',reward:500,test:(p,b)=>b.type==='air'&&p.flipCount>0},{text:'Verbinde Spin + Grab',reward:750,test:(p,b)=>b.type==='air'&&p.spinTotal>=180&&p.grabDone},{text:'Steh einen Invert',reward:1000,test:(p,b)=>b.type==='plant'&&b.variant!=='tap'},{text:'Lande einen 3-m-Air',reward:1000,test:(p,b)=>b.type==='air'&&p.apex>=3},{text:'Grinde 3 m am Coping',reward:1000,test:(p,b)=>b.type==='grind'&&b.distance>=3},{text:'5-0 für eine Sekunde',reward:1250,test:(p,b)=>b.type==='grind'&&b.fiveTime>=1},{text:'Lande einen Backflip',reward:1500,test:(p,b)=>b.type==='air'&&p.specialDone},{text:'Line: Invert, dann Air mit Trick',reward:2000,test:(p,b)=>b.type==='air'&&b.hasTrick&&p.lastBank?.type==='plant'&&p.lastBank.variant!=='tap'}];
+const challenges=[{text:'Land a Liu Kang',reward:500,test:(p,b)=>b.type==='air'&&p.flipCount>0},{text:'Link Spin + Grab',reward:750,test:(p,b)=>b.type==='air'&&p.spinTotal>=180&&p.grabDone},{text:'Hold an Invert',reward:1000,test:(p,b)=>b.type==='plant'&&b.variant!=='tap'},{text:'Land a 3 m Air',reward:1000,test:(p,b)=>b.type==='air'&&p.apex>=3},{text:'Grind 3 m on the coping',reward:1000,test:(p,b)=>b.type==='grind'&&b.distance>=3},{text:'Hold a 5-0 for 1 second',reward:1250,test:(p,b)=>b.type==='grind'&&b.fiveTime>=1},{text:'Land a Backflip',reward:1500,test:(p,b)=>b.type==='air'&&p.specialDone},{text:'Line: Invert into trick air',reward:2000,test:(p,b)=>b.type==='air'&&b.hasTrick&&p.lastBank?.type==='plant'&&p.lastBank.variant!=='tap'}];
 const sessionChallenges=[
- {text:'1/2 · Lande einen Tail Whip',reward:500,test:(p,b)=>b.type==='air'&&p.tailDone==='whip'},
+ {text:'1/2 · Land a Tail Whip',reward:500,test:(p,b)=>b.type==='air'&&p.tailDone==='whip'},
  {text:'2/2 · Tail Rotor + Safety Grab',reward:1000,test:(p,b)=>b.type==='air'&&p.tailDone==='rotor'&&p.grabDone},
  ...challenges
 ];
-const bonusChallenges=[{text:'Bonus: 4-m-Air',test:(p,b)=>b.type==='air'&&p.apex>=4},{text:'Bonus: Invert 1,5 s stehen',test:(p,b)=>b.type==='plant'&&b.variant!=='tap'&&b.hold>=1.5},{text:'Bonus: 540° landen',test:(p,b)=>b.type==='air'&&p.spinTotal>=540},{text:'Bonus: 5-m-Grind',test:(p,b)=>b.type==='grind'&&b.distance>=5}];
+const bonusChallenges=[{text:'Bonus: 4 m Air',test:(p,b)=>b.type==='air'&&p.apex>=4},{text:'Bonus: Hold Invert 1.5 s',test:(p,b)=>b.type==='plant'&&b.variant!=='tap'&&b.hold>=1.5},{text:'Bonus: Land a 540°',test:(p,b)=>b.type==='air'&&p.spinTotal>=540},{text:'Bonus: 5 m Grind',test:(p,b)=>b.type==='grind'&&b.distance>=5}];
 const BONUS_BASE=1500,BONUS_STEP=250;
 function challengeAt(i){
  const list=mode==='session'?sessionChallenges:challenges;
@@ -1525,30 +1525,30 @@ function challengeAt(i){
 function checkChallenge(bank){if(mode==='tape'||mode==='beachBar'||practice)return 0;const p=player,ch=challengeAt(p.challengeIndex);if(!ch.test(p,bank))return 0;p.score+=ch.reward;p.challengeIndex++;sfx('bonus');return ch.reward}
 const PREFS={MODE:'acorn-overdrive-mode',CAMERA:'acorn-overdrive-camera'};
 const storage={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-function finish(){if(state==='results')return;const p=player,session=mode==='session',goalCount=session?sessionChallenges.length:challenges.length;$('finalScore').textContent=p.score.toLocaleString();$('bestAir').textContent=p.bestAir.toFixed(1)+' m';$('bestCombo').textContent=p.bestCombo.toLocaleString();$('landedCount').textContent=p.landed;$('resultBadge').textContent=session?'SESSION BEENDET':'FREI GEFAHREN';$('resultTitle').textContent=p.score>15000?'Das war deine Line.':p.score>5000?'Genau dafür sind wir hier.':'Ein letzter Run?';$('resultNote').textContent=`${Math.min(p.challengeIndex,goalCount)} / ${goalCount} Aufgaben${p.challengeIndex>goalCount?` + ${p.challengeIndex-goalCount} Bonus`:''} geschafft. ${p.bails} Bail${p.bails===1?'':'s'}. ${p.bails?'Kicks früher starten, Grabs vor der Landung loslassen.':'Variiere deine Tricks für einen höheren Multiplikator.'}`;const isTape=mode==='tape';
- $('againLabel').textContent='NOCH EIN RUN';
+function finish(){if(state==='results')return;const p=player,session=mode==='session',goalCount=session?sessionChallenges.length:challenges.length;$('finalScore').textContent=p.score.toLocaleString('en-US');$('bestAir').textContent=p.bestAir.toFixed(1)+' m';$('bestCombo').textContent=p.bestCombo.toLocaleString('en-US');$('landedCount').textContent=p.landed;$('resultBadge').textContent=session?'SESSION COMPLETE':'FREE RIDE';$('resultTitle').textContent=p.score>15000?'What a line.':p.score>5000?'That is why we skate.':'One more run?';$('resultNote').textContent=`${Math.min(p.challengeIndex,goalCount)} / ${goalCount} goals${p.challengeIndex>goalCount?` + ${p.challengeIndex-goalCount} bonus`:''} cleared. ${p.bails} bail${p.bails===1?'':'s'}. ${p.bails?'Start kicks earlier and release grabs before touchdown.':'Mix up your tricks for a bigger multiplier.'}`;const isTape=mode==='tape';
+ $('againLabel').textContent='RUN IT BACK';
  $('filmedCuts').hidden=true;
  if(mode==='free'){
-   $('resultTitle').textContent='Deine Freifahrt';
-   $('resultNote').textContent=p.bails+(p.bails===1?' Sturz':' Stürze');
-   $('againLabel').textContent='WIEDER FREI FAHREN';
+   $('resultTitle').textContent='Your Free Ride';
+   $('resultNote').textContent=p.bails+(p.bails===1?' bail':' bails');
+   $('againLabel').textContent='SKATE AGAIN';
  }else if(session){
-   $('resultBadge').textContent=p.time>0?'PUNKTEJAGD · VORZEITIG BEENDET':'PUNKTEJAGD · 90 SEKUNDEN';
+   $('resultBadge').textContent=p.time>0?'SCORE RUN · ENDED EARLY':'SCORE RUN · 90 SECONDS';
  }
  if(isTape){
    const t=tapeView(), complete=t.status==='complete';
-   $('resultBadge').textContent=complete?'97.3 FM · SENDEENDE':'97.3 FM · KANAL '+t.cut+' / '+t.total;
-   $('resultTitle').textContent=complete?'Die Stadt hört dich.':'Sendepause.';
-   $('finalScore').textContent=t.layers+' / '+t.total+' Kanäle';
-   $('resultNote').textContent=complete?'Dein Set lief mit allen drei Kanälen.':'Du hast die Sendung beendet.';
-   $('againLabel').textContent='NEUE SENDUNG';
+   $('resultBadge').textContent=complete?'97.3 FM · SIGN-OFF':'97.3 FM · CHANNEL '+t.cut+' / '+t.total;
+   $('resultTitle').textContent=complete?'The whole coast hears you.':'Off air.';
+   $('finalScore').textContent=t.layers+' / '+t.total+' channels';
+   $('resultNote').textContent=complete?'Your set went live with all three channels.':'You ended the broadcast.';
+   $('againLabel').textContent='NEW BROADCAST';
    const list=$('filmedCuts');
-   list.replaceChildren(...t.clips.map(name=>{const item=document.createElement('li');const opener=name==='Bass'?t.bassOpener:name==='Melodie'?t.melodyOpener:null;item.textContent=opener?name+' · '+opener:name;return item}));
+   list.replaceChildren(...t.clips.map(name=>{const item=document.createElement('li');const opener=name==='Bass'?t.bassOpener:name==='Melody'?t.melodyOpener:null;item.textContent=opener?name+' · '+opener:name;return item}));
    list.hidden=t.layers===0;
  }
 
  if(beachBar.pose!=='waiting'){
-  $('cassetteTitle').textContent='Brandungsbar · '+(mode==='beachBar'?[...beachBar.served].map(pose=>beachBarMixes[pose].trick).join(' + '):beachBarMixes[beachBar.pose].trick);
+  $('cassetteTitle').textContent='Surf Bar · '+(mode==='beachBar'?[...beachBar.served].map(pose=>beachBarMixes[pose].trick).join(' + '):beachBarMixes[beachBar.pose].trick);
   const stamp=$('cassetteDrawing'),ink=stamp.getContext('2d');
   drawBeachBar(beachBar.pose,1,true);
   ink.drawImage(beachBarCanvas,0,0,stamp.width,stamp.height);beachBarDrawnPose=null;
@@ -1556,21 +1556,21 @@ function finish(){if(state==='results')return;const p=player,session=mode==='ses
  }
  if(mode==='beachBar'){
   const earned=beachBar.served.size;
-  $('resultBadge').textContent='HÖRERPOST · BRANDUNGSBAR';
-  $('resultTitle').textContent=earned===2?'Beide Drinks serviert!':earned?'Eine Runde aufs Haus':'Barbesuch beendet';
-  $('resultNote').textContent=earned===2?'Beide Mitschnitte liegen in der Getränkekarte.':barRequest();
-  $('againLabel').textContent='NOCH EINE RUNDE';
+  $('resultBadge').textContent='LISTENER REQUEST · SURF BAR';
+  $('resultTitle').textContent=earned===2?'Both drinks served!':earned?'One on the house':'Bar visit ended';
+  $('resultNote').textContent=earned===2?'Both recordings are saved on the Drink Menu.':barRequest();
+  $('againLabel').textContent='ANOTHER ROUND';
  }
  setState('results')}
 // Lip tricks have timed requests, supported contact and pending credit until safe re-entry.
 const COPING={buffer:.30,plantMin:2.5,plantMax:6.2,grindMax:13.5,grindLaneMin:.45,plantHold:2.15,plantLimit:2.4,plantBase:950,plantPerSecond:300,exitRetention:{plant:.6,grind:.5,stall:.45},special:40,variety:1.25};
 function lipWindow(buffer=COPING.buffer){const p=player;if(p.air||p.hop||p.bail||p.coping||p.u*p.s<=0)return false;return (L-Math.abs(p.s))/Math.max(.01,Math.abs(p.u))<=buffer}
-function requestCoping(type,dir=0){const p=player;if(p.bail||p.air||p.hop||p.coping||p.ending)return;if(!lipWindow(type==='grind'?.22:COPING.buffer)){if(type==='plant')notice('NOCH NICHT','D erst kurz vor dem Coping drücken.',.8);return}p.copingRequest={type,dir,tap:false,expires:clock+(type==='grind'?.22:COPING.buffer)};}
+function requestCoping(type,dir=0){const p=player;if(p.bail||p.air||p.hop||p.coping||p.ending)return;if(!lipWindow(type==='grind'?.22:COPING.buffer)){if(type==='plant')notice('NOT YET','Press D right before the coping.',.8);return}p.copingRequest={type,dir,tap:false,expires:clock+(type==='grind'?.22:COPING.buffer)};}
 function captureCoping(){const p=player,r=p.copingRequest;p.copingRequest=null;if(!r||clock>r.expires||p.bail)return false;
  const speed=Math.abs(p.u),plant=r.type==='plant',stall=r.type==='stall',tap=plant&&r.tap;
- if(plant&&((!tap&&!down('KeyD'))||speed<(tap?1.5:COPING.plantMin)||speed>(tap?7:COPING.plantMax))){notice('HAND VERPASST','Tempo kontrollieren und D kurz vor der Kante drücken.',1);return false}
- if(stall&&(!down('KeyF')||speed<.6||speed>3.5)){notice('STOPPER VERPASST','Für den Stall langsamer anfahren.',1);return false}
- if(!plant&&!stall&&(speed>COPING.grindMax||Math.abs(p.vz)<COPING.grindLaneMin||!down(r.dir<0?'ArrowUp':'ArrowDown'))){notice('GRIND VERPASST','Querfahrt aufbauen und kurz vor dem Coping erneut ↑ / ↓ antippen.',1);return false}
+ if(plant&&((!tap&&!down('KeyD'))||speed<(tap?1.5:COPING.plantMin)||speed>(tap?7:COPING.plantMax))){notice('HAND MISSED','Check your speed and press D right before the lip.',1);return false}
+ if(stall&&(!down('KeyF')||speed<.6||speed>3.5)){notice('STALL MISSED','Approach slower for a Toe-Stop Stall.',1);return false}
+ if(!plant&&!stall&&(speed>COPING.grindMax||Math.abs(p.vz)<COPING.grindLaneMin||!down(r.dir<0?'ArrowUp':'ArrowDown'))){notice('GRIND MISSED','Build lateral speed and tap ↑ / ↓ again near the coping.',1);return false}
  enterCoping(r);
  return true;
 }
@@ -1581,18 +1581,18 @@ function enterCoping(r){
  p.coping={type:r.type,variant:plant?(tap?'tap':'invert'):r.type,side,age:0,entrySpeed:speed,entryFacing:p.facing,vz:plant||stall?0:Math.sign(p.vz)*Math.sqrt((p.vz*.88)**2+.32*speed**2),dir:r.dir,theta:-.18,omega:speed*.2,balance:0,balanceV:0,fiveO:false,fiveTime:0,distance:0};p.u=0;p.vz=p.coping.vz;
  p.tailRequest=null;
  if(r.type==='grind')p.coping.counterweightAt=null;
- notice(plant?(tap?'HAND TAP':'INVERT'):stall?'TOE-STOP STALL':'50–50 GRIND',plant?'D kurz lösen: Tap · halten: Invert':stall?'F halten, dann lösen.':'← / → balancieren · F: 5-0 · SPACE: rein',1.2);sfx('land');
+ notice(plant?(tap?'HAND TAP':'INVERT'):stall?'TOE-STOP STALL':'50–50 GRIND',plant?'Release D fast: Tap · hold: Invert':stall?'Hold F, then release.':'← / → balance · F: 5-0 · SPACE: drop in',1.2);sfx('land');
 }
 function plantReleaseReady(c){return !!c&&c.type==='plant'&&(c.variant==='death'?c.phase==='release'&&c.deathAge<=2.8:c.variant!=='tap'&&c.age>=.28&&c.age<=COPING.plantHold&&c.theta>=-.04&&c.theta<=.25)}
-function beginHandstand(){const c=player.coping;if(!plantReleaseReady(c)||c.variant==='death')return;Object.assign(c,{variant:'death',phase:'rise',deathAge:0,phaseTime:0,stableHold:0,turn:0,turnSign:1});notice('BEIDE HÄNDE','Beine strecken, dann ← / → für 180°.',1.4)}
-function turnHandstand(dir){const c=player.coping;if(c?.variant!=='death'||c.phase!=='ready')return;c.phase='turn';c.phaseTime=0;c.turnSign=dir;notice('180° DREHEN','D halten, bis die Landung grün ist.',1)}
+function beginHandstand(){const c=player.coping;if(!plantReleaseReady(c)||c.variant==='death')return;Object.assign(c,{variant:'death',phase:'rise',deathAge:0,phaseTime:0,stableHold:0,turn:0,turnSign:1});notice('BOTH HANDS','Extend legs, then ← / → for 180°.',1.4)}
+function turnHandstand(dir){const c=player.coping;if(c?.variant!=='death'||c.phase!=='ready')return;c.phase='turn';c.phaseTime=0;c.turnSign=dir;notice('180° TURN','Hold D until the landing turns green.',1)}
 function failCoping(reason){const p=player,c=p.coping;if(!c)return;p.s=c.side*(L-.008);p.x=c.side*7;p.y=H;p.u=-c.side*Math.sqrt(2*G*.08);p.vz=c.vz;p.coping=null;p.pendingContact=null;startKneeSlide(reason)}
 function exitCoping(){const p=player,c=p.coping;if(!c)return;
  const plant=c.type==='plant',tap=c.variant==='tap',death=c.variant==='death',stall=c.type==='stall';
- if(plant&&!tap&&!plantReleaseReady(c)){failCoping(death?'Death Drop: erst fertig drehen, dann D lösen.':c.age<.28?'Invert zu früh losgelassen.':'Invert-Fenster verpasst.');return}
+ if(plant&&!tap&&!plantReleaseReady(c)){failCoping(death?'Death Drop: finish the turn before releasing D.':c.age<.28?'Released Invert too early.':'Missed the Invert window.');return}
  if(tap&&c.age<.28)return;
- if(stall&&(c.age<.28||c.age>1.1)){failCoping('Stall: F nach dem Setzen rechtzeitig lösen.');return}
- if(c.type==='grind'&&(c.age<.22||c.distance<.16)){failCoping('Grind zu kurz. Erst beide Rollschuhe setzen.');return}
+ if(stall&&(c.age<.28||c.age>1.1)){failCoping('Stall: release F in time after locking in.');return}
+ if(c.type==='grind'&&(c.age<.22||c.distance<.16)){failCoping('Grind too short. Lock both skates on first.');return}
  if(plant)p.poseExit={t:0,plant:{...c}};
  const name=tap?'Hand Tap':death?'Handstand 180 · Death Drop':stall?'Toe-Stop Stall':plant?'Invert':c.fiveTime>.2?'50–50 + 5-0':'50–50 Grind';
  const points=tap?450:death?1800+Math.min(200,Math.round(c.stableHold*300)):stall?600:plant?Math.round(COPING.plantBase+COPING.plantPerSecond*Math.min(c.age,COPING.plantHold)):Math.round(350+c.distance*180+c.fiveTime*260);
@@ -1600,9 +1600,9 @@ function exitCoping(){const p=player,c=p.coping;if(!c)return;
  // A dissipative drop preserves the approach's stance; stalls reverse travel without turning the body.
  p.facing=death?-c.side:stall?c.entryFacing:c.type==='grind'?-c.side:-c.entryFacing;
  p.coping=null;p.s=c.side*(L-.008);p.u=-c.side*Math.max(Math.sqrt(2*G*.035+(plant&&!tap?Math.pow(c.omega*.55,2):0)),COPING.exitRetention[c.type]*c.entrySpeed);p.vz=c.vz*.8;const q=ramp(p.s);p.x=q.x;p.y=q.y;p.air=false;p.spin=0;p.spinProgress=1;p.landingCompression=.18;
- notice('ZURÜCK IN DIE RAMPE','Sauber einfahren, dann zählen die Punkte.',.9);
+ notice('DROP BACK IN','Roll back in clean to bank the points.',.9);
 }
-function bankContact(){const p=player,c=p.pendingContact;if(!c)return;p.pendingContact=null;p.combo=Math.min(8,p.combo+1);const repeat=p.stale[c.name]||0,variety=p.lastBank?.type==='air'?COPING.variety:1,points=Math.round(c.points*p.combo*Math.max(.35,Math.pow(.73,repeat))*variety);p.stale[c.name]=repeat+1;p.score+=points;p.bestCombo=Math.max(p.bestCombo,points);p.landed++;p.special=clamp(p.special+(c.special??COPING.special),0,100);let sub='+'+points.toLocaleString('de-DE')+' sicher · ×'+p.combo+(variety>1?' · Abwechslung +25 %':'');const reward=checkChallenge(c);if(reward)sub+=` · Aufgabe +${reward}`;p.lastBank={type:c.type,variant:c.variant};notice(c.name,sub,2);if(!recordSafeBank(c))sfx('bonus');if(p.ending)beginOutro()}
+function bankContact(){const p=player,c=p.pendingContact;if(!c)return;p.pendingContact=null;p.combo=Math.min(8,p.combo+1);const repeat=p.stale[c.name]||0,variety=p.lastBank?.type==='air'?COPING.variety:1,points=Math.round(c.points*p.combo*Math.max(.35,Math.pow(.73,repeat))*variety);p.stale[c.name]=repeat+1;p.score+=points;p.bestCombo=Math.max(p.bestCombo,points);p.landed++;p.special=clamp(p.special+(c.special??COPING.special),0,100);let sub='+'+points.toLocaleString('en-US')+' banked · ×'+p.combo+(variety>1?' · Variety +25%':'');const reward=checkChallenge(c);if(reward)sub+=` · Goal +${reward}`;p.lastBank={type:c.type,variant:c.variant};notice(c.name,sub,2);if(!recordSafeBank(c))sfx('bonus');if(p.ending)beginOutro()}
 function grindLimit(c){return c.fiveO ? .38 : .55}
 function counterweightReady(c){
  if(c?.type!=='grind'||c.counterweightAt!=null)return false;
@@ -1623,7 +1623,7 @@ function counterweight(c){
  sfx('counterweight');
 }
 function stepCoping(dt){const p=player,c=p.coping;if(!c)return;c.age+=dt;
- if(c.type==='stall'){if(c.age>1.4)failCoping('Stopper rutschen. F früher lösen.');return}
+ if(c.type==='stall'){if(c.age>1.4)failCoping('Toe-stops slipped. Release F earlier.');return}
  if(c.variant==='tap'){if(c.age>=.28)exitCoping();return}
  if(c.variant==='death'){
   c.deathAge+=dt;c.phaseTime+=dt;
@@ -1632,47 +1632,47 @@ function stepCoping(dt){const p=player,c=p.coping;if(!c)return;c.age+=dt;
   if(c.phase==='rise'&&c.phaseTime>=.25){c.phase='ready';c.phaseTime=0}
   else if(c.phase==='ready')c.stableHold+=dt;
   else if(c.phase==='turn'){c.turn=clamp(c.phaseTime/.60,0,1);if(c.turn>=1){c.phase='release';c.phaseTime=0}}
-  if(c.deathAge>2.8||Math.abs(c.theta)>.55)failCoping('Handstand überzogen. Drehen und im grünen Fenster lösen.');
+  if(c.deathAge>2.8||Math.abs(c.theta)>.55)failCoping('Over-held the handstand. Turn and release on green.');
   return;
  }
  if(c.type==='plant'){
   const fatigue=clamp((c.age-1.4)/1,0,1),support=clamp(22*(.08-c.theta)-5*c.omega,-5,5)*(1-.8*fatigue);
   c.omega+=(G/.95*Math.sin(c.theta)-.8*c.omega+support)*dt;c.theta+=c.omega*dt;
-  if(c.age>COPING.plantLimit||Math.abs(c.theta)>.65){failCoping('Invert überzogen. Im grünen Fenster D loslassen.');return}
+  if(c.age>COPING.plantLimit||Math.abs(c.theta)>.65){failCoping('Over-held the Invert. Release D in the green window.');return}
  }else{
   const sign=Math.sign(c.vz),speed=Math.max(0,Math.abs(c.vz)-(c.fiveO?.10:.065)*G*dt);c.vz=sign*speed;p.vz=c.vz;p.z+=c.vz*dt;c.distance+=speed*dt;
-  if(!practice&&!c.crewHit&&Math.abs(p.z-p.spotLane)<CREW.grind){c.crewHit=true;p.score+=CREW.grindReward;hitCrewLine();notice('CREW-LINE IM GRIND','+'+CREW.grindReward.toLocaleString('de-DE')+' · durch den Ring gegrindet',1.4);sfx('bonus')}
+  if(!practice&&!c.crewHit&&Math.abs(p.z-p.spotLane)<CREW.grind){c.crewHit=true;p.score+=CREW.grindReward;hitCrewLine();notice('CREW LINE GRIND','+'+CREW.grindReward.toLocaleString('en-US')+' · ground right through the ring',1.4);sfx('bonus')}
   const input=(down('ArrowRight')?1:0)-(down('ArrowLeft')?1:0);
   c.balanceV+=((c.fiveO?13:8)*Math.sin(c.balance)+input*5.8-.9*c.balanceV+Math.sin(c.age*4)*.35)*dt;c.balance+=c.balanceV*dt;
   if(c.fiveO)c.fiveTime+=dt;
-  if(Math.abs(c.balance)>grindLimit(c)){failCoping('Balance verloren. Mit ← / → gegenlenken.');return}
+  if(Math.abs(c.balance)>grindLimit(c)){failCoping('Lost balance. Steer against the lean with ← / →.');return}
   const practiceDrop=practice&&c.counterweightAt!=null&&c.age-c.counterweightAt>=.64;
   if(practiceDrop||Math.abs(p.z)>6.25||speed<.16||c.age>4)exitCoping();
  }
 }
 function copingHUD(){const p=player,c=p.coping,h=$('copingHint'),meter=$('balanceMeter');if(!h)return;h.hidden=state!=='playing'||p.bail>0||(!c&&!lipWindow());$('trickReadout').hidden=!!c||lipWindow();meter.hidden=!c||c.type!=='grind'||state!=='playing';
- const f=document.querySelector('#touch [data-key="KeyF"]'),fLabel=c?.type==='grind'?'5-0':c?.type==='plant'?'2HAND':p.air?'POSE':'STOP';if(f){f.querySelector('span').textContent=fLabel;f.setAttribute('aria-label',c?.type==='grind'?'5-0 wechseln':c?.type==='plant'?'Stabilen Invert zum Handstand erweitern':p.air?'Tuck halten; mit KICK Stag, mit GRAB One-Foot':'Am Coping für Toe-Stop Stall halten')}
- let tailHint='IM AIR';
- if(c?.type==='grind')tailHint=c.counterweightAt!=null?'BENUTZT':counterweightReady(c)?'FANGEN':'GRIND';
+ const f=document.querySelector('#touch [data-key="KeyF"]'),fLabel=c?.type==='grind'?'5-0':c?.type==='plant'?'2HAND':p.air?'POSE':'STOP';if(f){f.querySelector('span').textContent=fLabel;f.setAttribute('aria-label',c?.type==='grind'?'Switch to 5-0':c?.type==='plant'?'Extend steady Invert into handstand':p.air?'Hold Tuck; add KICK for Stag, GRAB for One-Foot':'Hold near coping for Toe-Stop Stall')}
+ let tailHint='IN AIR';
+ if(c?.type==='grind')tailHint=c.counterweightAt!=null?'USED':counterweightReady(c)?'SAVE':'GRIND';
  else if(p.air)tailHint=(p.tailTrick?.kind||p.tailDone||(down('ArrowLeft')!==down('ArrowRight')?'rotor':'whip')).toUpperCase();
  if(tailButtonHint.textContent!==tailHint)tailButtonHint.textContent=tailHint;
- for(const code of ['ArrowLeft','ArrowRight']){const b=document.querySelector(`#touch [data-key="${code}"] small`);if(b){b.textContent=c?.variant==='death'?'TURN':c?.type==='grind'?'BAL':p.air?'SPIN':'HOP';b.parentElement.setAttribute('aria-label',(code==='ArrowLeft'?'Links: ':'Rechts: ')+(c?.variant==='death'?'Handstand um 180 Grad drehen':c?.type==='grind'?'Grind balancieren':p.air?'In der Luft drehen':'180-Hop auf dem Flat oder unten in der Transition'))}}
- if(c?.variant==='death'){h.dataset.state=plantReleaseReady(c)?'ready':c.deathAge>2.2?'late':'active';h.textContent=c.phase==='rise'?'HANDSTAND · BEINE HOCH':c.phase==='ready'?'BEIDE HÄNDE · ← / → DREHEN':c.phase==='turn'?'180° · D NOCH HALTEN':'DEATH DROP · D JETZT LÖSEN'}
- else if(c?.variant==='tap'){h.dataset.state='ready';h.textContent='HAND TAP · ZURÜCK IN DIE RAMPE'}
- else if(c?.type==='stall'){h.dataset.state=c.age>=.28&&c.age<=1.1?'ready':c.age>1.1?'late':'active';h.textContent=c.age>=.28?'TOE-STOP STALL · F LÖSEN':'STOPPER SETZEN · F HALTEN'}
- else if(c?.type==='plant'){h.dataset.state=c.age>1.7?'late':plantReleaseReady(c)?'ready':'active';h.textContent=plantReleaseReady(c)?(c.age>1.7?'ARM WIRD MÜDE · LOSLASSEN!':'STABIL · D LÖSEN ODER F: HANDSTAND'):'INVERT · HALTEN'}
+ for(const code of ['ArrowLeft','ArrowRight']){const b=document.querySelector(`#touch [data-key="${code}"] small`);if(b){b.textContent=c?.variant==='death'?'TURN':c?.type==='grind'?'BAL':p.air?'SPIN':'HOP';b.parentElement.setAttribute('aria-label',(code==='ArrowLeft'?'Left: ':'Right: ')+(c?.variant==='death'?'Turn handstand 180 degrees':c?.type==='grind'?'Balance grind':p.air?'Spin in the air':'180 hop on the flat or low transition'))}}
+ if(c?.variant==='death'){h.dataset.state=plantReleaseReady(c)?'ready':c.deathAge>2.2?'late':'active';h.textContent=c.phase==='rise'?'HANDSTAND · LEGS UP':c.phase==='ready'?'BOTH HANDS · ← / → TURN':c.phase==='turn'?'180° · KEEP HOLDING D':'DEATH DROP · RELEASE D NOW'}
+ else if(c?.variant==='tap'){h.dataset.state='ready';h.textContent='HAND TAP · DROP BACK IN'}
+ else if(c?.type==='stall'){h.dataset.state=c.age>=.28&&c.age<=1.1?'ready':c.age>1.1?'late':'active';h.textContent=c.age>=.28?'TOE-STOP STALL · RELEASE F':'SET TOE-STOPS · HOLD F'}
+ else if(c?.type==='plant'){h.dataset.state=c.age>1.7?'late':plantReleaseReady(c)?'ready':'active';h.textContent=plantReleaseReady(c)?(c.age>1.7?'ARM TIRING · RELEASE!':'STEADY · RELEASE D OR F: HANDSTAND'):'INVERT · HOLD'}
  else if(c){
   const ready=counterweightReady(c), key=matchMedia('(pointer:coarse),(max-width:700px)').matches?'TAIL':'T';
   const balance=clamp(c.balance/grindLimit(c),-1,1);
   h.dataset.state=ready?'ready':'active';
-  const action=c.counterweightAt!=null?'SCHWANZ EINGESETZT · ← / → WEITER BALANCIEREN'
-   :ready?key+' JETZT ANTIPPEN · KIPPEN ABFANGEN'
-   :c.age<c.counterweightHintUntil?'NOCH STABIL · ← / → BALANCE':'← / → BALANCE';
+  const action=c.counterweightAt!=null?'TAIL SAVED · KEEP BALANCING ← / →'
+   :ready?'TAP '+key+' NOW · CATCH THE TIP'
+   :c.age<c.counterweightHintUntil?'STILL STEADY · ← / → BALANCE':'← / → BALANCE';
   let cue=(c.fiveO?'5-0':'50–50')+' · '+action;
   if(practice){
-   if(c.counterweightAt!=null)cue='Abgefangen! Juno fährt gleich ein.';
-   else if(ready)cue=down('KeyT')?key+' loslassen und neu antippen':key+' jetzt antippen!';
-   else cue=c.age<c.counterweightHintUntil?'Noch stabil. Warte, bis Juno kippt.':'Beobachte die Balance.';
+   if(c.counterweightAt!=null)cue='Saved! Juno is dropping back in.';
+   else if(ready)cue=down('KeyT')?'Release and tap '+key+' again':'Tap '+key+' now!';
+   else cue=c.age<c.counterweightHintUntil?'Still steady. Wait until Juno tips.':'Watch the balance needle.';
   }
   if(h.textContent!==cue)h.textContent=cue;
   meter.setAttribute('aria-valuenow',String(balance));
@@ -1680,8 +1680,8 @@ function copingHUD(){const p=player,c=p.coping,h=$('copingHint'),meter=$('balanc
  }
  else if(lipWindow()){h.dataset.state='ready';h.textContent=matchMedia('(pointer:coarse),(max-width:700px)').matches?'HAND: TAP / INVERT · STOP: STALL':'COPING · D: TAP / INVERT · F: STALL · ↑ / ↓: GRIND'}
  if(lipWindow()&&!c){
-  if(p.tailRequest?.expires>=clock)h.textContent=(p.tailRequest.steer?'TAIL ROTOR':'TAIL WHIP')+' · BEIM ABHEBEN';
-  else if(toastTime>0&&toastText==='ERST ÜBER DEM COPING')h.textContent+=' · TAIL NACH DEM ABHEBEN';
+  if(p.tailRequest?.expires>=clock)h.textContent=(p.tailRequest.steer?'TAIL ROTOR':'TAIL WHIP')+' · AT TAKEOFF';
+  else if(toastTime>0&&toastText==='WAIT FOR THE LIP')h.textContent+=' · TAIL AFTER TAKEOFF';
  }
  if(!practice&&matchMedia('(pointer:coarse),(max-width:700px)').matches)h.textContent=h.textContent.replace(/\bD\b/g,'HAND').replace(/\bF\b/g,c?.type==='stall'?'STOP':'2HAND');
 }
@@ -1767,11 +1767,11 @@ function renderCoping(p,riding){const c=p.coping;
   pose(c.fiveO?.62:.48,false,0,0,1,c.fiveO?1:0,{grind:c});if(c.fiveO)shoeR.rotation.x=-.12;
  }
 }
-const CAMERA_NAMES=['SEITE','KLIPPE','FOLLOW','VON OBEN','GEGENDECK'];
-function setCamera(index){cameraSnap=true;cameraMode=((index%5)+5)%5;storage.set(PREFS.CAMERA,String(cameraMode));$('cameraBtn').textContent=(cameraMode+1)+' · '+CAMERA_NAMES[cameraMode];$('cameraBtn').title='Kamera 1–5 · K weiterschalten';}
+const CAMERA_NAMES=['SIDE','CLIFF','FOLLOW','OVERHEAD','FAR DECK'];
+function setCamera(index){cameraSnap=true;cameraMode=((index%5)+5)%5;storage.set(PREFS.CAMERA,String(cameraMode));$('cameraBtn').textContent=(cameraMode+1)+' · '+CAMERA_NAMES[cameraMode];$('cameraBtn').title='Camera 1–5 · press K to cycle';}
 
 function popRelease(){const p=player;if(p.air||p.hop||p.bail>0||p.coping||p.popCharged||p.u*p.s<=0)return;const y=ramp(p.s).y;
- if(y>3.45){p.popCharged=true;p.popWindow=.48;p.u+=Math.sign(p.u)*1.3;notice('LIP POP!','Perfektes Timing · mehr Airtime',.8);sfx('pop')}
+ if(y>3.45){p.popCharged=true;p.popWindow=.48;p.u+=Math.sign(p.u)*1.3;notice('LIP POP!','Spot-on timing · extra airtime',.8);sfx('pop')}
  else if(y>2.7&&p.popWindow===0)p.popWindow=.48;
 }
 function beginAir(){const p=player;resetRideTiming();p.launchFacing=p.facing;p.launchStance=isFakie(p)?-1:1;p.airPose=null;p.airPoseShown=null;p.airPoseBlend=0;p.airPoseTime=0;p.airPoseDone=[];p.tailTrick=null;p.tailDone=null;p.air=true;p.side=Math.sign(p.s);p.x=p.side*7;p.y=H;p.vy=(Math.abs(p.u)+(p.popWindow>0?.65:0))*(p.launchStance<0?MOVES.fakieTakeoff:1);p.takeoffV=p.vy;p.airTime=2*p.vy/G;p.flight=0;p.apex=0;p.spin=0;p.spinFrom=0;p.spinTo=0;p.spinTotal=0;p.spinProgress=1;p.spinCooldown=.06;p.flipTime=0;p.flipCount=0;p.grabTime=0;p.grabDone=false;p.specialTime=0;p.specialDone=false;p.tricks=[];p.base=100;p.popWindow=0;p.popCharged=false;sfx('pop');
@@ -1789,13 +1789,13 @@ const RIDE={pumpApproach:3.4,pumpOpen:2.85,pumpClose:.10,pumpEnd:.015,pumpMin:.6
   groundMax:14.2,pumpHeadroom:1.35};
 function resetRideTiming(){const p=player;p.ridePump=null;p.landingAttempt=null;p.landingFlow=0;p.rideFeedback=null}
 function landingFault(){const p=player;
- if(p.tailTrick)return TAIL_TRICKS[p.tailTrick.kind].name+' zu spät. Starte den Schwanztrick früher.';
- if(p.flipTime>.045)return 'Der Kick war noch draußen. Starte früher.';
- if(p.specialTime>.045)return 'Backflip nicht fertig. Du brauchst mehr Airtime.';
- if(p.spinProgress<1&&(!assist||p.spinProgress<.72))return 'Beende die Drehung vor der Landung.';
- if(down('KeyF')||p.airPoseBlend>.01)return 'Löse die Pose vor der Landung. Beide Füße unter dich.';
- if(down('KeyS')&&!p.poseGrabSuppressed)return 'Lass den Grab vor der Landung los.';
- if(Math.abs(p.z)>6.52)return 'Bleib innerhalb der seitlichen Markierungen.';
+ if(p.tailTrick)return TAIL_TRICKS[p.tailTrick.kind].name+' too late. Start the tail trick earlier.';
+ if(p.flipTime>.045)return 'Kick was still out. Start it earlier.';
+ if(p.specialTime>.045)return 'Backflip unfinished. You need more airtime.';
+ if(p.spinProgress<1&&(!assist||p.spinProgress<.72))return 'Finish your spin before touchdown.';
+ if(down('KeyF')||p.airPoseBlend>.01)return 'Release the pose before landing. Get both feet under you.';
+ if(down('KeyS')&&!p.poseGrabSuppressed)return 'Release the grab before landing.';
+ if(Math.abs(p.z)>6.52)return 'Stay inside the side boundary lines.';
  return '';
 }
 const pumpArc=y=>R*Math.acos(1-y/R);
@@ -1891,15 +1891,15 @@ function landingRetention(){const p=player,timing=p.landingAttempt;p.landingAtte
  p.landingFlow=p.side;p.landingCompression=.34;rideFeedback(timing,'hit',.55);sfx('soft');
  return lerp(RIDE.landSoftMin,RIDE.landSoftMax,timing.quality);
 }
-function doTrick(type,dir=1){const p=player;if(state!=='playing'||!p.air||p.bail>0||p.coping)return;if(type==='flip'&&!down('KeyF')&&p.airPoseBlend===0&&p.flipTime<=0&&p.specialTime<=0){p.flipTime=p.flipDuration;sfx('trick')}if(type==='spin'&&p.spinProgress>=1&&p.specialTime<=0){p.spinFrom=p.spin;p.spinTo=p.spin+dir*Math.PI;p.spinProgress=0;p.spinSign=dir;p.spinCooldown=.1}if(type==='special'&&!p.tailTrick&&!down('KeyF')&&p.airPoseBlend===0&&p.special>=100&&p.specialTime<=0&&!p.specialDone&&p.flipTime<=0){if(remainingAir()<1.1){notice('MEHR AIRTIME','Erst Tempo aufbauen, dann den Backflip starten',1);return}p.specialTime=1.0;p.special=0;p.specialDone=true;p.tricks.push('Backflip');p.base+=1500;sfx('bonus')}}
+function doTrick(type,dir=1){const p=player;if(state!=='playing'||!p.air||p.bail>0||p.coping)return;if(type==='flip'&&!down('KeyF')&&p.airPoseBlend===0&&p.flipTime<=0&&p.specialTime<=0){p.flipTime=p.flipDuration;sfx('trick')}if(type==='spin'&&p.spinProgress>=1&&p.specialTime<=0){p.spinFrom=p.spin;p.spinTo=p.spin+dir*Math.PI;p.spinProgress=0;p.spinSign=dir;p.spinCooldown=.1}if(type==='special'&&!p.tailTrick&&!down('KeyF')&&p.airPoseBlend===0&&p.special>=100&&p.specialTime<=0&&!p.specialDone&&p.flipTime<=0){if(remainingAir()<1.1){notice('MORE AIRTIME','Build speed first, then launch the Backflip',1);return}p.specialTime=1.0;p.special=0;p.specialDone=true;p.tricks.push('Backflip');p.base+=1500;sfx('bonus')}}
 function hitCrewLine(){const p=player;p.spotHits++;p.special=clamp(p.special+12,0,100);p.spotLane=CREW.lanes[(p.spotHits-1)%CREW.lanes.length]}
 // Session outro: once the clock stops and the rider is settled, the autopilot takes over for one
 // non-scoring finale air, a powerslide on the flat and a bow while the score flashes; then results.
 // Score and statistics freeze when the outro begins.
 const OUTRO={approachMax:4.5,rolloutMax:8,pose:2.6,slideIn:.25,pump:3,launchSpeed:8};
-function beginOutro(){const p=player;if(p.outro||state==='results'||mode!=='session')return;resetRideTiming();p.popWindow=0;p.popCharged=false;p.outro={phase:'approach',t:0,trick:'',slide:0,pose:0,popped:false,sparked:false};p.copingRequest=null;autoKeys.clear();clearInput();notice('ZEIT IST UM','Finale: ein letzter Air für die Crew',2)}
+function beginOutro(){const p=player;if(p.outro||state==='results'||mode!=='session')return;resetRideTiming();p.popWindow=0;p.popCharged=false;p.outro={phase:'approach',t:0,trick:'',slide:0,pose:0,popped:false,sparked:false};p.copingRequest=null;autoKeys.clear();clearInput();notice("TIME'S UP",'Finale: one last air for the crew',2)}
 function planOutroAir(){const p=player,o=p.outro,t=p.airTime;o.phase='air';o.spins=t>=1.9?3:t>=1.15?2:t>=.65?1:0;o.grab=t>=.8;o.flip=t>=1.05;o.flipped=false;o.twist=false}
-function landOutro(){const p=player,o=p.outro;settleFacing();p.air=false;p.s=p.side*(L-.002);p.u=-p.side*Math.abs(p.vy)*.975;p.y=H;p.spin=p.spinTo;p.spinProgress=1;p.flipTime=0;p.specialTime=0;p.grabTime=0;const names=[...p.tricks];if(p.spinTotal)names.unshift(p.spinTotal+'°');if(!names.length)names.push('Frontside air');o.trick=names.join(' + ');o.phase='rollout';o.t=0;notice('FINALE · '+o.trick,'Zeit ist um · deine Punkte stehen',2.4);burst(0xa8d50d,18);sfx('land')}
+function landOutro(){const p=player,o=p.outro;settleFacing();p.air=false;p.s=p.side*(L-.002);p.u=-p.side*Math.abs(p.vy)*.975;p.y=H;p.spin=p.spinTo;p.spinProgress=1;p.flipTime=0;p.specialTime=0;p.grabTime=0;const names=[...p.tricks];if(p.spinTotal)names.unshift(p.spinTotal+'°');if(!names.length)names.push('Frontside air');o.trick=names.join(' + ');o.phase='rollout';o.t=0;notice('FINALE · '+o.trick,"Time's up · your score is locked",2.4);burst(0xa8d50d,18);sfx('land')}
 function stepOutro(dt){const p=player,o=p.outro;o.t+=dt;autoKeys.clear();const q=ramp(p.s),rising=p.u*p.s>0;
  if(o.phase==='approach'){if(Math.abs(p.z)>.35)autoKeys.add(p.z>0?'ArrowUp':'ArrowDown');const lipSpeed2=p.u*p.u-2*G*(H-q.y);if(rising&&q.y>3.45){if(!o.popped){o.popped=true;popRelease()}}else{if(lipSpeed2<OUTRO.launchSpeed**2)autoKeys.add('Space');o.popped=false}if(o.t>OUTRO.approachMax){o.phase='rollout';o.t=0}return true}
  if(o.phase==='air'){const left=remainingAir();if(!o.twist&&p.special>=100&&p.flight>.05&&left>1.25){o.twist=true;doTrick('special')}if(o.flip&&!o.flipped&&p.flight>.05&&p.specialTime<=0&&left>p.flipDuration+.25){o.flipped=true;doTrick('flip')}if(p.spinTotal<o.spins*180&&p.spinProgress>=1&&p.specialTime<=0&&left>.6)autoKeys.add(p.side>0?'ArrowLeft':'ArrowRight');if(o.grab&&p.flight>.08&&left>.4)autoKeys.add('KeyS');return true}
@@ -1920,7 +1920,7 @@ function startKneeSlide(reason){
  p.bailRecover=0;p.bails++;p.air=false;p.combo=0;p.lastBank=null;p.special=Math.max(0,p.special-30);
  p.s=clamp(p.s,-L,L);p.u=incoming*PAD.impactRetention;p.vz*=.6;
  const q=ramp(p.s);p.x=q.x;p.y=q.y;p.flipTime=0;p.specialTime=0;
- notice('KNIESLIDE!',reason+' · Pads runter, ausrutschen lassen.',3);burst(0xff6f9a,12);sfx('bail');failTapeCut(reason);
+ notice('KNEE SLIDE!',reason+' · Pads down, slide it out.',3);burst(0xff6f9a,12);sfx('bail');failTapeCut(reason);
 }
 function slideContact(o,dt){
  const q=ramp(o.s),curved=Math.abs(o.s)>FLAT&&Math.abs(o.s)<L-VERT;
@@ -1945,7 +1945,7 @@ function stepKneeSlide(dt){
   // Follow direction while moving, without jitter at rest.
   if(Math.abs(p.u)>.3)p.bailDirection=Math.sign(p.u);
   if(Math.abs(p.s)<=FLAT&&Math.hypot(p.u,p.vz)<.12)p.bailRest+=dt;else p.bailRest=0;
-  if(p.bailRest>.3){p.u=0;p.vz=0;p.bailPhase='recover';p.bailRecover=0;notice('WIEDER AUFSTEHEN','Pads abklopfen. Die nächste Line wartet.',1.2)}
+  if(p.bailRest>.3){p.u=0;p.vz=0;p.bailPhase='recover';p.bailRecover=0;notice('BACK ON YOUR SKATES','Brush off the pads. Next line is waiting.',1.2)}
  }else{
   p.bailRecover=Math.min(1,p.bailRecover+dt/PAD.recoverTime);
   if(p.bailRecover>=1){p.bail=0;p.bailPhase='';p.facing=p.bailDirection||1;p.spin=0;p.spinProgress=1;p.y=ramp(p.s).y;if(p.ending)beginOutro()}
@@ -1954,18 +1954,18 @@ function stepKneeSlide(dt){
 
 function bail(reason){startKneeSlide(reason)}
 function land(){const p=player;if(p.outro){landOutro();return}const fault=landingFault();if(fault)return bail(fault);
- settleFacing();p.air=false;p.s=p.side*(L-.002);p.u=-p.side*Math.abs(p.vy)*landingRetention();p.y=H;p.spin=p.spinTo;p.spinProgress=1;p.flipTime=0;p.specialTime=0;p.landed++;p.bestAir=Math.max(p.bestAir,p.apex);const hasTrick=p.flipCount||p.grabDone||p.spinTotal||p.specialDone||p.airPoseDone.length||p.tailDone;if(hasTrick)p.combo=Math.min(8,p.combo+1);else p.combo=Math.max(0,p.combo-1);const combo=Math.max(1,p.combo);if(p.spinTotal)p.tricks.unshift(p.spinTotal+'°');if(!p.tricks.length)p.tricks.push('Frontside air');const name=p.tricks.join(' + ');const repeat=p.stale[name]||0;const fresh=Math.max(.35,Math.pow(.73,repeat));p.stale[name]=repeat+1;let points=Math.round((p.base+Math.floor(p.apex*85))*combo*fresh);p.score+=points;p.bestCombo=Math.max(p.bestCombo,points);p.special=clamp(p.special+(hasTrick?19:7)+p.apex*2,0,100);let sub=`+${points.toLocaleString()} sicher · ×${combo}${repeat?' · Wiederholung':''}`;const reward=checkChallenge({type:'air',hasTrick:!!hasTrick});if(reward)sub+=` · Aufgabe +${reward}`;p.lastBank={type:'air',hasTrick:!!hasTrick};if(hasTrick&&Math.abs(p.z-p.spotLane)<CREW.land){p.score+=CREW.landReward;hitCrewLine();sub+=' · Crew-Line +'+CREW.landReward;sfx('bonus')}notice(name,sub,2.4);burst(0xa8d50d,12);sfx('land');recordSafeBank({type:'air'});if(p.ending)beginOutro()}
+ settleFacing();p.air=false;p.s=p.side*(L-.002);p.u=-p.side*Math.abs(p.vy)*landingRetention();p.y=H;p.spin=p.spinTo;p.spinProgress=1;p.flipTime=0;p.specialTime=0;p.landed++;p.bestAir=Math.max(p.bestAir,p.apex);const hasTrick=p.flipCount||p.grabDone||p.spinTotal||p.specialDone||p.airPoseDone.length||p.tailDone;if(hasTrick)p.combo=Math.min(8,p.combo+1);else p.combo=Math.max(0,p.combo-1);const combo=Math.max(1,p.combo);if(p.spinTotal)p.tricks.unshift(p.spinTotal+'°');if(!p.tricks.length)p.tricks.push('Frontside air');const name=p.tricks.join(' + ');const repeat=p.stale[name]||0;const fresh=Math.max(.35,Math.pow(.73,repeat));p.stale[name]=repeat+1;let points=Math.round((p.base+Math.floor(p.apex*85))*combo*fresh);p.score+=points;p.bestCombo=Math.max(p.bestCombo,points);p.special=clamp(p.special+(hasTrick?19:7)+p.apex*2,0,100);let sub=`+${points.toLocaleString('en-US')} banked · ×${combo}${repeat?' · Repeat':''}`;const reward=checkChallenge({type:'air',hasTrick:!!hasTrick});if(reward)sub+=` · Goal +${reward}`;p.lastBank={type:'air',hasTrick:!!hasTrick};if(hasTrick&&Math.abs(p.z-p.spotLane)<CREW.land){p.score+=CREW.landReward;hitCrewLine();sub+=' · Crew Line +'+CREW.landReward;sfx('bonus')}notice(name,sub,2.4);burst(0xa8d50d,12);sfx('land');recordSafeBank({type:'air'});if(p.ending)beginOutro()}
 function finishPractice(){
  const p=player,saved=practice.used&&p.lastBank?.type==='grind';
  if(saved)practice.saves++;
- $('resultBadge').textContent='GRIND-TRAINING · VERSUCH '+practice.attempt;
- $('resultTitle').textContent=saved?'Grind gerettet!':p.bail?'Vom Coping gerutscht.':'Schon eingefahren.';
- $('finalScore').textContent=practice.saves+' / '+practice.attempt+' gerettet';
- $('resultNote').textContent=saved?(practice.slow?'Jetzt kannst du denselben Grind im Spieltempo versuchen.':'Du hast den Grind im Spieltempo abgefangen.')
-  :practice.used?'Der Schwanz hat gegengelenkt. Lass die Pfeile los und Juno fährt von selbst ein.'
-  :p.bail?'Tippe T oder TAIL, sobald die Aufforderung erscheint.':'Bleib bis zur Aufforderung auf der Kante und tippe dann T oder TAIL.';
+ $('resultBadge').textContent='GRIND DRILL · TRY '+practice.attempt;
+ $('resultTitle').textContent=saved?'Grind saved!':p.bail?'Slipped off the coping.':'Dropped in early.';
+ $('finalScore').textContent=practice.saves+' / '+practice.attempt+' saved';
+ $('resultNote').textContent=saved?(practice.slow?'Now try catching the same grind at full speed.':'You caught the grind at full speed!')
+  :practice.used?'Your tail countered the lean. Release the arrows and let Juno drop back in.'
+  :p.bail?'Tap T or TAIL as soon as the prompt appears.':'Stay on the coping until the prompt appears, then tap T or TAIL.';
  $('practiceSlow').checked=practice.slow;
- $('againLabel').textContent='NÄCHSTER GRIND';
+ $('againLabel').textContent='NEXT GRIND';
  $('filmedCuts').hidden=true;
  setState('results');
 }
@@ -1993,27 +1993,27 @@ function updateTapeHUD() {
   const secs = Math.ceil(t.time);
   $('timer').textContent = t.status==='live'?'∞':Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
   $('timer').style.color = secs <= 10 && !t.fullMix ? 'var(--pink)' : 'var(--paper)';
-  $('runType').textContent = t.status==='live'?'LIVE':t.encore?'ZUGABE':'SENDEZEIT';
-  $('cutNumber').textContent = t.fullMix ? '97.3 FM' : 'KANAL '+String(t.cut).padStart(2,'0')+' / 03';
-  $('takeNumber').textContent = t.fullMix ? '3 / 3 KANÄLE' : 'VERSUCH '+String(t.take).padStart(2,'0');
+  $('runType').textContent = t.status==='live'?'LIVE':t.encore?'ENCORE':'ON AIR';
+  $('cutNumber').textContent = t.fullMix ? '97.3 FM' : 'CHANNEL '+String(t.cut).padStart(2,'0')+' / 03';
+  $('takeNumber').textContent = t.fullMix ? '3 / 3 CHANNELS' : 'TAKE '+String(t.take).padStart(2,'0');
   $('cutTitle').textContent = t.title;
   if ($('cutObjective').textContent !== t.objective) $('cutObjective').textContent = t.objective;
   let hint = t.hint;
-  if (t.status==='filming' && t.cut === 1 && !player.takeoffV) hint = 'Für den ersten Air SPACE / PUMP halten. Oben mit S / GRAB greifen.';
+  if (t.status==='filming' && t.cut === 1 && !player.takeoffV) hint = 'Hold SPACE / PUMP for your first air, then grab with S / GRAB up top.';
   if (t.status==='filming' && t.cut !== 2 && player.air && player.grabDone) {
-    hint = t.cut === 3 && player.spinTotal < 180 ? 'Grab sitzt. Für denselben Air fehlt die halbe Drehung.' : 'Grab sitzt. S / GRAB lösen und sicher landen.';
+    hint = t.cut === 3 && player.spinTotal < 180 ? 'Grab locked in. Add a 180° spin in this air.' : 'Grab locked in. Release S / GRAB and land clean.';
   }
   if (t.status==='filming' && player.air && ((t.cut===2 && player.tailDone==='whip') || (t.cut===3 && player.tailDone==='rotor'))) {
-    hint = TAIL_TRICKS[player.tailDone].name+' sitzt. Sicher landen, dann geht der Kanal auf Sendung.';
+    hint = TAIL_TRICKS[player.tailDone].name+' locked in. Land clean to bring the channel live.';
   }
-  if (t.status==='retry') hint = 'Sobald du wieder rollst, startet der nächste Versuch.';
+  if (t.status==='retry') hint = 'Next take starts as soon as you roll back in.';
   if ($('cutHint').textContent !== hint) $('cutHint').textContent = hint;
   for (const lamp of $('broadcastLayers').children) {
     const index = CHANNELS.findIndex(channel=>channel.key===lamp.dataset.layer);
     const next = index < t.layers ? 'live' : index === t.layers ? 'next' : 'off';
     if (lamp.dataset.state !== next) {
       lamp.dataset.state = next;
-      lamp.setAttribute('aria-label', lamp.textContent + (next==='live'?' auf Sendung':next==='next'?' als Nächstes':' aus'));
+      lamp.setAttribute('aria-label', lamp.textContent + (next==='live'?' on air':next==='next'?' up next':' off'));
     }
   }
 }
@@ -2021,56 +2021,56 @@ const pumpButtonHint=document.querySelector('#touch [data-key=Space] small');
 function updateRideCue() {
   const cue=$('timingCue'), timing=rideTiming();
   const held=down('Space'),release=timing?.kind==='release',ready=timing?.phase==='ready';
-  const buttonHint=player.coping?.type==='grind'?'EINFAHREN'
-    :release&&ready?'LÖSEN':ready&&!held?'DRÜCKEN':'HALTEN';
+  const buttonHint=player.coping?.type==='grind'?'DROP IN'
+    :release&&ready?'RELEASE':ready&&!held?'PRESS':'HOLD';
   if(pumpButtonHint.textContent!==buttonHint)pumpButtonHint.textContent=buttonHint;
   pumpButtonHint.parentElement.classList.toggle('release-ready',release&&ready);
-  $('pumpLabel').textContent=release&&ready?'SPACE LÖSEN':held?'SPACE HALTEN':'SPACE · PUMP';
+  $('pumpLabel').textContent=release&&ready?'RELEASE SPACE':held?'HOLD SPACE':'SPACE · PUMP';
   cue.hidden=!timing;
   if(!timing)return;
   const landing=timing.kind==='landing';
   const key=matchMedia('(pointer:coarse),(max-width:700px)').matches?'PUMP':'SPACE';
   let label;
   if(release){
-    if(timing.phase==='hit')label=timing.linked?'Lande-Flow · Schwung mitgenommen!':'Schwung mitgenommen!';
-    else if(ready)label='Bergauf · '+key+' lösen';
-    else label='Tief bleiben · '+key+' halten';
-  }else if(timing.phase==='hit')label=timing.whip?'Mit Schwanz abgefedert':landing?'Weich gelandet':timing.linked?'Lande-Flow':'Pump getroffen';
-  else if(timing.phase==='braced')label=timing.whip?'Schwanz in Position':'Landung abfedern · halten';
-  else if(held)label='Auto-Pump · oben lösen für Rhythmus';
-  else if(timing.phase==='miss')label=landing?'Fenster verpasst':'Weiterrollen · nächste Wand';
-  else if(timing.phase==='linked')label='Bereit für den Pump';
+    if(timing.phase==='hit')label=timing.linked?'Landing flow · speed carried!':'Speed boost carried!';
+    else if(ready)label='Climbing · release '+key;
+    else label='Stay low · hold '+key;
+  }else if(timing.phase==='hit')label=timing.whip?'Tail cushioned landing':landing?'Soft landing':timing.linked?'Landing flow':'Pump nailed';
+  else if(timing.phase==='braced')label=timing.whip?'Tail braced':'Cushion landing · hold';
+  else if(held)label='Auto-pump · release at top for rhythm';
+  else if(timing.phase==='miss')label=landing?'Missed window':'Keep rolling · next wall';
+  else if(timing.phase==='linked')label='Ready for the pump';
   else if(landing){
-    const action=timing.whip?'Whip abfedern':'Abfedern';
-    label=ready?action+' · '+key+' drücken':action+' vorbereiten';
-  }else label=ready?'Bergab · '+key+' drücken':'Bergab · gleich drücken';
+    const action=timing.whip?'Cushion Whip':'Cushion';
+    label=ready?action+' · press '+key:'Prep '+action;
+  }else label=ready?'Downhill · press '+key:'Downhill · get ready';
   $('timingAction').textContent=label;
   cue.dataset.phase=timing.phase;
   cue.style.setProperty('--progress',100*timing.progress+'%');
   cue.style.setProperty('--start',100*(timing.windowStart??0)+'%');
   cue.style.setProperty('--end',100*(timing.windowEnd??1)+'%');
 }
-function updateHUD(){const p=player;$('score').textContent=String(p.score).padStart(6,'0');$('multiplier').textContent='×'+Math.max(1,p.combo);$('timer').textContent=mode==='free'?'∞':p.outro?'0:00':p.ending?'LETZTER':Math.floor(Math.ceil(p.time)/60)+':'+String(Math.ceil(p.time)%60).padStart(2,'0');$('timer').style.color=p.time<15&&mode==='session'?'var(--pink)':'var(--paper)';$('runType').textContent=mode==='free'?'FREI FAHREN':p.outro?'FINALE':p.ending?'JETZT LANDEN':'90-SEKUNDEN-RUN';$('speed').textContent=(Math.abs(p.air?p.vy:p.u)*3.6).toFixed(1);$('height').textContent=Math.max(0,p.y-H).toFixed(1);$('crewLine').textContent=`◎ Crew-Line ${p.spotHits+1} · im türkisen Ring: Trick landen +${CREW.landReward} · durchgrinden +${CREW.grindReward}`;$('specialFill').style.width=p.special+'%';$('specialLabel').textContent=p.special>=100?'E : BACKFLIP':'SPECIAL';const ch=challengeAt(p.challengeIndex);$('challenge').textContent=`${ch.bonus?'★':'□'} ${ch.text} · +${ch.reward.toLocaleString('de-DE')}`;
- let hint='Halten für Tempo · bergab drücken und bergauf lösen für mehr Schwung';if(p.outro)hint=p.outro.phase==='pose'?'Gleich kommt dein Ergebnis.':'Zeit ist um · das Finale fährt von allein';else if(p.coping)hint=p.coping.variant==='tap'?'Eine Hand an die Kante. Zurück in die Rampe.':p.coping.variant==='death'?'F: beide Hände · ← / → drehen · D im grünen Fenster lösen':p.coping.type==='stall'?'Stopper setzen, dann F im grünen Fenster lösen.':p.coping.type==='plant'?'D im grünen Fenster lösen oder F zum Handstand.':'← / → Balance · F 5-0 · SPACE zum Drop-in';else if(p.bail>0)hint=p.bailPhase==='recover'?'Pads abklopfen. Gleich geht’s weiter.':'Auf den Knieschonern ausrutschen lassen.';else if(p.air)hint=remainingAir()<.42?'Tricks loslassen. Bereit zum Landen.':'A Kick · S Grab · F Pose · T Tail · ← → Spin';else if(isFakie()&&p.y<1.2)hint='FAKIE · ← / → für einen 180 Hop';else if(p.y>3.2&&p.u*p.s>0)hint='Jetzt SPACE loslassen: Lip-Pop!';else if(p.combo>1)hint=`×${p.combo} Kombo · bring Abwechslung rein`;$('coach').textContent=hint;
- $('landing').hidden=!p.air;if(p.air){const risky=!!p.tailTrick||p.flipTime>0||p.spinProgress<.8||p.specialTime>0||(down('KeyS')&&!p.poseGrabSuppressed)||down('KeyF')||p.airPoseBlend>.01;$('landing').textContent=(risky?'◇ TRICK LÄUFT':'● BEREIT ZUM LANDEN')+' / '+remainingAir().toFixed(1)+' S';$('landing').style.color=risky?'var(--yellow)':'var(--cyan)';let names=[...p.tricks];if(p.spinTotal)names.unshift(p.spinTotal+'°');if(p.flipTime>0)names.push('Liu Kang…');if(p.tailTrick)names.push(TAIL_TRICKS[p.tailTrick.kind].name+'…');$('trickName').textContent=names.join(' + ')||'AB ÜBERS COPING';$('trickPoints').textContent=p.outro?'FINALE':Math.round(p.base+Math.floor(p.apex*85)).toLocaleString()+' × '+Math.max(1,Math.min(8,p.combo+1));const tailKey=matchMedia('(pointer:coarse),(max-width:700px)').matches?'TAIL':'T';
- let sub='Sauber landen. Punkte sichern.';
- if(p.outro)sub='Zeit ist um · dieser Air zählt nicht mehr';
+function updateHUD(){const p=player;$('score').textContent=String(p.score).padStart(6,'0');$('multiplier').textContent='×'+Math.max(1,p.combo);$('timer').textContent=mode==='free'?'∞':p.outro?'0:00':p.ending?'LAST':Math.floor(Math.ceil(p.time)/60)+':'+String(Math.ceil(p.time)%60).padStart(2,'0');$('timer').style.color=p.time<15&&mode==='session'?'var(--pink)':'var(--paper)';$('runType').textContent=mode==='free'?'FREE RIDE':p.outro?'FINALE':p.ending?'LAND IT':'90-SECOND RUN';$('speed').textContent=(Math.abs(p.air?p.vy:p.u)*3.6).toFixed(1);$('height').textContent=Math.max(0,p.y-H).toFixed(1);$('crewLine').textContent=`◎ Crew Line ${p.spotHits+1} · cyan ring: land trick +${CREW.landReward} · grind through +${CREW.grindReward}`;$('specialFill').style.width=p.special+'%';$('specialLabel').textContent=p.special>=100?'E : BACKFLIP':'SPECIAL';const ch=challengeAt(p.challengeIndex);$('challenge').textContent=`${ch.bonus?'★':'□'} ${ch.text} · +${ch.reward.toLocaleString('en-US')}`;
+ let hint='Hold for speed · press downhill and release climbing up for extra lift';if(p.outro)hint=p.outro.phase==='pose'?'Tallying your score.':"Time's up · autopilot finale";else if(p.coping)hint=p.coping.variant==='tap'?'One paw on the coping. Roll back in.':p.coping.variant==='death'?'F: both hands · ← / → turn · release D on green':p.coping.type==='stall'?'Lock the toe-stops, then release F on green.':p.coping.type==='plant'?'Release D on green or tap F for handstand.':'← / → balance · F 5-0 · SPACE to drop in';else if(p.bail>0)hint=p.bailPhase==='recover'?'Brush off the pads. Back up in a second.':'Slide it out on your knee pads.';else if(p.air)hint=remainingAir()<.42?'Release tricks. Ready to land.':'A Kick · S Grab · F Style · T Tail · ← → Spin';else if(isFakie()&&p.y<1.2)hint='FAKIE · ← / → for a 180 Hop';else if(p.y>3.2&&p.u*p.s>0)hint='Release SPACE now: Lip Pop!';else if(p.combo>1)hint=`×${p.combo} Combo · mix up your tricks`;$('coach').textContent=hint;
+ $('landing').hidden=!p.air;if(p.air){const risky=!!p.tailTrick||p.flipTime>0||p.spinProgress<.8||p.specialTime>0||(down('KeyS')&&!p.poseGrabSuppressed)||down('KeyF')||p.airPoseBlend>.01;$('landing').textContent=(risky?'◇ TRICK IN PROGRESS':'● READY TO LAND')+' / '+remainingAir().toFixed(1)+' S';$('landing').style.color=risky?'var(--yellow)':'var(--cyan)';let names=[...p.tricks];if(p.spinTotal)names.unshift(p.spinTotal+'°');if(p.flipTime>0)names.push('Liu Kang…');if(p.tailTrick)names.push(TAIL_TRICKS[p.tailTrick.kind].name+'…');$('trickName').textContent=names.join(' + ')||'ABOVE THE COPING';$('trickPoints').textContent=p.outro?'FINALE':Math.round(p.base+Math.floor(p.apex*85)).toLocaleString('en-US')+' × '+Math.max(1,Math.min(8,p.combo+1));const tailKey=matchMedia('(pointer:coarse),(max-width:700px)').matches?'TAIL':'T';
+ let sub='Land clean to bank the points.';
+ if(p.outro)sub="Time's up · this air is just for style";
  else if(mode==='session'&&p.challengeIndex===1&&(p.tailTrick?.kind==='rotor'||p.tailDone==='rotor')){
   const grabKey=tailKey==='T'?'S':'GRAB';
-  if(!p.grabDone)sub='Pfeil lösen · '+grabKey+' für den Grab halten.';
-  else if(down('KeyS'))sub=grabKey+' vor der Landung lösen.';
-  else sub=p.tailTrick?'Grab sitzt. Rotor ausdrehen lassen.':'Rotor + Grab sicher landen.';
+  if(!p.grabDone)sub='Release arrow · hold '+grabKey+' to grab.';
+  else if(down('KeyS'))sub='Release '+grabKey+' before touchdown.';
+  else sub=p.tailTrick?'Grab locked. Let the Rotor finish.':'Land the Rotor + Grab clean.';
  }
- else if(p.tailTrick)sub=p.tailTrick.kind==='rotor'?'Pfeil lösen für einen 180er.':'Schwanz schlägt aus.';
- else if(p.tailDone)sub='Ein Schwanztrick pro Air. Jetzt sicher landen.';
- else if(p.specialTime>0)sub='Backflip läuft. Schwanztrick erst danach.';
+ else if(p.tailTrick)sub=p.tailTrick.kind==='rotor'?'Release arrow for a clean 180°.':'Tail whipping around.';
+ else if(p.tailDone)sub='One tail trick per air. Land it clean.';
+ else if(p.specialTime>0)sub='Backflip in progress. Save tail tricks for the next air.';
  else if(!p.flipTime&&!p.airPoseBlend&&!down('KeyF','KeyS')&&!p.tricks.length){
   const steer=Number(down('ArrowRight'))-Number(down('ArrowLeft'));
   const move=TAIL_TRICKS[steer?'rotor':'whip'];
   if(mode==='session'&&p.challengeIndex<2&&remainingAir()>=TAIL_TRICKS[p.challengeIndex?'rotor':'whip'].duration)
-   sub=p.challengeIndex===0?'Ohne Pfeil '+tailKey+' antippen.':'← oder → halten und '+tailKey+' antippen.';
-  else sub=remainingAir()<move.duration?'Zeit zum Landen.':down('KeyT')?tailKey+' loslassen und neu antippen.'
-   :steer?tailKey+' jetzt antippen für Tail Rotor.':remainingAir()<TAIL_TRICKS.rotor.duration?tailKey+' jetzt antippen für Tail Whip.':tailKey+' antippen für Whip · mit ← / → für Rotor';
+   sub=p.challengeIndex===0?'Tap '+tailKey+' without holding an arrow.':'Hold ← or → and tap '+tailKey+'.';
+  else sub=remainingAir()<move.duration?'Time to land.':down('KeyT')?'Release and tap '+tailKey+' again.'
+   :steer?'Tap '+tailKey+' now for Tail Rotor.':remainingAir()<TAIL_TRICKS.rotor.duration?'Tap '+tailKey+' now for Tail Whip.':'Tap '+tailKey+' for Whip · with ← / → for Rotor';
  }
  $('trickSub').textContent=sub}else{$('trickName').textContent=toastTime>0?toastText:'';$('trickPoints').textContent='';$('trickSub').textContent=toastTime>0?toastSub:''}copingHUD();$('bailFlash').style.opacity=p.bail>0?Math.max(0,.45-p.bailAge*1.8):0;
  updateTapeHUD();updateRideCue();
@@ -2078,24 +2078,24 @@ function updateHUD(){const p=player;$('score').textContent=String(p.score).padSt
   const sub=$('trickSub');
   const tapReady=lipWindow(.23)&&Math.abs(p.u)<=7&&Math.abs(p.u)>=1.5;
   $('touch').dataset.beachBarCue=tapReady?'tap':p.air&&!p.tailTrick&&!p.tailDone&&remainingAir()>=TAIL_TRICKS.whip.duration?'whip':'';
-  if(p.coping?.variant==='invert')$('copingHint').textContent=plantReleaseReady(p.coping)?'D / HAND LOSLASSEN':'INVERT · KURZ HALTEN';
+  if(p.coping?.variant==='invert')$('copingHint').textContent=plantReleaseReady(p.coping)?'RELEASE D / HAND':'INVERT · HOLD BRIEF';
   if(!p.coping&&lipWindow()&&!p.tailRequest){
-   $('copingHint').textContent=p.copingRequest?.tap?'HAND TAP · ZUR KANTE':tapReady?'D / HAND JETZT KURZ ANTIPPEN':'GLEICH ÜBER DER KANTE';
+   $('copingHint').textContent=p.copingRequest?.tap?'HAND TAP · TO THE LIP':tapReady?'TAP D / HAND NOW':'ALMOST AT THE LIP';
   }
   if(!p.bail&&!p.coping&&!p.pendingContact){
-   $('trickName').textContent=p.air?'TAIL WHIP':'BRANDUNGSBAR';
-   sub.textContent=p.air?(p.tailTrick||p.tailDone?'Zurück in die Rampe.':'T / TAIL kurz antippen.'):'Kurz vor der Kante D / HAND antippen.';
+   $('trickName').textContent=p.air?'TAIL WHIP':'SURF BAR';
+   sub.textContent=p.air?(p.tailTrick||p.tailDone?'Drop back in clean.':'Tap T / TAIL.'):'Tap D / HAND right before the lip.';
   }
  }else {
   if($('touch').dataset.beachBarCue)delete $('touch').dataset.beachBarCue;
   if(mode==='beachBar'&&!p.coping)$('copingHint').hidden=true;
  }
  if(practice){
-  $('timer').textContent='Versuch '+practice.attempt;
-  $('runType').textContent='GRIND-TRAINING';
+  $('timer').textContent='Try '+practice.attempt;
+  $('runType').textContent='GRIND DRILL';
  }
- const o=p.outro,ov=$('outro');ov.hidden=!(o&&(o.phase==='pose'||o.phase==='done'));if(!ov.hidden){const t=reducedMotion?1:clamp(o.t/.9,0,1),e=1-Math.pow(1-t,3);$('outroScore').textContent=String(Math.round(p.score*e)).padStart(6,'0');$('outroSub').textContent=t<1?'':`${p.landed} Landungen · ${p.bestAir.toFixed(1)} m Air`;ov.classList.toggle('is-final',t>=1)}}
-function takePhoto(){if(state==='playing')setState('paused');render(0);const source=$('world'),photo=document.createElement('canvas');photo.width=source.width;photo.height=source.height;const ctx=photo.getContext('2d');ctx.drawImage(source,0,0);const pad=photo.width*.035,bar=Math.max(60,photo.height*.11);ctx.fillStyle='#10375df0';ctx.fillRect(0,photo.height-bar,photo.width,bar);ctx.fillStyle='#ffda67';ctx.font=`${Math.max(21,photo.width*.027)}px Anton`;ctx.fillText('ACORN OVERDRIVE  /  97.3 FM',pad,photo.height-bar*.42);ctx.textAlign='right';ctx.fillStyle='#f5f4f1';ctx.font=`${Math.max(13,photo.width*.015)}px Space Grotesk`;ctx.fillText(player.score.toLocaleString('de-DE')+' Punkte  /  '+player.bestAir.toFixed(1)+' m Air',photo.width-pad,photo.height-bar*.44);const a=document.createElement('a');a.download='acorn-overdrive-973.png';a.href=photo.toDataURL('image/png');a.click()}
+ const o=p.outro,ov=$('outro');ov.hidden=!(o&&(o.phase==='pose'||o.phase==='done'));if(!ov.hidden){const t=reducedMotion?1:clamp(o.t/.9,0,1),e=1-Math.pow(1-t,3);$('outroScore').textContent=String(Math.round(p.score*e)).padStart(6,'0');$('outroSub').textContent=t<1?'':`${p.landed} landings · ${p.bestAir.toFixed(1)} m Air`;ov.classList.toggle('is-final',t>=1)}}
+function takePhoto(){if(state==='playing')setState('paused');render(0);const source=$('world'),photo=document.createElement('canvas');photo.width=source.width;photo.height=source.height;const ctx=photo.getContext('2d');ctx.drawImage(source,0,0);const pad=photo.width*.035,bar=Math.max(60,photo.height*.11);ctx.fillStyle='#10375df0';ctx.fillRect(0,photo.height-bar,photo.width,bar);ctx.fillStyle='#ffda67';ctx.font=`${Math.max(21,photo.width*.027)}px Anton`;ctx.fillText('ACORN OVERDRIVE  /  97.3 FM',pad,photo.height-bar*.42);ctx.textAlign='right';ctx.fillStyle='#f5f4f1';ctx.font=`${Math.max(13,photo.width*.015)}px Space Grotesk`;ctx.fillText(player.score.toLocaleString('en-US')+' pts  /  '+player.bestAir.toFixed(1)+' m Air',photo.width-pad,photo.height-bar*.44);const a=document.createElement('a');a.download='acorn-overdrive-973.png';a.href=photo.toDataURL('image/png');a.click()}
 // Both knee caps remain on the surface; bent shins trail uphill behind them.
 const kneeSlider=new T.Group();kneeSlider.name='knee-pad-slider';scene.add(kneeSlider);
 const kneeFrame=new T.Group();kneeSlider.add(kneeFrame);
@@ -2447,11 +2447,11 @@ $('againBtn').onclick=()=>{
 $('pauseBtn').onclick=pause;$('resumeBtn').onclick=pause;$('quitBtn').onclick=quitRide;$('menuBtn').onclick=leaveRide;$('headerHelp').onclick=()=>openPanel('help');$('howBtn').onclick=()=>openPanel('help');$('pauseHelp').onclick=()=>openPanel('help');$('settingsBtn').onclick=()=>openPanel('settings');$('pauseSettings').onclick=()=>openPanel('settings');$('closeHelp').onclick=()=>closePanel('help');$('closeHelpTop').onclick=()=>closePanel('help');$('closeSettings').onclick=()=>closePanel('settings');$('cameraBtn').onclick=()=>setCamera(cameraMode+1);
 $('retryTake').onclick=()=>mode==='beachBar'?startRide():retryTapeCut();
 const MODES={
- free:{label:'FREI FAHREN',note:'Fahre so lange du willst. Auch nach einem Sturz geht es weiter. Über Pause beendest du die Fahrt.',end:'Fahrt beenden'},
- session:{label:'PUNKTEJAGD STARTEN',note:'Sammle in 90 Sekunden Punkte. Nach Ablauf fährt Juno noch ein Finale.',end:'Punktejagd beenden'},
- tape:{label:'AUF SENDUNG GEHEN',note:'Öffne drei Kanäle für dein Live-Set ohne Zeitlimit. Bei Sturz oder Zeitablauf startet der aktuelle Kanal neu.',end:'Sendung beenden'},
- beachBar:{label:'ZUR BRANDUNGSBAR',note:'Hand Tap für den Shaker, Tail Whip für den Zitruswirbel. Nach jedem Drink fährst du weiter.',end:'Barbesuch beenden'},
- practice:{label:'GRIND ÜBEN',note:'Rette einen Grind mit dem Schwanz. Nach jedem Versuch kannst du direkt den nächsten starten.',end:'Training verlassen'},
+ free:{label:'START FREE RIDE',note:'Skate as long as you like. Even after a bail, you roll right back up. End anytime from Pause.',end:'End ride'},
+ session:{label:'START SCORE RUN',note:'Rack up points in 90 seconds. When the clock hits zero, Juno skates an automatic finale.',end:'End score run'},
+ tape:{label:'GO ON AIR',note:'Unlock all three channels for a limitless live mix. A bail or expired clock restarts the current channel.',end:'End broadcast'},
+ beachBar:{label:'HIT THE SURF BAR',note:'Hand Tap for the Shaker, Tail Whip for the Citrus Swirl. Keep skating after every drink.',end:'Leave Surf Bar'},
+ practice:{label:'START GRIND DRILL',note:'Save a tipping grind with your tail. Jump straight into the next try after each attempt.',end:'Leave drill'},
 };
 for(const cut of CHANNELS){
  const row=document.createElement('li'),title=document.createElement('h3'),duration=document.createElement('small'),sequence=document.createElement('p');
@@ -2463,12 +2463,12 @@ for(const cut of CHANNELS){
 }
 $('showTapePlan').onclick=()=>{
  const drinks=mode==='beachBar';
- $('planTitle').textContent=drinks?'Die Getränkekarte':'Der Sendeplan';
+ $('planTitle').textContent=drinks?'Drink Menu':'Broadcast Setlist';
  $('shotList').hidden=drinks;
  $('drinkList').hidden=!drinks;
  const saved=Object.values(beachBarMixes).filter(mix=>storage.get(mix.recordingKey)==='1').map(mix=>mix.trick);
  $('beachBarShelf').hidden=!saved.length;
- $('beachBarShelf').textContent='Mitschnitte von der Brandungsbar · '+saved.join(' / ');
+ $('beachBarShelf').textContent='Surf Bar recordings · '+saved.join(' / ');
  $('tapePlan').showModal();
 };
 // Size both text slots to their longest wrapped option at the current width.
@@ -2488,7 +2488,7 @@ function selectMode(value){
  document.body.dataset.gameMode=value;
  $('practicePace').hidden=value!=='practice';
  $('quitBtn').textContent=selection.end;
- $('showTapePlan').textContent=value==='beachBar'?'Getränkekarte':'Sendeplan';
+ $('showTapePlan').textContent=value==='beachBar'?'Drink Menu':'Setlist';
  document.querySelectorAll('.mode-selector button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===value)));
  document.querySelectorAll('[data-mode-text]').forEach(option=>option.setAttribute('aria-hidden',String(option.dataset.modeText!==value)));
 }
@@ -2525,7 +2525,7 @@ function syncAudioVisibility() {
 document.addEventListener('pointerdown',wakeRadioAudio,{capture:true,passive:true});
 document.addEventListener('keydown',wakeRadioAudio,{capture:true});
 addEventListener('blur',()=>{if(state==='playing')setState('paused');else clearInput()});document.addEventListener('visibilitychange',syncAudioVisibility);
-$('world').addEventListener('webglcontextlost',e=>{e.preventDefault();setState('paused');$('paused').querySelector('h2').textContent='Grafik unterbrochen.';$('paused').querySelectorAll('p')[1].textContent='Lade die Seite neu, um weiterzufahren.';$('resumeBtn').textContent='SPIEL NEU LADEN';$('resumeBtn').onclick=()=>location.reload()});
+$('world').addEventListener('webglcontextlost',e=>{e.preventDefault();setState('paused');$('paused').querySelector('h2').textContent='Graphics interrupted.';$('paused').querySelectorAll('p')[1].textContent='Reload the page to keep skating.';$('resumeBtn').textContent='RELOAD GAME';$('resumeBtn').onclick=()=>location.reload()});
 const savedMode=storage.get(PREFS.MODE);
 selectMode(Object.hasOwn(MODES,savedMode)?savedMode:mode);
 const savedCamera=storage.get(PREFS.CAMERA);
@@ -2541,6 +2541,6 @@ if(new URLSearchParams(location.search).has('test'))window.__skate={playRadioSte
  joints.shoulderY=(joints.leftShoulder[1]+joints.rightShoulder[1])/2;
  return joints;
 },get body(){return body},get palms(){return [plantPalm,secondPalm]},get shoeL(){return shoeL},beginAir,isFakie,requestHop,MOVES,AIR_POSES,beginHandstand,turnHandstand,updateHUD,takePhoto,player,keys,ramp,physics,initial,start,setState,doTrick,popRelease,land,bail,finish,remainingAir,rideTiming,RIDE,get state(){return state},get audio(){return audio},get constants(){return{G,R,FLAT,VERT,H,L,DT}},setMode:selectMode,tapeView,retryTapeCut,get renderer(){return renderer},render,advanceFrame,stepKneeSlide,slideContact,keyPress,releaseControl,requestCoping,captureCoping,stepCoping,exitCoping,plantReleaseReady,setCamera,get cameraMode(){return cameraMode},PREFS,CREW,OUTRO,COPING,challenges,challengeAt,checkChallenge,bankContact,beginOutro,stepOutro,get torso(){return torso},get shoeR(){return shoeR},get skater(){return skater},get yawGroup(){return yaw},get stance(){return{facing:player.facing,fakie:isFakie()?-1:1,yawShown}},get kneeSlider(){return kneeSlider},get scene(){return scene},get camera(){return camera}};
-} catch(error){console.error(error);$('startBtn').hidden=true;$('loadError').hidden=false;$('loadError').textContent='Die Rampe konnte nicht starten. Aktiviere WebGL und lade die Seite neu. '+error.message;}
+} catch(error){console.error(error);$('startBtn').hidden=true;$('loadError').hidden=false;$('loadError').textContent='Could not start the ramp. Enable WebGL and reload the page. '+error.message;}
 
 })();

@@ -82,7 +82,7 @@
   g.setMode('free');g.start();
   out.fullMixOnFreeRide=g.broadcastLayers()===3 && g.audio.limiter instanceof DynamicsCompressorNode;
   g.setState('paused');
-  out.pauseDisplaysSilence=document.getElementById('soundState').textContent==='Sendepause';
+  out.pauseDisplaysSilence=document.getElementById('soundState').textContent==='Off air';
   g.setState('menu');
   out.menuReturnsToIdent=g.broadcastLayers()===0;
   if(g.audio)await g.audio.ctx.suspend();

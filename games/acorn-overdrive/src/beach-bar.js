@@ -98,7 +98,7 @@ function createBeachBarIllustration(canvas, performer = document.createElement('
   ctx.fillStyle = cream;
   ctx.font = 'bold 20px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('Brandungsbar', 192, 236);
+  ctx.fillText('Surf Bar', 192, 236);
   for (const x of [107, 278]) citrus(x, 230, 8);
   // A shallow glazed bowl leaves the fruit visible from across the ramp.
   for (const [x, y] of [[38,175], [54,168], [67,177], [50,181]]) {

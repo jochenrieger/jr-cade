@@ -13,11 +13,11 @@
   const BEAM_PERIOD = 10;                     // one lighthouse turn in seconds
 
   const GELS = [
-    { name: 'Bernstein', wheelA: '#ffb44a', wheelB: '#ff7d3a', tail: '#ff4f8b', lamp: '#eaf2ff' },
-    { name: 'Lagune', wheelA: '#3df0d0', wheelB: '#2bb6ff', tail: '#8f7bff', lamp: '#f2fbff' },
-    { name: 'Koralle', wheelA: '#ff6f61', wheelB: '#ff3d8a', tail: '#ffc24a', lamp: '#fff0e6' },
-    { name: 'Limette', wheelA: '#c8ff4a', wheelB: '#4affa1', tail: '#27d9ff', lamp: '#f5ffe8' },
-    { name: 'Violett', wheelA: '#b07bff', wheelB: '#ff5fd2', tail: '#5fb4ff', lamp: '#f4eaff' },
+    { name: 'Amber', wheelA: '#ffb44a', wheelB: '#ff7d3a', tail: '#ff4f8b', lamp: '#eaf2ff' },
+    { name: 'Lagoon', wheelA: '#3df0d0', wheelB: '#2bb6ff', tail: '#8f7bff', lamp: '#f2fbff' },
+    { name: 'Coral', wheelA: '#ff6f61', wheelB: '#ff3d8a', tail: '#ffc24a', lamp: '#fff0e6' },
+    { name: 'Lime', wheelA: '#c8ff4a', wheelB: '#4affa1', tail: '#27d9ff', lamp: '#f5ffe8' },
+    { name: 'Violet', wheelA: '#b07bff', wheelB: '#ff5fd2', tail: '#5fb4ff', lamp: '#f4eaff' },
   ];
 
   const scaleAt = z => CAM_D / (CAM_D + z);
@@ -317,9 +317,9 @@
     if (fontsReady) {
       g.fillStyle = 'rgba(190,205,255,.10)'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.font = '74px Anton, Impact, sans-serif';
-      g.fillText('KAP', px(-out + DECK * 0.5 + 0.2, 0), py(2.55, 0)); g.fillText('KORALLE', px(-out + DECK * 0.5 + 0.2, 0), py(1.65, 0));
+      g.fillText('CAPE', px(-out + DECK * 0.5 + 0.2, 0), py(2.55, 0)); g.fillText('CORAL', px(-out + DECK * 0.5 + 0.2, 0), py(1.65, 0));
       g.font = '500 22px "Space Grotesk", sans-serif';
-      g.fillText('V E R T  ·  4 , 0 0  m', px(-out + DECK * 0.5 + 0.2, 0), py(1.2, 0));
+      g.fillText('V E R T  ·  4 . 0 0  m', px(-out + DECK * 0.5 + 0.2, 0), py(1.2, 0));
       acornMark(g, px(out - DECK * 0.5 - 0.2, 0), py(2.0, 0), 62, 'rgba(190,205,255,.10)');
     }
     g.restore();
@@ -354,7 +354,7 @@
     g.restore();
   }
 
-  /** The rabbit from the Brandungsbar, tonight behind the camera. */
+  /** The rabbit from the Surf Bar, tonight behind the camera. */
   function photographer(g, x, y) {
     g.save(); g.translate(x, y);
     g.strokeStyle = '#020409'; g.fillStyle = '#020409'; g.lineCap = 'round'; g.lineJoin = 'round';

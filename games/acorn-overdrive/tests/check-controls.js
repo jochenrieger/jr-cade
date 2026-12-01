@@ -92,9 +92,9 @@
   until(()=>!p.air);
   out.liveAirStillBanks=p.landed===landedBefore+1&&g.state==='playing'&&document.getElementById('results').hidden;
   click('pauseBtn');click('quitBtn');
-  out.finalMix=g.state==='results'&&!p.air&&tape().status==='complete'&&tape().clips.join()==='Kick,Bass,Melodie'
-    &&document.getElementById('finalScore').textContent==='3 / 3 Kanäle'
-    &&document.getElementById('filmedCuts').textContent.includes('Melodie · 180° + Safety Grab')
+  out.finalMix=g.state==='results'&&!p.air&&tape().status==='complete'&&tape().clips.join()==='Kick,Bass,Melody'
+    &&document.getElementById('finalScore').textContent==='3 / 3 channels'
+    &&document.getElementById('filmedCuts').textContent.includes('Melody · 180° + Safety Grab')
     &&document.getElementById('filmedCuts').textContent.includes('Bass · Hand Tap');
   click('againBtn');
   out.newMissionStartsFresh=g.state==='playing'&&tape().layers===0&&tape().bassOpener===null&&tape().melodyOpener===null&&tape().take===1;
@@ -104,7 +104,7 @@
   out.manualRetryKeepsBass=tape().layers===2&&tape().bassOpener==='Liu Kang'&&tape().take===2&&tape().time===90;
   approach(-1,9);step(1);spinGrab();press('Space');
   g.advanceFrame(91);
-  out.channelExpiryInAir=p.air&&tape().status==='retry'&&tape().take===2&&tape().reason.includes('Zeit');
+  out.channelExpiryInAir=p.air&&tape().status==='retry'&&tape().take===2&&tape().reason.includes('Time');
   until(()=>!p.air);
   const landing={x:p.x,s:p.s,u:p.u,score:p.score,landed:p.landed};
   step(1);
@@ -113,20 +113,20 @@
   out.expiryKeepsMomentum=g.keys.has('Space')&&Math.abs(p.x-landing.x)<.1&&Math.abs(p.s-landing.s)<.1
     &&Math.abs(p.u-landing.u)<.2&&p.landed===landing.landed&&p.score===landing.score;
   click('pauseBtn');click('quitBtn');
-  out.quit=g.state==='results'&&tape().status==='quit'&&document.getElementById('finalScore').textContent==='2 / 3 Kanäle';
+  out.quit=g.state==='results'&&tape().status==='quit'&&document.getElementById('finalScore').textContent==='2 / 3 channels';
   g.setMode('tape');g.start();air(1,grab);
   approach(-1,9);step(1);press('KeyT');release('KeyT');step(50);g.updateHUD();
-  out.whipStillNeedsLanding=tape().layers===1&&document.getElementById('cutHint').textContent.includes('Tail Whip sitzt');
+  out.whipStillNeedsLanding=tape().layers===1&&document.getElementById('cutHint').textContent.includes('Tail Whip locked in');
   until(()=>!p.air);
   out.tailWhipOpensBass=tape().layers===2&&tape().bassOpener==='Tail Whip'&&lamps()==='kick live,bass live,melody next';
   approach(1,9);step(1);press('ArrowRight');press('KeyT');release('KeyT');release('ArrowRight');step(70);g.updateHUD();
-  out.rotorStillNeedsLanding=tape().layers===2&&tape().melodyOpener===null&&!p.grabDone&&document.getElementById('cutHint').textContent.includes('Tail Rotor sitzt');
+  out.rotorStillNeedsLanding=tape().layers===2&&tape().melodyOpener===null&&!p.grabDone&&document.getElementById('cutHint').textContent.includes('Tail Rotor locked in');
   g.audio.step=157;until(()=>!p.air);
   out.tailRotorOpensMelody=tape().status==='encore'&&tape().layers===3&&tape().melodyOpener==='Tail Rotor';
   const rotorEntry=checkBarEntry(157,160,3,'Tail Whip','Tail Rotor');
   air(-1,spinGrab);out.encoreKeepsRotor=tape().melodyOpener==='Tail Rotor';
   click('pauseBtn');click('quitBtn');
-  out.endingDuringEncoreCreditsFullSet=tape().status==='complete'&&document.getElementById('resultBadge').textContent.includes('SENDEENDE');
+  out.endingDuringEncoreCreditsFullSet=tape().status==='complete'&&document.getElementById('resultBadge').textContent.includes('SIGN-OFF');
   g.start();air(1,grab);air(-1,()=>press('KeyA'));
   air(1,()=>{press('ArrowRight');press('KeyT');release('KeyT');release('ArrowRight');press('KeyS')});
   out.failedRotorKeepsMelodyClosed=p.bail>0&&tape().layers===2&&tape().melodyOpener===null;
@@ -142,7 +142,7 @@
   approach(1,9);step(1);p.time=DT;step(1);
   const expiredInAir=p.ending&&p.air&&!p.outro;
   click('pauseBtn');click('quitBtn');
-  out.fullTimedRunBeforeFinale=expiredInAir&&document.getElementById('resultBadge').textContent==='PUNKTEJAGD · 90 SEKUNDEN';
+  out.fullTimedRunBeforeFinale=expiredInAir&&document.getElementById('resultBadge').textContent==='SCORE RUN · 90 SECONDS';
 
   // Ride from the default drop-in through the encore using only ordinary keyboard events.
   g.setMode('tape');g.start();

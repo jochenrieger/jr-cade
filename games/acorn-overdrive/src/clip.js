@@ -9,8 +9,8 @@ function createClipDeck(canvas, button, getAudio, notify) {
     button.hidden = !supported || !playing;
     button.disabled = !!active && active.recorder.state === 'inactive';
     button.setAttribute('aria-pressed', String(!!active));
-    button.textContent = active ? '■ Stopp' : '● Clip';
-    button.setAttribute('aria-label', active ? 'Clip beenden' : 'Spielvideo aufnehmen');
+    button.textContent = active ? '■ Stop' : '● Clip';
+    button.setAttribute('aria-label', active ? 'Stop clip recording' : 'Record gameplay clip');
   }
 
   function stop() {
@@ -41,7 +41,7 @@ function createClipDeck(canvas, button, getAudio, notify) {
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       recorder.onerror = () => {
         failed = true;
-        notify('AUFNAHME UNTERBROCHEN', 'Starte einen neuen Clip.');
+        notify('RECORDING INTERRUPTED', 'Start a fresh clip.');
       };
       recorder.onstop = () => {
         clearTimeout(active.timer);
@@ -57,14 +57,14 @@ function createClipDeck(canvas, button, getAudio, notify) {
           link.download = 'acorn-overdrive.' + (type.includes('mp4') ? 'mp4' : 'webm');
           link.hidden = false;
         });
-        if (playing) notify('CLIP IM KASTEN', 'In der Pause kannst du dein Video speichern.');
+        if (playing) notify('CLIP SAVED', 'Download your video from the Pause menu.');
       };
       recorder.start();
       active = {recorder, timer:setTimeout(stop, 20000)};
       syncButton();
     } catch {
       release();
-      notify('AUFNAHME NICHT VERFÜGBAR', 'Die Kameraansicht lässt sich hier nicht aufnehmen.');
+      notify('RECORDING UNAVAILABLE', 'This browser cannot capture the canvas here.');
     }
   };
   return nextState => {

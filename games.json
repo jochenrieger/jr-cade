@@ -11,7 +11,7 @@
       "id": "juno",
       "title": "The Juno Trilogy",
       "subtitle": "Three roller-skating halfpipe games starring Juno",
-      "description": "From dawn rooftop pirate radio to sun-drenched coastal runs and long-exposure night sessions at Kap Koralle."
+      "description": "From dawn rooftop pirate radio to sun-drenched coastal runs and long-exposure night sessions at Cape Coral."
     }
   ],
   "games": [
@@ -33,7 +33,7 @@
       "series": "juno",
       "episode": 2,
       "badge": "3D Coastal Arcade",
-      "tagline": "Coastal 3D halfpipe at Kap Koralle with rounded quad-skate visuals and the Brandungsbar rabbit.",
+      "tagline": "Coastal 3D halfpipe at Cape Coral with rounded quad-skate visuals and the Surf Bar rabbit.",
       "directory": "games/acorn-overdrive",
       "cover": "assets/cover.webp",
       "og_image": "assets/share/acorn-overdrive-og-v1.jpg",
@@ -45,7 +45,7 @@
       "series": "juno",
       "episode": 3,
       "badge": "2D Long-Exposure Canvas",
-      "tagline": "Night session at Kap Koralle where Juno's skates, helmet lamp, and tail paint a long-exposure photo.",
+      "tagline": "Night session at Cape Coral where Juno's skates, helmet lamp, and tail paint a long-exposure photo.",
       "directory": "games/acorn-neon",
       "cover": "assets/share/cover.jpg",
       "og_image": "assets/share/acorn-neon-og-v1.jpg",

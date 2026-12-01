@@ -56,7 +56,7 @@
     until(()=>g.state==='results','the cassette result');
     const cassette=el('bakeryCassette');
     checks[trick+'Cassette']=safe()&&!el('results').hidden&&!cassette.hidden&&
-      cassette.textContent.includes('Frühschicht')&&cassette.textContent.includes(trick);
+      cassette.textContent.includes('Early Shift')&&cassette.textContent.includes(trick);
   }
 
   for(const pose of ['knead','shuffle'])localStorage.removeItem(storageKey(pose));
