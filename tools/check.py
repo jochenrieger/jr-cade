@@ -74,8 +74,9 @@ def jpeg_size(data):
 def check_schema(catalog):
     site = catalog.get('site')
     assert isinstance(site, dict), 'games.json: missing site object'
-    for key in ('name', 'title', 'tagline', 'url', 'repo'):
+    for key in ('name', 'title', 'tagline', 'url', 'repo', 'og_image'):
         assert isinstance(site.get(key), str) and site[key].strip(), f'games.json: missing site.{key}'
+    assert (ROOT / site['og_image']).is_file(), f'games.json: missing site.og_image {site["og_image"]}'
     validate_site_url(site['url'])
     assert site['url'].startswith('https://'), 'games.json: site.url must use https://'
 
@@ -187,7 +188,7 @@ def check_dist_freshness(catalog):
 
     assert (dist / '.nojekyll').is_file(), 'Missing dist/.nojekyll'
 
-    # Lobby freshness & embedded project license
+    # Lobby freshness, embedded project license, and OG card verification
     lobby_data = (dist / 'index.html').read_bytes()
     expected_lobby = render_lobby(catalog, site_cfg)
     assert lobby_data == expected_lobby, 'Stale dist/index.html (run python3 tools/build.py)'
@@ -195,6 +196,16 @@ def check_dist_freshness(catalog):
     check_project_license(lobby_data, 'dist/index.html')
     for token in UNEXPANDED_TOKENS:
         assert token not in lobby_data, f'Unexpanded token {token!r} in dist/index.html'
+    lobby_head = lobby_data.decode('utf-8').split('</head>', 1)[0]
+    lobby_parser = HeadParser()
+    lobby_parser.feed(lobby_head)
+    expected_site_og = f"{site_cfg['url']}/{Path(catalog['site']['og_image']).name}"
+    assert lobby_parser.meta.get('og:image') == lobby_parser.meta.get('og:image:secure_url') == lobby_parser.meta.get('twitter:image') == expected_site_og, (
+        f"Lobby OG image mismatch: {lobby_parser.meta.get('og:image')} vs {expected_site_og}"
+    )
+    site_og_bytes = (dist / Path(catalog['site']['og_image']).name).read_bytes()
+    assert jpeg_size(site_og_bytes) == (1200, 630), 'Lobby OG JPEG dimensions must be 1200x630'
+    assert len(site_og_bytes) < 300_000, f'Lobby OG JPEG exceeds 300 KB ({len(site_og_bytes)} bytes)'
     print('OK lobby dist/index.html')
 
     # Games freshness, embedded license, and social metadata

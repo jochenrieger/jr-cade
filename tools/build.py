@@ -220,15 +220,16 @@ def render_catalog_html(catalog):
 
 
 def render_lobby(catalog, site_cfg):
-    first_game = catalog['games'][0]
-    first_og = Path(first_game['og_image']).name
+    site = catalog['site']
+    og_name = Path(site['og_image']).name
     variables = {
         'SITE_NAME': site_cfg['name'],
         'SITE_TITLE': site_cfg['title'],
         'SITE_TAGLINE': site_cfg['tagline'],
         'SITE_URL': site_cfg['url'],
         'REPO_URL': site_cfg['repo'],
-        'SITE_OG_IMAGE': f"{site_cfg['url']}/games/{first_game['id']}/{first_og}",
+        'SITE_OG_IMAGE': f"{site_cfg['url']}/{og_name}",
+        'SITE_OG_IMAGE_ALT': site.get('og_image_alt', site_cfg['title']),
     }
     return expand_template(ROOT, 'site/index.html', variables, raw_tokens={'CATALOG': render_catalog_html(catalog)})
 
@@ -279,6 +280,22 @@ def build(selected=None, site_url=None, site_name=None, hall_of_fame_api=None, i
     manifest_games = []
     manifest_assets = []
     manifest_itch = []
+
+    # Copy lobby OG share card into dist root
+    site_og_src = (ROOT / catalog['site']['og_image']).resolve()
+    if not site_og_src.is_relative_to(ROOT.resolve()):
+        raise ValueError(f'Site OG image escapes repository: {catalog["site"]["og_image"]}')
+    site_og_dest = dist / site_og_src.name
+    site_og_bytes = site_og_src.read_bytes()
+    site_og_dest.write_bytes(site_og_bytes)
+    manifest_assets.append({
+        'game': 'site',
+        'kind': 'site_og_image',
+        'path': str(site_og_dest.relative_to(dist)),
+        'source': str(site_og_src.relative_to(ROOT)),
+        'sha256': hashlib.sha256(site_og_bytes).hexdigest(),
+        'bytes': len(site_og_bytes),
+    })
 
     for entry in games:
         gid = entry['id']
