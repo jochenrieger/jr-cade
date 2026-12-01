@@ -1,0 +1,10 @@
+{
+  "id": "acorn-overdrive",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/acorn-overdrive-og-v1.jpg",
+      "filename": "acorn-overdrive-og-v1.jpg"
+    }
+  ]
+}

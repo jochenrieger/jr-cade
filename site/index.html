@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e17">
+<title>@@VAR(SITE_TITLE)@@</title>
+<meta name="description" content="@@VAR(SITE_TAGLINE)@@">
+<link rel="canonical" href="@@VAR(SITE_URL)@@/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="@@VAR(SITE_NAME)@@">
+<meta property="og:title" content="@@VAR(SITE_TITLE)@@">
+<meta property="og:description" content="@@VAR(SITE_TAGLINE)@@">
+<meta property="og:url" content="@@VAR(SITE_URL)@@/">
+<meta property="og:image" content="@@VAR(SITE_OG_IMAGE)@@">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="@@VAR(SITE_TITLE)@@">
+<meta name="twitter:description" content="@@VAR(SITE_TAGLINE)@@">
+<meta name="twitter:image" content="@@VAR(SITE_OG_IMAGE)@@">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0e17'/%3E%3Crect x='3' y='3' width='26' height='26' rx='5' fill='none' stroke='%23ffb45f' stroke-width='2'/%3E%3Cpath d='M9 21V11h3v7.5h4.5V21H9zm9.5-10h4.5v10h-3v-7h-1.5V11z' fill='%233df0d0'/%3E%3C/svg%3E">
+<style>@@TEXT(site/styles.css)@@</style>
+</head>
+<body>
+<div class="shell">
+  <header class="hero">
+    <div class="topbar">
+      <div class="wordmark" aria-label="@@VAR(SITE_NAME)@@">
+        <span class="badge-dot" aria-hidden="true"></span>
+        <span class="brand-name">@@VAR(SITE_NAME)@@</span>
+        <span class="brand-tag">ARCADE</span>
+      </div>
+      <nav class="top-links" aria-label="Repository links">
+        <a href="@@VAR(REPO_URL)@@" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+    <div class="hero-copy">
+      <h1>Playable browser games, built to run anywhere.</h1>
+      <p class="lead">@@VAR(SITE_TAGLINE)@@ Every title compiles into a single self-contained HTML file with procedural audio, keyboard and touch controls, and zero runtime dependencies.</p>
+    </div>
+  </header>
+
+  <main class="catalog">
+@@RAW(CATALOG)@@
+  </main>
+
+  <footer class="foot">
+    <p><strong>@@VAR(SITE_NAME)@@</strong> · Open-source under the MIT License · <a href="@@VAR(REPO_URL)@@" target="_blank" rel="noopener noreferrer">Source &amp; build tools on GitHub</a></p>
+    <p class="foot-note">Keyboard &amp; touch friendly · Works offline once loaded</p>
+  </footer>
+</div>
+</body>
+</html>

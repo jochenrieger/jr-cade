@@ -1,0 +1,93 @@
+# jr-cade
+
+An open-source HTML5 browser game arcade. Every game compiles with Python's standard library alone into a single self-contained, offline-ready HTML file with embedded assets, fonts, and Web Audio synthesis — zero runtime dependencies, zero CDN calls.
+
+Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
+
+## Launch Lineup — The Juno Trilogy
+
+| Episode | Game | Style | Docs |
+| --- | --- | --- | --- |
+| 01 | **squirrroll** | 3D rooftop vert halfpipe, live layered 97.3 FM pirate-radio synth mix, bakery rabbit across the alley | [README](games/squirrroll/README.md) · [Physics](games/squirrroll/docs/PHYSICS.md) |
+| 02 | **Acorn Overdrive** | 3D coastal arcade halfpipe at Kap Koralle, rounded quad-skate visuals, Brandungsbar rabbit | [README](games/acorn-overdrive/README.md) · [Physics](games/acorn-overdrive/docs/PHYSICS.md) |
+| 03 | **Acorn Overdrive · Neon Trails** | 2D long-exposure night canvas where Juno's skates, lamp, and tail paint a photo | [README](games/acorn-neon/README.md) · [Physics](games/acorn-neon/docs/PHYSICS.md) |
+
+## Quick Start
+
+Requires **Python 3.10+** (standard library only) and **Node.js** (for syntax & simulation tests).
+
+```bash
+# Build the arcade lobby and all single-file games into dist/
+python3 tools/build.py
+
+# Preview locally at http://127.0.0.1:8091/
+python3 tools/serve.py
+```
+
+### Build Options
+
+- Build a single game (while keeping the full `dist/` site intact):
+  ```bash
+  python3 tools/build.py squirrroll
+  ```
+- Package standalone `.zip` builds ready for **itch.io** HTML5 upload (`dist/itch/<id>.zip`):
+  ```bash
+  python3 tools/build.py --clean --itch
+  ```
+- Override canonical / OpenGraph base URL (or set `SITE_URL`):
+  ```bash
+  python3 tools/build.py --site-url https://example.com/arcade
+  ```
+- Optional self-hosted leaderboard backend for `acorn-neon` (empty/offline by default):
+  ```bash
+  python3 tools/build.py --hall-of-fame-api https://example.com/leaderboard/acorn-neon
+  ```
+
+### GitHub Pages Deployment
+
+For a fresh repository or fork, enable GitHub Pages under **Settings → Pages → Source → GitHub Actions**. Every push to `main` builds `dist/` using the repository's Pages URL and deploys it automatically via [.github/workflows/pages.yml](.github/workflows/pages.yml).
+
+## Verification & Tests
+
+```bash
+# Schema, build freshness, JS syntax, OG share cards, local links, and hygiene
+python3 tools/check.py
+
+# Neon Trails deterministic physics/simulation suite (Node.js)
+node games/acorn-neon/tests/sim.test.cjs
+
+# Full headless browser test suites (requires agent-browser + Chromium)
+python3 tools/test_squirrroll.py
+python3 tools/test_acorn_overdrive.py
+python3 tools/test_acorn_neon.py
+```
+
+## Repository Layout
+
+```text
+jr-cade/
+├── games.json          # Extensible catalog of series and standalone games
+├── site/               # Arcade lobby HTML template and stylesheet
+├── games/<id>/         # Self-contained game source, assets, docs, and tests
+│   ├── game.json       # Build template and release assets
+│   ├── src/            # HTML/CSS/JS source (uses @@TEXT(...)@@, @@DATA(...)@@, @@VAR(...)@@)
+│   ├── assets/         # Covers, SVGs, share cards, fonts, bundled vendor libs
+│   ├── docs/PHYSICS.md # Physics and presentation contract
+│   └── tests/          # Automated browser and/or Node test suites
+├── tools/              # Zero-dependency Python build, check, preview, and test scripts
+└── .github/workflows/  # CI verification and GitHub Pages deployment
+```
+
+## Adding a New Game or Series
+
+1. Create `games/<slug>/` with `game.json`, `src/index.html`, `assets/`, and `README.md`.
+2. Use `@@TEXT(path)@@` to inline source files, `@@DATA(mime|path)@@` to inline binary assets as data URIs, and `@@VAR(...)@@` (`SITE_NAME`, `SITE_URL`, `GAME_URL`, `OG_IMAGE_URL`, `ARCADE_HOME`, `HALL_OF_FAME_API`) for host-independent metadata.
+3. Add an entry to `games.json` — assign `"series": "<series-id>"` to place it inside a series (optionally adding a new object to `"series"`), or set `"series": null` for a standalone game.
+4. Run `python3 tools/build.py --clean --itch && python3 tools/check.py`.
+
+## Licensing
+
+- Project code and original game assets are released under the [MIT License](LICENSE).
+- Embedded third-party assets retain their original licenses inside each game's HTML bundle:
+  - **Three.js** (`games/squirrroll/assets/vendor/three.min.js`, `games/acorn-overdrive/assets/vendor/three.min.js`): MIT License.
+  - **Anton**, **Space Grotesk**, and **Press Start 2P** fonts: SIL Open Font License 1.1.

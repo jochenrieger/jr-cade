@@ -1,0 +1,10 @@
+{
+  "id": "squirrroll",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/squirrroll-og-v1.jpg",
+      "filename": "squirrroll-og-v1.jpg"
+    }
+  ]
+}

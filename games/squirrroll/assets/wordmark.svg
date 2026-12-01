@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 -34 542 208" width="542" height="208" role="img" aria-labelledby="name">
+  <title id="name">squirrroll</title>
+  <defs>
+    <!-- Original outlines. The baseline climbs 7 degrees; each glyph banks 10 degrees clockwise about its own center. -->
+    <path id="shoulder" d="M0 96V37H18V47Q24 31 43 35L39 53Q21 51 20 67V96Z"/>
+    <g id="letters" transform="rotate(-7 271 65) translate(33 0) skewX(-12)">
+      <g transform="translate(0 0) rotate(10 30 70)"><path d="M60 40L54 53Q45 48 35 48Q26 48 26 52Q26 55 38 58Q59 63 59 77Q59 98 32 98Q15 98 2 91L8 76Q19 83 31 83Q39 83 39 79Q39 76 28 73Q7 68 7 55Q7 35 34 35Q49 35 60 40Z"/></g>
+      <g transform="translate(2 0) rotate(10 92 70)"><path fill-rule="evenodd" d="M103 40V37H123V116L140 111L133 127L103 134V92Q95 98 85 98Q61 98 61 68Q61 35 87 35Q97 35 103 40ZM93 52Q81 52 81 68Q81 81 91 81Q103 81 103 67Q103 52 93 52Z"/></g>
+      <g transform="translate(4 0) rotate(10 158 70)"><path d="M130 37H150V72Q150 81 158 81Q168 81 168 69V37H188V96H169L168 90Q161 98 149 98Q130 98 130 76Z"/></g>
+      <g transform="translate(6 0) rotate(10 205 70)"><path d="M196 37H216V96H196ZM196 29V13L216 9V29Z"/></g>
+      <g transform="translate(8 0) rotate(10 245 70)"><use xlink:href="#shoulder" x="224"/></g>
+      <g transform="translate(10 0) rotate(10 288 70)"><use xlink:href="#shoulder" x="267"/></g>
+      <g transform="translate(12 0) rotate(10 331 70)"><use xlink:href="#shoulder" x="310"/></g>
+      <g transform="translate(14 0) rotate(10 386 70)"><path transform="translate(8 0)" fill-rule="evenodd" d="M378 35Q410 35 410 66Q410 98 378 98Q346 98 346 67Q346 35 378 35ZM378 51Q366 51 366 66Q366 82 378 82Q390 82 390 66Q390 51 378 51Z"/></g>
+      <g transform="translate(16 0) rotate(10 435 70)"><path transform="translate(8 0)" d="M416 13L437 8V96H416Z"/></g>
+      <g transform="translate(18 0) rotate(10 467 70)"><path transform="translate(8 0)" d="M445 10L466 5V78Q466 84 473 82L481 79L476 94Q469 98 460 98Q445 98 445 84Z"/></g>
+    </g>
+  </defs>
+  <g stroke-linejoin="round">
+    <use xlink:href="#letters" transform="translate(0 5)" fill="#d37554" stroke="#251c32" stroke-width="10"/>
+    <use xlink:href="#letters" transform="translate(0 5)" fill="#d37554" stroke="#d37554" stroke-width="2"/>
+    <use xlink:href="#letters" fill="#fff1ce" stroke="#251c32" stroke-width="2" paint-order="stroke fill"/>
+  </g>
+</svg>

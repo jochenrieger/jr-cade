@@ -1,0 +1,10 @@
+{
+  "id": "acorn-neon",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/acorn-neon-og-v1.jpg",
+      "filename": "acorn-neon-og-v1.jpg"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "site": {
+    "name": "jr-cade",
+    "title": "jr-cade — Browser Game Arcade",
+    "tagline": "Self-contained HTML5 browser games built to play anywhere.",
+    "url": "https://jochenrieger.github.io/jr-cade",
+    "repo": "https://github.com/jochenrieger/jr-cade"
+  },
+  "series": [
+    {
+      "id": "juno",
+      "title": "The Juno Trilogy",
+      "subtitle": "Three roller-skating halfpipe games starring Juno",
+      "description": "From dawn rooftop pirate radio to sun-drenched coastal runs and long-exposure night sessions at Kap Koralle."
+    }
+  ],
+  "games": [
+    {
+      "id": "squirrroll",
+      "title": "squirrroll",
+      "series": "juno",
+      "episode": 1,
+      "badge": "3D Vert · Pirate Radio",
+      "tagline": "Rooftop vert halfpipe with a live layered 97.3 FM synth mix and a bakery rabbit across the alley.",
+      "directory": "games/squirrroll",
+      "cover": "assets/cover.webp",
+      "og_image": "assets/share/squirrroll-og-v1.jpg",
+      "accent": "#ffb45f"
+    },
+    {
+      "id": "acorn-overdrive",
+      "title": "Acorn Overdrive",
+      "series": "juno",
+      "episode": 2,
+      "badge": "3D Coastal Arcade",
+      "tagline": "Coastal 3D halfpipe at Kap Koralle with rounded quad-skate visuals and the Brandungsbar rabbit.",
+      "directory": "games/acorn-overdrive",
+      "cover": "assets/cover.webp",
+      "og_image": "assets/share/acorn-overdrive-og-v1.jpg",
+      "accent": "#ffcc3c"
+    },
+    {
+      "id": "acorn-neon",
+      "title": "Acorn Overdrive · Neon Trails",
+      "series": "juno",
+      "episode": 3,
+      "badge": "2D Long-Exposure Canvas",
+      "tagline": "Night session at Kap Koralle where Juno's skates, helmet lamp, and tail paint a long-exposure photo.",
+      "directory": "games/acorn-neon",
+      "cover": "assets/share/cover.jpg",
+      "og_image": "assets/share/acorn-neon-og-v1.jpg",
+      "accent": "#ff4f8b"
+    }
+  ]
+}

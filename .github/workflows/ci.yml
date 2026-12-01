@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Compile Python tools
+        run: python3 -m py_compile tools/*.py
+
+      - name: Build arcade site and itch.io bundles
+        run: python3 tools/build.py --clean --itch
+
+      - name: Run build, syntax, metadata, license, link, and hygiene checks
+        run: python3 tools/check.py
+
+      - name: Run Neon Trails Node simulation tests
+        run: node games/acorn-neon/tests/sim.test.cjs

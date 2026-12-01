@@ -1,0 +1,23 @@
+<section id="menu" aria-label="Acorn Overdrive Hauptmenü">
+  <picture>
+    <source media="(orientation:portrait) and (max-width:1000px)" width="1000" height="941" srcset="@@DATA(image/webp|assets/cover-portrait.webp)@@">
+    <img class="cover" width="1672" height="941" src="@@DATA(image/webp|assets/cover.webp)@@" alt="Juno springt vor den grünen Klippen von Kap Koralle über die Halfpipe.">
+  </picture>
+  <div class="station">
+    <p class="frequency">Kap Koralle</p>
+    <h1><img width="322" height="116" src="@@DATA(image/svg+xml|assets/wordmark.svg)@@" alt="Acorn Overdrive"></h1>
+    <div class="run-menu">
+    <div class="mode-selector" role="group" aria-label="Spielmodus">
+      <button data-mode="free" aria-pressed="true">Freifahrt<small>Ohne Zeitlimit</small></button>
+      <button data-mode="session" aria-pressed="false">Punktejagd<small>90 Sekunden</small></button>
+      <button data-mode="tape" aria-pressed="false">Auf Sendung<small>3 Kanäle</small></button>
+      <button data-mode="beachBar" aria-pressed="false">Brandungsbar<small>2 Drinks</small></button>
+      <button data-mode="practice" aria-pressed="false">Grind üben<small>1 Versuch</small></button>
+    </div>
+    <p id="modeNote" aria-live="polite"></p>
+    <button id="startBtn" class="primary" disabled><span>Die Rampe lädt…</span><i aria-hidden="true">▶</i></button>
+    <nav><button id="showTapePlan">Sendeplan</button><button id="howBtn">Steuerung</button><button id="settingsBtn">Mischpult</button><a class="arcade-back" href="@@VAR(ARCADE_HOME)@@">← @@VAR(SITE_NAME)@@</a></nav>
+    </div>
+    <p id="loadError" hidden role="alert"></p>
+  </div>
+</section>
