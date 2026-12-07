@@ -25,9 +25,10 @@
   const H_STAND = 0.80, H_CROUCH = 0.42;   // centre of mass above the wheels
   const T_DOWN = 0.20, T_UP = 0.19;        // seconds for a full crouch / a full extension
   const HANDS_OFF = 1.4, DUCK_COST = 0.35; // Juno's own legs take over after this rest; share charged for a wrong move
+  const LAZY_T = 1.5, LAZY_V = 16;         // a crouch held this long below this speed hands the legs to Juno as well
   // Tunables the tests may override: leg limit (m/s²) and the share of it over which extension slows,
   // rolling resistance (m/s²), air drag (1/m), share of a pump Juno manages on her own, rival rubber band.
-  const TUNE = { A_LEG: 52, A_SOFT: 0.4, ROLL: 0.2, AERO: 0.0035, AUTO: 0.4, RUBBER: 0.04 };
+  const TUNE = { A_LEG: 52, A_SOFT: 0.4, ROLL: 0.2, AERO: 0.0035, AUTO: 0.4, RUBBER: 0.04, WAIT: 0.1 };
   const PUMP_K = 1.0;                      // a full pump in the tightest berm adds 38 % of her speed, up to cruising speed
   const K_REF = 1 / 30, KV_REF = 0.04;    // curvature of a berm / of a dip that counts as the full transition
   const ZONE = 0.12;                       // pump value from which a stretch counts as a berm, a dip or a crest
@@ -48,7 +49,7 @@
   const PAD_LEN = 9, PAD_W = 3.2;
   const I_TUCK = 0.40;                     // moment of inertia tucked, relative to extended
   const TORQUE = 17, L_MAX = 4.5;          // roll authority (extended: rad/s², rad/s)
-  const ROT_DAMP = 6.5, ROT_SPRING = 34, ROT_SETTLE = 1.1;
+  const ROT_DAMP = 6.5, ROT_SPRING = 34, ROT_PULL = 26;      // let go, she pulls herself level with at most this much (rad/s²)
   const PERFECT = 0.16, CLEAN = 0.44, SKETCHY = 1.4;       // roll left at touchdown, in radians
   const PERFECT_BONUS = 1.25, SHAKY_KEEP_BEST = 0.93, SHAKY_KEEP_WORST = 0.68, WHIP_SAVE = 0.5;
   const ROLL_OK = 0.5;                     // an air from a crest must be this high before an arrow rolls her
@@ -239,7 +240,7 @@
       idle: 0, auto: false, autoCrouch: false, pumping: false, pumpAcc: 0, striding: false, rudder: false,
       q: 0, legs: 1, zone: 0, zoneUsed: 0, zonePeak: 0, curveGain: 0,
       boostT: 0, od: 0, pips: 0, odReady: false, gel: 0, chain: 0,
-      draft: 0, draftT: 0, railT: 0, bumpT: 0, tailHeld: false, tailBuf: 0, crouchHeld: false, launched: false,
+      draft: 0, draftT: 0, railT: 0, bumpT: 0, tailHeld: false, tailBuf: 0, crouchHeld: false, launched: false, lazy: false, heldZone: false, holdT: 0,
       stats: { topSpeed: 0, pumps: 0, airs: 0, rolls: 0, whips: 0, acorns: 0, bails: 0, scrapes: 0, chainBest: 0, drafts: 0, pads: 0, overdrives: 0 },
       skill: skill == null ? 1 : skill,
     };
@@ -376,7 +377,8 @@
         const floor = TUNE.AUTO * PUMP_K * (H_STAND - H_CROUCH) * Math.min(v, V_STRIDE) * R.zonePeak * legs;
         if (R.curveGain < floor) { R.v += floor - Math.max(0, R.curveGain); S.events.push({ type: 'assist', r: R.id, gain: floor - Math.max(0, R.curveGain) }); }
       }
-      R.zone = zone; R.zoneUsed = 0; R.zonePeak = 0; R.curveGain = 0;
+      if (R.zone === 1 && R.heldZone && inp.crouch) R.lazy = true;   // held through a whole berm: Juno takes the legs
+      R.zone = zone; R.zoneUsed = 0; R.zonePeak = 0; R.curveGain = 0; R.heldZone = !!inp.crouch;
       if (zone === 2) R.kickPop = 0;
     }
     if (q > R.zonePeak) R.zonePeak = q;
@@ -384,13 +386,15 @@
     // -- legs: crouching is free, standing up is limited by the load on the legs
     const hPrev = hOf(R.c);
     R.idle = inp.crouch ? 0 : R.idle + dt;
-    R.auto = TUNE.AUTO > 0 && !bailed && !inAir && !hold && !R.ai && R.idle > HANDS_OFF;
+    if (!inp.crouch) { R.lazy = false; R.heldZone = false; R.holdT = 0; }
+    else if (!hold) { R.holdT += dt; if (R.holdT > LAZY_T && v < LAZY_V) R.lazy = true; }   // crouched and crawling: Juno takes the legs
+    R.auto = TUNE.AUTO > 0 && !bailed && !inAir && !hold && !R.ai && (R.idle > HANDS_OFF || R.lazy);
     if (R.auto) {
       if (zone === 0) R.autoCrouch = v > 18;
       else if (zone < 0) R.autoCrouch = true;
       else if (pumpCue(R) > 0.3) R.autoCrouch = false;
     } else R.autoCrouch = false;
-    const want = bailed ? 1 : (inp.crouch || R.autoCrouch) ? 1 : 0;
+    const want = bailed ? 1 : (R.lazy && R.auto ? R.autoCrouch : inp.crouch || R.autoCrouch) ? 1 : 0;
     if (want > R.c) R.c = Math.min(1, R.c + dt / T_DOWN);
     else if (want < R.c) R.c = Math.max(0, R.c - (inAir ? 1 : legs) * dt / T_UP);
     const h = hOf(R.c), hd = (h - hPrev) / dt;
@@ -550,7 +554,7 @@
       if (inp.dir && A.armed && (A.kick || A.peak > ROLL_OK) && R.mode === 'ride') A.L = clamp(A.L + Math.sign(inp.dir) * TORQUE * dt, -L_MAX, L_MAX);
       else {
         const d = wrap(A.phi);
-        A.L += (-ROT_DAMP * A.L - (Math.abs(d) < ROT_SETTLE ? ROT_SPRING * d : 0)) * dt;
+        A.L += (-ROT_DAMP * A.L - clamp(ROT_SPRING * d, -ROT_PULL, ROT_PULL)) * dt;
       }
       A.phi += A.L / I * dt;
       if (tailEdge && A.whipT < 0 && A.whips < WHIPS_PER_AIR && R.mode === 'ride') { A.whipT = 0; S.events.push({ type: 'whipStart', r: R.id }); }
@@ -615,7 +619,7 @@
       order.forEach((R, k) => {
         if (R.place !== k + 1) { if (R.id === 0 && S.time > 1) S.events.push({ type: 'place', r: 0, place: k + 1, was: R.place }); R.place = k + 1; }
         // rivals close up a little when Juno pulls away and ease off when she falls back
-        if (R.ai && R.id !== 0) R.rb = TUNE.RUBBER * clamp((lead - R.prog) / 150, -1, 1);
+        if (R.ai && R.id !== 0) { const d = clamp((lead - R.prog) / 150, -1, 1); R.rb = d > 0 ? TUNE.RUBBER * d : TUNE.WAIT * d; }
       });
     }
   }

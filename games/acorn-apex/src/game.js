@@ -134,9 +134,13 @@
   const hud = {
     cache: {},
     put(id, text) { if (this.cache[id] !== text) { this.cache[id] = text; $(id).textContent = text; } },
-    reset() { this.cache = {}; $('hudCall').className = 'hud-call'; this.update(); },
-    call(title, sub, cls, ms) {
-      const el = $('hudCall');
+    until: 0,
+    reset() { this.cache = {}; this.until = 0; $('hudCall').className = 'hud-call'; this.update(); },
+    /** A call-out in the middle of the frame. A minor one is small and never talks over a major one. */
+    call(title, sub, cls, ms, minor) {
+      const el = $('hudCall'), now = performance.now();
+      if (minor && now < this.until) return;
+      if (minor) cls = (cls || '') + ' minor'; else this.until = now + (ms || 1500);
       el.firstElementChild.textContent = title; el.lastElementChild.textContent = sub || '';
       el.className = 'hud-call show ' + (cls || '');
       clearTimeout(callTimer); callTimer = setTimeout(() => el.classList.remove('show'), ms || 1500);
@@ -169,7 +173,7 @@
       if (S.time < 0) hint = 'Hold ' + (tap ? 'PUMP' : 'Space') + ' and let go on green for a launch';
       else if (st.pumps < 2 && S.time > 2) hint = 'Juno pumps a bit on her own. For real speed: hold ' + (tap ? 'PUMP' : 'Space') + ' on the straight, let go in the berm';
       else if (st.scrapes > 2 && !R.rudder && st.pumps >= 2 && S.time < 40) hint = 'Running wide? Hold ' + (tap ? 'TAIL' : 'T') + ' in the berm: the tail is a rudder';
-      else if (st.airs === 0 && st.rolls === 0 && R.air && R.air.kick) hint = tap ? 'In the air: ◀ or ▶ for a barrel roll, TAIL for a Tail Whip' : 'In the air: ← or → for a barrel roll, T for a Tail Whip';
+      else if (st.rolls === 0 && R.air && R.air.kick) hint = tap ? 'In the air: hold ◀ or ▶ for a barrel roll, let go and she levels out' : 'In the air: hold ← or → for a barrel roll, let go and she levels out';
       this.put('hudHint', hint);
       this.map();
     },
@@ -257,20 +261,21 @@
     if (e.type === 'pump') {
       v.rig.pump = Math.min(1, e.gain / 6);
       if (at) sparks(at.x, at.y + 20, Math.round(4 + e.gain * 2), gel.wheelA, 120 + e.gain * 30, 0.4);
+      if (!e.auto) { fx.pump = Math.min(1, e.gain / 5); fx.rush = Math.max(fx.rush, 0.5 * fx.pump); }
       if (live) { snd.pump(e.gain / 5); if (!e.auto) { fx.gain = e.gain; fx.gainT = 1.1; if (e.good) snd.airNote(Math.min(7, R.chain - 1), 0.6); } }
-    } else if (e.type === 'launch') { fx.rush = 1; if (live) { snd.boost(false); hud.call(e.quality > 0.9 ? 'Perfect Launch' : 'Good Launch', 'Boost off the line', '', 1300); } }
-    else if (e.type === 'takeoff') { if (live && e.kick) { snd.clack(); if (e.pop > 0.6) hud.call('Pop', 'Big air off the kicker', '', 800); } }
+    } else if (e.type === 'launch') { fx.rush = 1; if (live) { snd.boost(false); hud.call(e.quality > 0.9 ? 'Perfect Launch' : 'Good Launch', '', '', 1000, true); } }
+    else if (e.type === 'takeoff') { if (live && e.kick) { snd.clack(); if (e.pop > 0.6) hud.call('Pop', '', '', 700, true); } }
     else if (e.type === 'whipStart') { if (live) snd.whip(); }
     else if (e.type === 'touch') { if (live) snd.land(true); }
     else if (e.type === 'acorn') {
       const a = S.acorns[e.id]; Sim.point(T, a.s, a.x, a.h, P);
       stage.flare(P.x, P.y, P.z, Sc.GELS[e.gel].wheelA, 2.4, 0.5);
       if (at) sparks(at.x, at.y, 22, Sc.GELS[e.gel].wheelA, 240, 0.6);
-      if (live) { snd.acorn(); if (e.air) hud.call('Acorn', 'Land it clean', '', 1000); }
+      if (live) { snd.acorn(); if (e.air) hud.call('Acorn', 'Land it', '', 900, true); }
     } else if (e.type === 'odReady') { if (live) hud.call('Overdrive Ready', document.body.classList.contains('touch') ? 'Tap ▲ on a straight' : 'Press ↑ on a straight', 'drive', 2000); }
     else if (e.type === 'overdrive') { fx.rush = 1; fx.flash = 0.5; if (live) { snd.boost(true); hud.call('Overdrive', Sim.OD_TIME + ' seconds of full spectrum', 'drive', 1800); } }
     else if (e.type === 'pad') { fx.rush = Math.max(fx.rush, 0.8); if (live) snd.pad(); }
-    else if (e.type === 'sling') { fx.rush = Math.max(fx.rush, 0.6); if (live) { snd.boost(false); hud.call('Slingshot', 'Out of the tow', '', 1000); } }
+    else if (e.type === 'sling') { fx.rush = Math.max(fx.rush, 0.6); if (live) { snd.boost(false); hud.call('Slingshot', '', '', 800, true); } }
     else if (e.type === 'draft') { if (live) snd.tow(); }
     else if (e.type === 'bank') {
       if (at) sparks(at.x, at.y + 24, e.result === 'clean' ? 12 : 22, e.result === 'clean' ? '#ffffff' : '#ff8a5c', 170, 0.35);
@@ -381,7 +386,7 @@
   }
 
   function render(dt) {
-    fx.shake = Math.max(0, fx.shake - dt * 40); fx.rush = Math.max(0, fx.rush - dt * 1.4); fx.flash = Math.max(0, fx.flash - dt * 1.8); fx.gainT = Math.max(0, fx.gainT - dt);
+    fx.shake = Math.max(0, fx.shake - dt * 40); fx.pump = Math.max(0, (fx.pump || 0) - dt * 2.4); fx.rush = Math.max(0, fx.rush - dt * 1.4); fx.flash = Math.max(0, fx.flash - dt * 1.8); fx.gainT = Math.max(0, fx.gainT - dt);
     vg.setTransform(dpr, 0, 0, dpr, 0, 0); vg.globalCompositeOperation = 'source-over'; vg.globalAlpha = 1;
     aim(dt, vw, vh);
     const R = S.player, G = Sc.geometry(T), env = { wall, lamps: fx.lamps, reach: 190 };
@@ -394,7 +399,7 @@
     vg.globalCompositeOperation = 'lighter';
     trace.draw(vg, cam, T, from, Math.min(G.nR - 1, Math.round(150 / G.step)), 0.3);
     for (const v of V) {
-      const col = coloursOf(v.R), me = v.R.id === 0, wide = v.R.od > 0 ? 1.5 : 1;
+      const col = coloursOf(v.R), me = v.R.id === 0, wide = (v.R.od > 0 ? 1.5 : 1) * (me ? 1 + 0.9 * (fx.pump || 0) : 1);   // a pump flares her trails
       v.tr[0].draw(vg, cam, col.wheelA, 0.07 * wide, me ? 0.95 : 0.8, 5); v.tr[1].draw(vg, cam, col.wheelB, 0.07 * wide, me ? 0.95 : 0.8, 5);
       v.tr[2].draw(vg, cam, col.tail, 0.15 * wide, me ? 0.5 : 0.4, 3.5);
     }
@@ -571,6 +576,8 @@
       a.textContent = String(f.nr).padStart(3, '0'); b.textContent = f.cap; cap.append(a, b);
       fig.appendChild(img); fig.appendChild(cap); $('sheetFrames').appendChild(fig);
     }
+    const def = Sim.CIRCUITS.find(d => d.id === circuit);
+    $('raceRule').textContent = def.laps + ' laps, five rivals, you start last';
     $('btnSound').textContent = !snd.on ? 'Sound off' : awake || TEST ? 'Sound on' : 'Start sound'; $('btnSound').setAttribute('aria-pressed', String(snd.on));
   }
   function toggleSound() {

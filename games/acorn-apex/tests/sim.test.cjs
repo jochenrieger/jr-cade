@@ -135,6 +135,17 @@ test('hands off, Juno pumps on her own at a share: faster than no legs, slower t
   assert.equal(auto.chain, 0, 'and do not build the flow');
 });
 
+test('holding the crouch forever is as good as hands off: Juno takes the legs', () => {
+  const lap = hold => race('hook', { skill: 1, rolls: 0, whips: false }, 3, (i, S) => { i.crouch = hold && S.time > 0; i.boost = false; }).P;
+  const off = lap(false), held = lap(true);
+  assert.ok(Math.abs(held.finishTime - off.finishTime) < 3, 'held ' + held.finishTime.toFixed(1) + ' hands off ' + off.finishTime.toFixed(1));
+  assert.equal(held.stats.pumps, 0); assert.equal(held.chain, 0);
+  // letting go hands the legs back at once
+  const S = solo('ring', 30, 10); const R = S.player;
+  run(S, 2, hold, input({ crouch: true })); assert.ok(R.lazy && R.auto, 'crouched and crawling');
+  run(S, 0.05, hold, input({ crouch: false })); assert.ok(!R.lazy);
+});
+
 test('strides carry her to cruising speed, a tuck keeps speed that standing loses', () => {
   const T = Sim.track('moon'), sp = spots(T);
   const S = solo('moon', sp.straight, 5);
@@ -224,6 +235,18 @@ test('an arrow held from the ground starts no roll, a press in the air does', ()
   S = atKicker(32, 1);
   run(S, 0.7, (s, i) => { const A = s.player.air; i.crouch = false; i.dir = A && A.t > 0.1 ? 1 : A ? 0 : 1; });
   assert.ok(Math.abs(S.player.air.phi) > 0.5, 'released and pressed again, she rolls');
+});
+
+test('let go of the arrow and she levels out: half a roll comes home, three quarters finishes', () => {
+  const rollTo = angle => {
+    const S = atKicker(34, 1); let done = false;
+    const seen = run(S, 3, (s, i) => { const A = s.player.air; i.crouch = false; if (A && Math.abs(A.phi) >= angle) done = true; i.dir = A && A.armed && !done ? 1 : 0; });
+    return { bank: seen.find(e => e.type === 'bank'), bail: seen.find(e => e.type === 'bail'), touch: seen.find(e => e.type === 'touch') };
+  };
+  const tap = rollTo(0.6), half = rollTo(2.6), most = rollTo(4.4);
+  assert.ok(tap.touch && !tap.bail && !tap.bank, 'a tap is no trick and no fall');
+  assert.ok(half.touch && !half.bail, 'short of half a roll she comes back');
+  assert.ok(most.bank && most.bank.rolls === 1 && most.bank.result === 'clean', 'three quarters of a roll is carried round: ' + JSON.stringify(most.bank || most.bail));
 });
 
 test('landings are graded: perfect pays more, shaky pays nothing and costs speed, far off is a bail', () => {
