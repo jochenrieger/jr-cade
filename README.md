@@ -14,6 +14,12 @@ Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
 | 02 | **Acorn Overdrive** | 3D coastal arcade halfpipe at Cape Coral, rounded quad-skate visuals, Surf Bar rabbit | [README](games/acorn-overdrive/README.md) · [Physics](games/acorn-overdrive/docs/PHYSICS.md) |
 | 03 | **Acorn Overdrive · Neon Trails** | 2D long-exposure night canvas where Juno's skates, lamp, and tail paint a photo | [README](games/acorn-neon/README.md) · [Physics](games/acorn-neon/docs/PHYSICS.md) |
 
+## Juno Overtime
+
+| Episode | Game | Style | Docs |
+| --- | --- | --- | --- |
+| 01 | **Acorn Overdrive · Neon Apex** | Chase-camera night racer on a 2D canvas: pump the berms for speed, ride the rivals' light trails, keep the long-exposure photo of the race | [README](games/acorn-apex/README.md) · [Physics](games/acorn-apex/docs/PHYSICS.md) |
+
 ## Quick Start
 
 Requires **Python 3.10+** (standard library only) and **Node.js** (for syntax & simulation tests).
@@ -55,13 +61,15 @@ For a fresh repository or fork, enable GitHub Pages under **Settings → Pages �
 # Schema, build freshness, JS syntax, OG share cards, local links, and hygiene
 python3 tools/check.py
 
-# Neon Trails deterministic physics/simulation suite (Node.js)
+# Neon Trails and Neon Apex deterministic physics/simulation suites (Node.js)
 node games/acorn-neon/tests/sim.test.cjs
+node games/acorn-apex/tests/sim.test.cjs
 
 # Full headless browser test suites (requires agent-browser + Chromium)
 python3 tools/test_squirrroll.py
 python3 tools/test_acorn_overdrive.py
 python3 tools/test_acorn_neon.py
+python3 tools/test_acorn_apex.py
 ```
 
 ## Repository Layout

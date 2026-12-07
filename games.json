@@ -14,6 +14,12 @@
       "title": "The Juno Trilogy",
       "subtitle": "Three roller-skating halfpipe games starring Juno",
       "description": "From dawn rooftop pirate radio to sun-drenched coastal runs and long-exposure night sessions at Cape Coral."
+    },
+    {
+      "id": "juno-overtime",
+      "title": "Juno Overtime",
+      "subtitle": "Juno leaves the halfpipe",
+      "description": "After the trilogy: the same skates, legs and light trails, taken out of the halfpipe and onto other ground."
     }
   ],
   "games": [
@@ -52,6 +58,18 @@
       "cover": "assets/share/cover.jpg",
       "og_image": "assets/share/acorn-neon-og-v1.jpg",
       "accent": "#ff4f8b"
+    },
+    {
+      "id": "acorn-apex",
+      "title": "Acorn Overdrive · Neon Apex",
+      "series": "juno-overtime",
+      "episode": 1,
+      "badge": "Chase-Cam Night Racer",
+      "tagline": "Night grand prix at Cape Coral: pump the berms for speed, ride the rivals' light trails, keep the long-exposure photo of your race.",
+      "directory": "games/acorn-apex",
+      "cover": "assets/share/cover.jpg",
+      "og_image": "assets/share/acorn-apex-og-v1.jpg",
+      "accent": "#3df0d0"
     }
   ]
 }
