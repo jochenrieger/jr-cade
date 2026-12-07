@@ -13,4 +13,4 @@ Hold Space to crouch and let go to stand up. Standing up where the Pump meter is
 
 The lobby cover is `assets/share/cover.jpg`, a frame of the chase camera from a pilot's race on Cape Coral Ring with seed 3. The link preview is `assets/share/acorn-apex-og-v1.jpg`, a 1200 × 630 card, and `python3 tools/render_share_card.py acorn-apex` sets the title over the cover. `python3 tools/check.py` checks the metadata and the JPEG in the release.
 
-See the [physics contract](docs/PHYSICS.md). Run `python3 tools/test_acorn_apex.py` for the simulation checks in Node and one piloted race in a muted test browser.
+See the [physics contract](docs/PHYSICS.md). The draft for the next version is in [docs/NEXT-LEVEL.md](docs/NEXT-LEVEL.md), and `node games/acorn-apex/tests/measure.cjs` prints its baseline numbers. Run `python3 tools/test_acorn_apex.py` for the simulation checks in Node and one piloted race in a muted test browser.
