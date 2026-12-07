@@ -48,8 +48,8 @@
     <p class="lead">No engine, just legs. Crouch on the straight, stand up in the berm, and the apex throws you forward. The shutter by the finish line is open the whole race.</p>
     <div class="circuits" id="circuits" role="group" aria-label="Circuit"></div>
     <div class="actions">
-      <div class="row modes"><button class="btn primary" id="btnRace" type="button"><b>Race</b><span>Five rivals, last on the grid</span></button>
-      <button class="btn" id="btnBulb" type="button"><b>Bulb</b><span>Free laps, alone</span></button></div>
+      <div class="row modes"><button class="btn primary" id="btnRace" type="button"><b>Race</b><span id="raceRule">Three laps, five rivals, you start last</span></button>
+      <button class="btn" id="btnBulb" type="button"><b>Bulb</b><span>Free laps until you close the shutter</span></button></div>
       <div class="row"><button class="btn small" id="btnHelp" type="button">Controls</button><button class="btn small" id="btnSound" type="button" aria-pressed="true">Sound on</button></div>
     </div>
   </div>
@@ -59,20 +59,16 @@
 <section id="help" class="modal-wrap" hidden aria-label="Controls"><div class="modal">
   <h2>Controls</h2>
   <ul class="keys">
-    <li><span class="k"><kbd>Space</kbd></span><div><b>Crouch and stand up.</b> This is the engine. Hold it on the straight to tuck out of the wind, let go in the berm: standing up against the load of the corner throws Juno forward. The Pump meter shows where it pays. One pump per berm, dip or crest.</div></li>
-    <li><span class="k"><kbd>←</kbd><kbd>→</kbd></span><div><b>Carve.</b> In the air, a fresh press turns a barrel roll. Let go to slow the roll and line up for the landing. An arrow still held from carving won't start a roll.</div></li>
-    <li><span class="k"><kbd>T</kbd></span><div><b>Tail.</b> On the ground the tail is a rudder: hold it to carve half again as hard, at some speed. In the air it is a Tail Whip. Finish it before landing. <kbd>Shift</kbd> works too.</div></li>
-    <li><span class="k"><kbd>↑</kbd><kbd>↓</kbd></span><div><b>Overdrive and brake.</b> Three acorns charge the Overdrive, <kbd>↑</kbd> fires it. <kbd>↓</kbd> drags the toe stops.</div></li>
+    <li><span class="k"><kbd>Space</kbd></span><div><b>Crouch, then stand up.</b> Hold on the straight, let go in the berm. That is the engine.</div></li>
+    <li><span class="k"><kbd>←</kbd><kbd>→</kbd></span><div><b>Carve.</b> In the air: hold for a barrel roll, let go to level out.</div></li>
+    <li><span class="k"><kbd>T</kbd></span><div><b>Tail.</b> A rudder for tight berms. In the air a Tail Whip.</div></li>
+    <li><span class="k"><kbd>↑</kbd><kbd>↓</kbd></span><div><b>Overdrive</b> after three acorns, and the <b>brake</b>.</div></li>
   </ul>
-  <details><summary>Speed: pumps, flow, tows, pads</summary>
-    <p>Juno strides on her own up to about 80 km/h. Everything above that is yours. A clean pump extends the Flow, and each link of it raises her stride speed and cuts the wind, up to eight links. Touching a rail for long, or hitting it hard, breaks the Flow.</p>
-    <p>Skating in a rival's light trail is a tow: the wind drops by almost half. Leave it after a good second and you get a slingshot. Amber chevrons on the wood are boost pads.</p>
+  <details><summary>Going faster</summary>
+    <p>Juno strides and pumps a little on her own, so holding or ignoring Space both get you round. Timed pumps are worth much more. Each clean one extends the Flow: more stride speed, less wind. A hard rail hit breaks it.</p>
+    <p>A rival's light trail is a tow. Amber chevrons are boost pads. Stand up on a kicker for a higher pop. Landed rolls and whips pay boost, a level landing pays more.</p>
   </details>
-  <details><summary>Kickers, rolls and landings</summary>
-    <p>Stand up on a kicker and it pops you higher. A landed barrel roll is worth half a second of boost, a double one second, a triple 1.6. The first Tail Whip adds a quarter second. Wheels within 9° of level after a roll count as a perfect landing for a quarter more. A sketchy landing pays no boost and costs speed. Further off than 80° is a bail.</p>
-    <p>Acorns taken in the air only count once you land. A bail drops your acorns and your Overdrive.</p>
-  </details>
-  <details><summary>More Keys</summary><p><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd> work like the arrows · <kbd>P</kbd> or <kbd>Esc</kbd> Pause · <kbd>M</kbd> Sound · <kbd>Enter</kbd> Race again</p></details>
+  <details><summary>More Keys</summary><p><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd> as arrows · <kbd>Shift</kbd> as tail · <kbd>P</kbd> or <kbd>Esc</kbd> Pause · <kbd>M</kbd> Sound · <kbd>Enter</kbd> Again</p></details>
   <button class="btn primary" id="btnHelpClose" type="button"><b>Got it</b></button>
 </div></section>
 

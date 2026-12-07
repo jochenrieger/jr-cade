@@ -34,8 +34,9 @@ Standing up where `q` is positive adds speed, and so does crouching over a crest
 
 - Leaving a berm, Juno gets at least 40 % of a full pump at that berm's best value. A player who gained more gets nothing on top.
 - After 1.4 s without a crouch, Juno works her own legs at 40 % effect: she tucks on straights above 18 m/s, stands up where the cue passes 0.3 and crouches over crests. Any crouch from the player takes the legs back at once. Her own pumps do not extend the Flow.
+- Holding the crouch forever works the same way. A crouch held through a whole berm, or for 1.5 s below 16 m/s, hands the legs to Juno until the key is let go.
 
-Measured with the pilot at seed 2, best lap as average speed: hands off the legs 106 to 107 km/h, pumping without tricks and without firing the Overdrive 123 to 125 km/h, everything 122 to 137 km/h with peaks of 167 to 173 km/h.
+Measured with the pilot at seed 2, best lap as average speed: hands off the legs 103 to 108 km/h, pumping without tricks and without firing the Overdrive 110 to 127 km/h, everything 122 to 136 km/h with peaks of 167 to 170 km/h.
 
 ## Carving, rudder and rail
 
@@ -49,7 +50,7 @@ At the rail she loses half of her sideways speed as forward speed and 6 m/s² wh
 
 The end of a kicker throws her upward with 17 % of her speed, between 4.5 and 9.5 m/s. Half an extension on the kicker is a full pop and adds 45 %. On a kicker the legs lift her and add no speed. A crest lets go of her on its own when the ground falls away faster than gravity pulls her down.
 
-In the air a fresh press of an arrow adds roll at 17 rad/s² up to 4.5 rad/s for the extended body. A full tuck lowers the moment of inertia to 0.40. With no arrow held the roll is damped, and within 1.1 rad of level a spring pulls her straight. An arrow still held from carving starts no roll. Off a crest she must be 0.5 m up before an arrow rolls her. While she is in the air the corner pulls on her at 40 % of its strength.
+In the air a fresh press of an arrow adds roll at 17 rad/s² up to 4.5 rad/s for the extended body. A full tuck lowers the moment of inertia to 0.40. With no arrow held the roll is damped and she pulls herself level with up to 26 rad/s², toward the nearer side: short of half a roll she comes back, past it she carries the roll round. An arrow still held from carving starts no roll. Off a crest she must be 0.5 m up before an arrow rolls her. While she is in the air the corner pulls on her at 40 % of its strength.
 
 The roll left at touchdown decides the landing. Up to 0.16 rad after at least one roll is perfect, up to 0.44 rad is clean, up to 1.4 rad is shaky, more is a bail. A Tail Whip takes 0.42 s, at most two per air, and a press up to 0.12 s before the end of a kicker starts it at takeoff. A whip still running at touchdown is saved as a shaky landing without its boost when it is at least half done, otherwise it is a bail.
 
@@ -65,7 +66,7 @@ Acorns hang on the circuit for Juno alone and return each lap. Juno collects one
 
 ## The field
 
-Five rivals skate by the pilot with a skill between 0.60 and 0.97. Skill is the share of berms they pump, how many rolls they try and their pace: air drag divided by the square of 0.90 to 1.00. A rival within 150 m gets up to 4 % more or less pace, more when Juno is ahead.
+Five rivals skate by the pilot with a skill between 0.60 and 0.97. Skill is the share of berms they pump, how many rolls they try and their pace: air drag divided by the square of 0.90 to 1.00. A rival up to 150 m behind Juno gets up to 4 % more pace, a rival up to 150 m ahead of her up to 10 % less.
 
 Between 2.5 m and 24 m behind another skater and within 1.3 m of their line, air drag drops by 45 %. Leaving a tow held for 1.2 s gives a slingshot. Skaters that overlap push each other aside, and the one behind gives way.
 
@@ -73,7 +74,7 @@ Between 2.5 m and 24 m behind another skater and within 1.3 m of their line, air
 
 The lamps count three seconds. Nobody moves before green. Standing up out of a crouch between 0.06 s before and 0.3 s after green is a launch, full within the first 0.12 s. Juno starts sixth. Lap times are taken at the line between ticks. The race ends 1.4 s after Juno crosses the line for the last time, and the simulation accepts no ticks after that. Bulb has no countdown, no rivals and no end until the shutter is closed.
 
-Measured with the pilot at seed 2: a race takes 59 s on Cape Coral Ring, 62 s on Lighthouse Hook and 73 s on Moonpath Drop. Over seeds 1 to 8 on each circuit the pilot using everything wins 22 of 24 races, by 0.5 to 5.3 s. A pilot that only steers finishes fifth or sixth in 22 of 24 and fourth in the other two, 3 to 13 s behind the first rival.
+Measured with the pilot at seed 2: a race takes 61 s on Cape Coral Ring, 63 s on Lighthouse Hook and 73 s on Moonpath Drop. Over seeds 1 to 8 on each circuit the pilot using everything wins 23 of 24 races, by 0.2 to 5.0 s. A pilot that pumps but uses neither tricks nor the Overdrive finishes between first and fifth, within 2.6 s of the first rival. A pilot that only steers finishes fifth or sixth in 22 of 24 and fourth in the other two, 2 to 11 s behind the first rival.
 
 ## Cameras and exposure
 

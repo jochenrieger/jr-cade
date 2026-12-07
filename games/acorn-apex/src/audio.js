@@ -246,12 +246,12 @@
   };
   Sound.prototype.boost = function (big) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
-    const f = this.burst(t, big ? 1.1 : 0.45, big ? 0.4 : 0.24, 'bandpass', 380, 1.2); f.frequency.exponentialRampToValueAtTime(big ? 6000 : 3600, t + (big ? 0.9 : 0.36));
+    const f = this.burst(t, big ? 1.1 : 0.45, big ? 0.3 : 0.2, 'bandpass', 380, 1.2); f.frequency.exponentialRampToValueAtTime(big ? 6000 : 3600, t + (big ? 0.9 : 0.36));
     if (big) this.voice('sawtooth', 73.4, t, 0.02, 0.3, 0.7, 0.2, this.sfx, 900).frequency.exponentialRampToValueAtTime(293.7, t + 0.8);
   };
   Sound.prototype.scrape = function (hit) {
     if (!this.ctx) return; const t = this.ctx.currentTime, g = Math.min(1, hit / 6);
-    this.burst(t, 0.2 + 0.25 * g, 0.25 + 0.35 * g, 'bandpass', 2900, 5);
+    this.burst(t, 0.2 + 0.25 * g, 0.18 + 0.22 * g, 'bandpass', 2900, 5);
     this.voice('square', 1240, t, 0.002, 0.03, 0.2, 0.05 + 0.06 * g, this.sfx, 5000).frequency.exponentialRampToValueAtTime(760, t + 0.2);
   };
   Sound.prototype.bump = function () {

@@ -83,6 +83,8 @@ h1 .t2{display:block;margin-top:.16em;font:400 clamp(24px,min(3.7vw,5.6vh),56px)
 .hud-call{position:absolute;top:calc(13% + var(--safe-t));left:50%;transform:translateX(-50%);width:min(92vw,760px);text-align:center;opacity:0;transition:opacity .35s}
 .hud-call.show{opacity:1;transition:none}
 .hud-call strong{display:block;font:400 clamp(24px,3.3vw,44px)/1.05 Anton,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#fff6e2}
+.hud-call.minor strong{font-size:clamp(16px,1.9vw,24px);letter-spacing:.14em;color:var(--lagoon)}
+.hud-call.minor span{font-size:11px}
 .hud-call.count strong{font-size:clamp(72px,12vw,150px);color:var(--amber);filter:drop-shadow(0 0 24px rgba(255,180,74,.6))}
 .hud-call.count.go strong{color:#4affa1;filter:drop-shadow(0 0 24px rgba(74,255,161,.7))}
 .hud-call span{display:block;margin-top:6px;font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
