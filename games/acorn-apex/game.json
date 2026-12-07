@@ -1,0 +1,10 @@
+{
+  "id": "acorn-apex",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/acorn-apex-og-v1.jpg",
+      "filename": "acorn-apex-og-v1.jpg"
+    }
+  ]
+}

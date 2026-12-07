@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#03050f">
+<title>Acorn Overdrive · Neon Apex</title>
+<link rel="canonical" href="@@VAR(GAME_URL)@@">
+<meta name="description" content="Night grand prix at Cape Coral: Juno races on roller skates through neon berms. Pump the apex for speed, ride the rivals' light trails, and keep the long-exposure photo of your race.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="@@VAR(SITE_NAME)@@">
+<meta property="og:title" content="Acorn Overdrive · Neon Apex">
+<meta property="og:description" content="Night grand prix at Cape Coral: Juno races on roller skates through neon berms. Pump the apex for speed, ride the rivals' light trails, and keep the long-exposure photo of your race.">
+<meta property="og:url" content="@@VAR(GAME_URL)@@">
+<meta property="og:image" content="@@VAR(OG_IMAGE_URL)@@">
+<meta property="og:image:secure_url" content="@@VAR(OG_IMAGE_URL)@@">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chase view down a neon-railed skate circuit over the sea at night. Juno the squirrel skates away from the camera with light trails streaming from her wheels and tail, beside the title Acorn Overdrive Neon Apex.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Acorn Overdrive · Neon Apex">
+<meta name="twitter:description" content="Night grand prix at Cape Coral: Juno races on roller skates through neon berms. Pump the apex for speed, ride the rivals' light trails, and keep the long-exposure photo of your race.">
+<meta name="twitter:image" content="@@VAR(OG_IMAGE_URL)@@">
+<meta name="twitter:image:alt" content="A chase view down a neon-railed skate circuit over the sea at night. Juno the squirrel skates away from the camera with light trails streaming from her wheels and tail, beside the title Acorn Overdrive Neon Apex.">
+<link rel="icon" type="image/svg+xml" sizes="any" href="@@DATA(image/svg+xml|assets/acorn.svg)@@">
+<style>@@TEXT(src/styles.css)@@</style>
+</head>
+<body class="is-menu">
+<canvas id="view" role="img" aria-label="Chase view of a neon skate circuit over the sea at Cape Coral by night. Juno roller-skates away from the camera, leaving glowing light trails."></canvas>
+<div id="shutter" aria-hidden="true"><i></i><i></i></div>
+
+<div id="hud" hidden>
+  <div class="hud-rec"><b class="rec-dot"></b><span id="hudLap">Lap 1/3</span><strong id="hudTime">0:00.00</strong></div>
+  <div class="hud-pos"><div class="hud-rank" id="hudRank"><strong id="hudPlace">P6</strong><span id="hudOf">/6</span></div><div class="hud-speed"><strong id="hudSpeed">0</strong><span>km/h</span></div><em id="hudChain"></em><canvas id="hudMap" width="300" height="220" aria-hidden="true"></canvas></div>
+  <div class="hud-call" id="hudCall" aria-live="polite"><strong></strong><span></span></div>
+  <div class="hud-acorns" id="hudAcorns"><span class="pips"><i></i><i></i><i></i></span><span class="label" id="hudAcornLabel">Acorns</span><span class="od-bar"><b id="hudOd"></b></span></div>
+  <div class="hud-meter" id="hudMeter"><span>Pump</span><i><b id="hudPump"></b></i><em id="hudGain"></em><u id="hudTow">Slipstream</u></div>
+  <p class="hud-hint" id="hudHint"></p>
+  <button class="hud-pause" id="btnPause" type="button" aria-label="Pause">II</button>
+</div>
+
+<main id="menu">
+  <div class="title">
+    <a class="arcade-back" href="@@VAR(ARCADE_HOME)@@">← @@VAR(SITE_NAME)@@</a>
+    <p class="kicker">Cape Coral · Night Grand Prix</p>
+    <h1><span class="t1">Acorn Overdrive</span><span class="t2">Neon Apex</span></h1>
+    <svg class="streak" viewBox="0 0 520 44" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#ffb44a"/><stop offset=".4" stop-color="#ff4f8b"/><stop offset=".75" stop-color="#8f7bff"/><stop offset="1" stop-color="#3df0d0"/></linearGradient></defs><path d="M4 34 C 120 34 150 8 250 8 S 380 30 516 12" fill="none" stroke="url(#sg)" stroke-width="3" stroke-linecap="round"/></svg>
+    <p class="lead">No engine, just legs. Crouch on the straight, stand up in the berm, and the apex throws you forward. The shutter by the finish line is open the whole race.</p>
+    <div class="circuits" id="circuits" role="group" aria-label="Circuit"></div>
+    <div class="actions">
+      <div class="row modes"><button class="btn primary" id="btnRace" type="button"><b>Race</b><span>Five rivals, last on the grid</span></button>
+      <button class="btn" id="btnBulb" type="button"><b>Bulb</b><span>Free laps, alone</span></button></div>
+      <div class="row"><button class="btn small" id="btnHelp" type="button">Controls</button><button class="btn small" id="btnSound" type="button" aria-pressed="true">Sound on</button></div>
+    </div>
+  </div>
+  <aside class="sheet" id="sheet" hidden><h2>Contact Sheet</h2><div class="frames" id="sheetFrames"></div></aside>
+</main>
+
+<section id="help" class="modal-wrap" hidden aria-label="Controls"><div class="modal">
+  <h2>Controls</h2>
+  <ul class="keys">
+    <li><span class="k"><kbd>Space</kbd></span><div><b>Crouch and stand up.</b> This is the engine. Hold it on the straight to tuck out of the wind, let go in the berm: standing up against the load of the corner throws Juno forward. The Pump meter shows where it pays. One pump per berm, dip or crest.</div></li>
+    <li><span class="k"><kbd>←</kbd><kbd>→</kbd></span><div><b>Carve.</b> In the air, a fresh press turns a barrel roll. Let go to slow the roll and line up for the landing. An arrow still held from carving won't start a roll.</div></li>
+    <li><span class="k"><kbd>T</kbd></span><div><b>Tail.</b> On the ground the tail is a rudder: hold it to carve half again as hard, at some speed. In the air it is a Tail Whip. Finish it before landing. <kbd>Shift</kbd> works too.</div></li>
+    <li><span class="k"><kbd>↑</kbd><kbd>↓</kbd></span><div><b>Overdrive and brake.</b> Three acorns charge the Overdrive, <kbd>↑</kbd> fires it. <kbd>↓</kbd> drags the toe stops.</div></li>
+  </ul>
+  <details><summary>Speed: pumps, flow, tows, pads</summary>
+    <p>Juno strides on her own up to about 80 km/h. Everything above that is yours. A clean pump extends the Flow, and each link of it raises her stride speed and cuts the wind, up to eight links. Touching a rail for long, or hitting it hard, breaks the Flow.</p>
+    <p>Skating in a rival's light trail is a tow: the wind drops by almost half. Leave it after a good second and you get a slingshot. Amber chevrons on the wood are boost pads.</p>
+  </details>
+  <details><summary>Kickers, rolls and landings</summary>
+    <p>Stand up on a kicker and it pops you higher. A landed barrel roll is worth half a second of boost, a double one second, a triple 1.6. The first Tail Whip adds a quarter second. Wheels within 9° of level after a roll count as a perfect landing for a quarter more. A sketchy landing pays no boost and costs speed. Further off than 80° is a bail.</p>
+    <p>Acorns taken in the air only count once you land. A bail drops your acorns and your Overdrive.</p>
+  </details>
+  <details><summary>More Keys</summary><p><kbd>A</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd> work like the arrows · <kbd>P</kbd> or <kbd>Esc</kbd> Pause · <kbd>M</kbd> Sound · <kbd>Enter</kbd> Race again</p></details>
+  <button class="btn primary" id="btnHelpClose" type="button"><b>Got it</b></button>
+</div></section>
+
+<section id="pause" class="modal-wrap" hidden aria-label="Pause"><div class="modal narrow">
+  <h2>Paused</h2><p class="muted" id="pauseInfo">The shutter stays open.</p>
+  <button class="btn primary" id="btnResume" type="button"><b>Keep Skating</b></button>
+  <button class="btn" id="btnClose" type="button"><b>Close Shutter</b><span>Develop photo now</span></button>
+  <button class="btn" id="btnRestart" type="button"><b>Restart</b></button>
+  <div class="row"><button class="btn small" id="btnPauseHelp" type="button">Controls</button><button class="btn small" id="btnMenu" type="button">Menu</button></div>
+</div></section>
+
+<section id="print" hidden aria-label="Your Photo">
+  <figure class="paper" id="paper"></figure>
+  <div class="print-side">
+    <p class="kicker" id="printKicker">Developed</p>
+    <strong class="print-lux" id="printPlace">P1</strong><span class="print-unit" id="printTime">0:00.00</span>
+    <ol class="field" id="printField"></ol>
+    <dl class="stats" id="printStats"></dl>
+    <button class="btn primary" id="btnAgain" type="button"><b>Again</b></button>
+    <button class="btn" id="btnNext" type="button"><b>Next Circuit</b><span></span></button>
+    <div class="row"><button class="btn small" id="btnSave" type="button" title="PNG, 2560 × 1620">Save Photo</button><button class="btn small" id="btnPrintMenu" type="button">Menu</button></div>
+  </div>
+</section>
+
+<div id="touch" hidden>
+  <div class="pad"><button data-k="up" type="button" aria-label="Overdrive" id="touchBoost">▲</button><button data-k="left" type="button" aria-label="Carve left">◀</button><button data-k="right" type="button" aria-label="Carve right">▶</button><button data-k="down" type="button" aria-label="Brake">▼</button></div>
+  <div class="acts"><button data-k="tail" type="button" class="tail">TAIL</button><button data-k="pump" type="button" class="pump" id="touchPump">PUMP</button></div>
+</div>
+
+<script>@@TEXT(src/sim.js)@@</script>
+<script>@@TEXT(src/scene.js)@@</script>
+<script>@@TEXT(src/juno.js)@@</script>
+<script>@@TEXT(src/audio.js)@@</script>
+<script>@@TEXT(src/game.js)@@</script>
+<!-- Embedded dependency licenses
+Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+-->
+</body>
+</html>

@@ -36,3 +36,6 @@ jobs:
 
       - name: Run Neon Trails Node simulation tests
         run: node games/acorn-neon/tests/sim.test.cjs
+
+      - name: Run Neon Apex Node simulation tests
+        run: node games/acorn-apex/tests/sim.test.cjs
