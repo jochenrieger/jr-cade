@@ -543,23 +543,46 @@ dialog .primary {
     width: 76%;
   }
 }
+@media (min-aspect-ratio: 16/9) {
+  #menu {
+    background-size: 100% 100%, 100% 100%, auto 100%;
+    background-position: center, center, right center;
+    background-color: #090622;
+  }
+  #menu::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #090622 max(0px, 100% - 177vh), transparent calc(100% - 139vh));
+  }
+  #dock {
+    left: max(3.2%, 50% - 88vh);
+  }
+  #radio {
+    right: auto;
+    left: var(--pad);
+    bottom: max(env(safe-area-inset-bottom), 2.2vh);
+  }
+  #record {
+    left: calc(var(--pad) + 10em + 45px);
+    bottom: calc(max(env(safe-area-inset-bottom), 2.2vh) + 12px);
+  }
+}
 @media (max-aspect-ratio: 4/5) {
   #menu {
-    background-size:
-      100% 100%,
-      100% 100%,
-      auto 61%;
+    --art-height: min(57vh, 101vw);
+    background-size: 100% 100%, 100% 100%, auto var(--art-height);
     background-position:
       center,
       center,
-      87% top;
+      85% top;
     background-color: #080524;
   }
   #menu::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(transparent 33%, #080524 61%, #170948);
+    background: linear-gradient(transparent calc(var(--art-height) * .79), #080524 var(--art-height), #170948);
   }
   #dock {
     width: min(92vw, 61vh);
@@ -609,6 +632,10 @@ dialog .primary {
   #laps {
     top: 25px;
   }
+}
+@media (max-aspect-ratio: 1/2) {
+  #dock { bottom: 9% }
+  #radio { bottom: 3.5% }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   #dock {

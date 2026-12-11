@@ -3,7 +3,11 @@
   "template": "src/index.html",
   "release_assets": [
     {
-      "source": "assets/share/acorn-afterglow-og-v2.jpg",
+      "source": "assets/share/acorn-afterglow-og-v2a.jpg",
+      "filename": "acorn-afterglow-og-v2a.jpg"
+    },
+    {
+      "source": "assets/share/acorn-afterglow-og-v2a.jpg",
       "filename": "acorn-afterglow-og-v2.jpg"
     }
   ]
