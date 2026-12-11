@@ -1,0 +1,10 @@
+{
+  "id": "acorn-afterglow",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/acorn-afterglow-og-v1.jpg",
+      "filename": "acorn-afterglow-og-v1.jpg"
+    }
+  ]
+}

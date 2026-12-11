@@ -1,0 +1,45 @@
+<svg viewBox="0 0 640 265" role="img" aria-label="Acorn Overdrive Afterglow">
+ <defs>
+  <linearGradient id="chrome" x2="0" y2="1">
+   <stop stop-color="#fff"/><stop offset=".43" stop-color="#c5f9ff"/><stop offset=".48" stop-color="#86daff"/>
+   <stop offset=".5" stop-color="#69a3fa"/><stop offset=".73" stop-color="#adceff"/><stop offset="1" stop-color="#fff"/>
+  </linearGradient>
+  <linearGradient id="hot" x2=".12" y2="1"><stop stop-color="#ffafd0"/><stop offset=".55" stop-color="#ff478c"/><stop offset="1" stop-color="#fc198a"/></linearGradient>
+  <path id="O" d="M15 0H68L78 11V77L65 90H11L0 79V14ZM24 21V69H54V21Z"/>
+  <path id="V" d="M0 0H26L40 61L55 0H81L52 90H26Z"/>
+  <path id="E" d="M0 0H70L66 20H24V35H62L59 53H24V69H70L66 90H0Z"/>
+  <path id="R" d="M0 0H65L76 11V45L62 57L78 90H51L36 60H24V90H0ZM24 20V40H52V20Z"/>
+  <g id="word" fill-rule="evenodd">
+    <use href="#O"/><use href="#V" x="80"/><use href="#E" x="164"/><use href="#R" x="238"/>
+    <path d="M320 0H381L396 16V74L380 90H320ZM344 21V69H371V21Z"/>
+    <use href="#R" x="401"/><path d="M483 0H508V90H483Z"/><use href="#V" x="511"/><use href="#E" x="595"/>
+  </g>
+  <g id="script" stroke-linecap="round" stroke-linejoin="round" fill="none">
+   <path d="M3 90Q50 23 95 5L65 91M16 68L98 48
+     M94 107C117 43 146 -12 157 6C165 19 120 46 99 53Q111 46 121 60C132 77 103 104 99 79
+     M179 24Q138 96 162 82L184 65M135 50L209 38
+     M179 71C206 67 219 41 204 45C188 50 168 95 203 80L224 63
+     M214 82L235 45L227 62Q246 38 257 48L249 61
+     M290 52C290 30 242 73 256 81Q266 86 295 48L271 100C258 125 225 114 269 91L303 71
+     M300 74Q346 26 340 9C332 -3 285 92 313 80L335 64
+     M359 48C349 37 318 84 340 82C359 79 375 39 357 55Q357 68 385 51
+     M391 45Q363 111 409 52Q394 110 439 43Q436 69 462 48"/>
+  </g>
+ </defs>
+ <g transform="translate(30 12) skewX(-13)">
+   <g fill="#66efff"><path d="M32 13H166L160 20H69ZM77 25H155L148 31H105ZM399 13H540L509 20H393ZM389 25H487L460 31H385Z"/></g>
+   <text x="284" y="38" text-anchor="middle" fill="#fff" font-family="Space,sans-serif" font-size="47" letter-spacing="11" font-weight="700">ACORN</text>
+ </g>
+ <g transform="translate(45 62) skewX(-15) scale(.872 .98)" stroke-linejoin="round">
+  <use href="#word" y="7" stroke="#3823af" stroke-width="6" fill="#3823af"/>
+  <use href="#word" stroke="#370e68" stroke-width="7" fill="#370e68"/>
+  <use href="#word" stroke="white" stroke-width="1.7" fill="url(#chrome)"/>
+ </g>
+ <g transform="translate(117 134) rotate(-6 225 57) scale(1.02 .96)">
+  <use href="#script" stroke="#410834" stroke-width="15"/>
+  <use href="#script" stroke="#ff007a" stroke-width="12" style="filter:blur(7px)"/>
+  <use href="#script" stroke="url(#hot)" stroke-width="9"/>
+  <use href="#script" stroke="#fff1fd" stroke-width="2.1"/>
+  <path fill="#ff338f" d="M48 113Q202 80 436 99L410 104Q190 94 48 113"/>
+ </g>
+</svg>

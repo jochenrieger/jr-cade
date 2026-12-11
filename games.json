@@ -70,6 +70,18 @@
       "cover": "assets/share/cover.jpg",
       "og_image": "assets/share/acorn-apex-og-v1.jpg",
       "accent": "#3df0d0"
+    },
+    {
+      "id": "acorn-afterglow",
+      "title": "Acorn Overdrive · Afterglow",
+      "series": "juno-overtime",
+      "episode": 2,
+      "badge": "3D Synthwave Racing",
+      "tagline": "Carve banked skyways, launch off jump pads and chase five rivals through three neon cities on Juno’s quad skates.",
+      "directory": "games/acorn-afterglow",
+      "cover": "assets/afterglow.webp",
+      "og_image": "assets/share/acorn-afterglow-og-v1.jpg",
+      "accent": "#ff529d"
     }
   ]
 }

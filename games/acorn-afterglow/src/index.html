@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#03050f">
+<title>Acorn Overdrive · Afterglow</title>
+<link rel="canonical" href="@@VAR(GAME_URL)@@">
+<meta name="description" content="Race Juno through three neon skyways in a 3D roller derby. Carve, draft and ignite Overdrive to the beat of a live synthwave score.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="@@VAR(SITE_NAME)@@">
+<meta property="og:title" content="Acorn Overdrive · Afterglow">
+<meta property="og:description" content="Race Juno through three neon skyways in a 3D roller derby. Carve, draft and ignite Overdrive to the beat of a live synthwave score.">
+<meta property="og:url" content="@@VAR(GAME_URL)@@">
+<meta property="og:image" content="@@VAR(OG_IMAGE_URL)@@">
+<meta property="og:image:secure_url" content="@@VAR(OG_IMAGE_URL)@@">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Juno skates past the skyline at sunset, trailing sparks and neon ribbons.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Acorn Overdrive · Afterglow">
+<meta name="twitter:description" content="Race Juno through three neon skyways in a 3D roller derby. Carve, draft and ignite Overdrive to the beat of a live synthwave score.">
+<meta name="twitter:image" content="@@VAR(OG_IMAGE_URL)@@">
+<meta name="twitter:image:alt" content="Juno skates past the skyline at sunset, trailing sparks and neon ribbons.">
+<link rel="icon" href="@@DATA(image/svg+xml|assets/acorn.svg)@@">
+<style>@@TEXT(src/style.css)@@</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M8 4l8 8-8 8"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="gamepad" viewBox="0 0 24 24"><path d="M8 6h8q4 0 5 5l1 6c0 3-3 3-5 1l-2-2H9l-2 2c-2 2-5 2-5-1l1-6q1-5 5-5zM6 11h4m-2-2v4m7-1h.1m2-2h.1"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 22L5 2h18l-2 13H5.3L4 22zm5-18-.6 4.5h4.5l.6-4.5zm4 4.5-.6 4.5h4.5l.6-4.5zm5-4.5-.6 4.5h4.5l.6-4.5z"/></symbol>
+ </defs>
+</svg>
+<canvas id="view" aria-label="Three-dimensional roller race" hidden></canvas>
+<main id="menu">
+ <a id="back" class="quiet" href="@@VAR(ARCADE_HOME)@@"><svg class="icon flip"><use href="#arrow"/></svg> jr-cade</a>
+ <div id="dock">
+  <h1 aria-label="Acorn Overdrive · Afterglow">@@TEXT(src/logo.svg)@@</h1>
+  <div class="select">
+   <button id="prev" aria-label="Previous circuit"><svg class="icon flip"><use href="#arrow"/></svg></button>
+   <div id="course"><canvas id="route" width="160" height="104"></canvas><div><small id="level"></small><b id="name"></b></div></div>
+   <button id="next" aria-label="Next circuit"><svg class="icon"><use href="#arrow"/></svg></button>
+  </div>
+  <button id="start" class="primary"><svg class="icon"><use href="#flag"/></svg>Start Race <svg class="icon fast" viewBox="0 0 34 24"><path stroke-width="4" stroke-linecap="square" d="M2 4l7 8-7 8M13 4l7 8-7 8M24 4l7 8-7 8"/></svg></button>
+  <button class="quiet" id="controls"><svg class="icon"><use href="#gamepad"/></svg>Controls</button>
+ </div>
+ <button id="radio" class="quiet"><i><b></b><b></b><b></b><b></b><b></b></i><span id="song"></span></button>
+ <output id="record"></output>
+</main>
+<section id="hud" hidden>
+ <canvas id="fx"></canvas>
+ <div id="rank"><strong id="pos"></strong><em> / 6</em><small>POSITION</small></div>
+ <div id="laps">LAP <b id="lap"></b> / 3 <span id="timer"></span></div>
+ <button id="pause" class="utility" aria-label="Pause race"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
+ <canvas data-key="KeyC" title="Hold to look back (C)" id="map" width="340" height="260"></canvas>
+ <div id="speed"><strong id="velocity"></strong> KM/H<div id="bar"><i></i></div></div>
+ <div id="power"><div id="pips"><i></i><i></i><i></i></div><b id="charge">OVERDRIVE</b></div>
+ <div id="announce" role="status"></div><div id="hint"></div>
+ <div id="touch">
+  <button data-key="ArrowLeft" aria-label="Left"><svg class="icon flip"><use href="#arrow"/></svg></button>
+  <button data-key="ArrowRight" aria-label="Right"><svg class="icon"><use href="#arrow"/></svg></button>
+  <button data-key="ArrowDown" aria-label="Brake">Brake</button>
+  <button data-key="Space">Carve</button>
+ </div>
+</section>
+<nav id="options">
+ <button id="audio" class="utility" aria-label="Sound" title="Sound (M)"><svg class="icon"><use href="#sound"/></svg></button>
+ <button id="fullscreen" class="utility" aria-label="Toggle fullscreen" title="Fullscreen (F)"><svg class="icon"><use href="#expand"/></svg></button>
+</nav>
+<dialog id="panel" aria-labelledby="heading">
+ <small id="subtitle"></small><h2 id="heading"></h2>
+ <div id="details"></div>
+ <button class="primary" id="accept">Resume</button>
+ <button class="secondary" id="retry">Restart race</button>
+ <button class="secondary" id="exit">Main menu</button>
+</dialog>
+<script>@@TEXT(assets/vendor/three.min.js)@@</script>
+<script>@@TEXT(src/race.js)@@</script>
+<script>@@TEXT(src/skaters.js)@@</script>
+<script>@@TEXT(src/light.js)@@</script>
+<script>@@TEXT(src/world.js)@@</script>
+<script>@@TEXT(src/audio.js)@@</script>
+<script>@@TEXT(src/game.js)@@</script>
+<!-- @@TEXT(assets/licenses.txt)@@ -->
+</body></html>

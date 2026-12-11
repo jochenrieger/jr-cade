@@ -39,3 +39,6 @@ jobs:
 
       - name: Run Neon Apex Node simulation tests
         run: node games/acorn-apex/tests/sim.test.cjs
+
+      - name: Run Afterglow race simulations
+        run: node games/acorn-afterglow/tests/sim.test.cjs

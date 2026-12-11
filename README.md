@@ -19,6 +19,7 @@ Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
 | Episode | Game | Style | Docs |
 | --- | --- | --- | --- |
 | 01 | **Acorn Overdrive · Neon Apex** | Chase-camera night racer on a 2D canvas: pump the berms for speed, ride the rivals' light trails, keep the long-exposure photo of the race | [README](games/acorn-apex/README.md) · [Physics](games/acorn-apex/docs/PHYSICS.md) |
+| 02 | **Acorn Overdrive · Afterglow** | 3D synthwave racer with five rivals, charged carves, three circuits and a gold racing line drawn by your previous lap | [README](games/acorn-afterglow/README.md) · [Physics](games/acorn-afterglow/docs/PHYSICS.md) |
 
 ## Quick Start
 
@@ -61,9 +62,10 @@ For a fresh repository or fork, enable GitHub Pages under **Settings → Pages �
 # Schema, build freshness, JS syntax, OG share cards, local links, and hygiene
 python3 tools/check.py
 
-# Neon Trails and Neon Apex deterministic physics/simulation suites (Node.js)
+# Deterministic physics and simulation suites (Node.js)
 node games/acorn-neon/tests/sim.test.cjs
 node games/acorn-apex/tests/sim.test.cjs
+node games/acorn-afterglow/tests/sim.test.cjs
 
 # Full headless browser test suites (requires agent-browser + Chromium)
 python3 tools/test_squirrroll.py
@@ -99,5 +101,5 @@ jr-cade/
 
 - Project code and original game assets are released under the [MIT License](LICENSE).
 - Embedded third-party assets retain their original licenses inside each game's HTML bundle:
-  - **Three.js** (`games/squirrroll/assets/vendor/three.min.js`, `games/acorn-overdrive/assets/vendor/three.min.js`): MIT License.
+  - **Three.js** (`games/squirrroll/assets/vendor/three.min.js`, `games/acorn-overdrive/assets/vendor/three.min.js`, `games/acorn-afterglow/assets/vendor/three.min.js`): MIT License.
   - **Anton**, **Space Grotesk**, and **Press Start 2P** fonts: SIL Open Font License 1.1.
