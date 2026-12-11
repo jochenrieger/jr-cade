@@ -722,3 +722,72 @@ dialog:has(.summary) .primary {
     animation: none;
   }
 }
+
+#duel {
+  display: block;
+  font-size: clamp(11px, 1.08vw, 17px);
+  margin-top: 9px;
+  opacity: 0;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+#tailGauge {
+  font-size: clamp(11px, 1vw, 17px);
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--aqua);
+}
+#tailGauge span {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+#tailGauge i {
+  width: 3.6em;
+  height: 5px;
+  background: linear-gradient(to right, currentColor var(--ready, 100%), #ffffff45 0);
+}
+#tailButton {
+  color: var(--aqua);
+  border-color: currentColor !important;
+}
+#tailButton.wait {
+  opacity: 0.55;
+}
+@media (pointer: coarse) {
+  #tailGauge span {
+    display: none;
+  }
+  #touch {
+    gap: clamp(4px, 1.7vw, 10px);
+  }
+  #touch button {
+    width: min(16vw, 62px);
+    height: min(16vw, 62px);
+    font-size: clamp(12px, 3.8vw, 16px);
+  }
+  #touch button:last-child {
+    width: min(19vw, 76px);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #tailGauge {
+    margin-top: 3px;
+  }
+  #touch button {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+#brakeButton {
+  font-size: clamp(11px, 3vw, 14px);
+}
+#duel {
+  background: #09062aa8;
+  padding: 4px 8px;
+  border-radius: 4px;
+  width: max-content;
+}

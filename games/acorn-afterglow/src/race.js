@@ -84,7 +84,7 @@ function AfterglowRace(T) {
     up = new V(0, 1, 0),
     laps = 3,
     edge = 9.3;
-  const names = ['Juno', 'Mica', 'Dash', 'Nova', 'Pip', 'Lux'];
+
   function circuit(index) {
     const curve = new T.CatmullRomCurve3(
       courses[index].points.map((p) => new V(...p)),
@@ -142,9 +142,22 @@ function AfterglowRace(T) {
     }
     return { sample, frames, length, items, index, info: courses[index] };
   }
-  function create(track) {
-    const riders = names.map((name, i) => ({
-      name,
+  function create(track, seed = 1) {
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const riders = profiles.map((profile, i) => ({
+      id: i,
+      profile,
+      name: profile?.name || 'Juno',
+      mass: profile?.mass || 1,
+      phase: random() * Math.PI * 2,
+      form: (random() - 0.5) * 4.5,
+      wall: 0,
+      attack: 0,
+      recovery: 0,
+      sway: 0,
+      pitch: 0,
+      roll: 0,
+      nod: 0,
       d: i ? [0, 30, 24, 17, 11, 5][i] : 0,
       x: [0, -2.8, 3.8, 0, -5.6, 5.6][i],
       speed: 0,
@@ -157,6 +170,13 @@ function AfterglowRace(T) {
     return {
       track,
       riders,
+      whip: 0,
+      cooldown: 0,
+      swept: new Set(),
+      airWhip: false,
+      move: null,
+      combo: 0,
+      tricks: 0,
       hero: riders[0],
       time: 0,
       splits: [],
@@ -185,27 +205,294 @@ function AfterglowRace(T) {
       i = Math.floor(u);
     return s.previous[i] + (s.previous[i + 1] - s.previous[i]) * (u - i);
   }
+  // Race pace is independent of Juno. Each skater reads a different distance
+  // ahead, has a preferred line and spends energy on different parts of a lap.
+  const profiles = [
+    null,
+    {
+      name: 'Mica',
+      difficulty: 4.35,
+      pace: 80,
+      launch: 1.07,
+      corner: 3,
+      apex: 4.7,
+      look: 28,
+      pads: 0.32,
+      agility: 5.7,
+      mass: 1.02,
+      kick: 2,
+    },
+    {
+      name: 'Dash',
+      difficulty: 5.45,
+      pace: 84,
+      launch: 1.52,
+      corner: -11,
+      apex: 2,
+      look: 15,
+      pads: 0.93,
+      agility: 4.4,
+      mass: 1.16,
+      kick: 3,
+    },
+    {
+      name: 'Nova',
+      difficulty: 4.7,
+      pace: 70,
+      launch: 1.33,
+      corner: 1,
+      apex: 3,
+      look: 47,
+      pads: 0.98,
+      agility: 6.7,
+      mass: 0.83,
+      kick: 5,
+    },
+    {
+      name: 'Pip',
+      difficulty: 4.45,
+      pace: 65,
+      launch: 1.04,
+      corner: -2,
+      apex: 1.4,
+      look: 34,
+      pads: 0.6,
+      agility: 3.9,
+      mass: 1.27,
+      kick: 8,
+    },
+    {
+      name: 'Lux',
+      difficulty: 3.8,
+      pace: 59,
+      launch: 1.76,
+      corner: -4,
+      apex: 5.2,
+      look: 20,
+      pads: 0.74,
+      agility: 5.2,
+      mass: 0.9,
+      kick: 10,
+    },
+  ];
+  const gap = (a, b, length) => {
+    const delta = b.d - a.d;
+    return Math.abs(delta) < length / 2 ? delta : delta - Math.round(delta / length) * length;
+  };
+  function roadAt(track, d) {
+    return track.frames[Math.floor((wrap(d, track.length) * track.frames.length) / track.length)];
+  }
+  function advanceRival(s, b, dt) {
+    const { track, riders } = s,
+      p = b.profile;
+    const here = roadAt(track, b.d),
+      bend = roadAt(track, b.d + p.look);
+    const turn = clamp(bend.turn * 88, -1, 1);
+    const lap = b.d / track.length;
+    const beat = lap * 2 * Math.PI + b.phase;
+    let line = p.apex * turn + 1.9 * Math.sin(beat * 2.7) + 0.9 * Math.sin(beat * 6);
+    // Commit to pads early. A late move across the width of the road costs time.
+    for (const item of track.items) {
+      if (item.type === 'nut') continue;
+      const ahead = wrap(item.d - b.d, track.length);
+      if (ahead < 105) line += (item.x - line) * p.pads * clamp((105 - ahead) / 50, 0, 1);
+    }
+    let nearest = 30,
+      leader = null;
+    for (const other of riders) {
+      const d = gap(b, other, track.length);
+      if (d > 0 && d < nearest && Math.abs(other.x - b.x) < 2.65) {
+        nearest = d;
+        leader = other;
+      }
+    }
+    let draft = 0;
+    if (leader && !b.air && !leader.air) {
+      if (nearest > 9 && b.speed < leader.speed + 3) {
+        line += (leader.x - line) * 0.64;
+        draft = 4;
+      } else {
+        const side = Math.abs(leader.x) > 5 ? -Math.sign(leader.x) : Math.sign(b.x - leader.x) || 1;
+        line += (leader.x + side * 2.8 - line) * clamp((30 - nearest) / 17, 0, 1);
+      }
+    }
+    // A skater can answer an overtake with a short sprint, then has to recover.
+    b.attack = Math.max(0, b.attack - dt);
+    b.recovery = Math.max(0, b.recovery - dt);
+    if (!b.recovery && leader && nearest < 7 && leader.speed > b.speed + 1 && s.time > 2) {
+      b.attack = 2.7;
+      b.recovery = 8 + b.id;
+    }
+    const sprint = Math.max(0, Math.sin(beat * 3.2)) ** 4;
+    const pace =
+      p.pace +
+      track.index * p.difficulty +
+      b.form +
+      p.corner * Math.abs(turn) +
+      3.1 * Math.sin(beat * 1.58) +
+      p.kick * sprint +
+      draft +
+      (b.boost ? 12 : 0) +
+      (b.attack ? 11 : 0);
+    b.speed += dt * ((pace - b.speed) * p.launch - here.slope * 22);
+    const velocity = clamp((clamp(line, -7.7, 7.7) - b.x) * p.agility, -16, 16);
+    b.vx += (velocity - b.vx) * (1 - Math.exp(-dt * (b.air ? 2 : p.agility)));
+    b.tilt += (clamp(b.vx * 0.052 + turn * 0.42, -1, 1) - b.tilt) * dt * 6;
+    b.x += b.vx * dt;
+    b.d += (b.speed * dt) / (1 - clamp(b.x * here.turn, -0.12, 0.12));
+  }
+  function rails(s, r) {
+    if (Math.abs(r.x) <= edge) return;
+    const side = Math.sign(r.x),
+      impact = r.vx * side;
+    r.x = side * edge;
+    if (impact <= 0) return;
+    r.vx = -side * impact * 0.42;
+    if (impact > 1.3 && !r.wall) {
+      r.speed *= 1 - clamp(0.036 + impact * 0.019, 0, 0.4);
+      r.sway -= side * Math.min(6, impact * 0.46);
+      r.wall = 0.38;
+      if (impact > 6) r.boost = 0;
+      if (r === s.hero) {
+        s.charged = 0;
+        s.events.push('wall');
+      }
+    }
+  }
+  // Solve the oval footprints of all fifteen pairs in road coordinates.
+  // Project overlaps separately from velocity so resting contact adds no energy.
+  function contacts(s) {
+    const { riders, track } = s;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < riders.length; i++) {
+        const a = riders[i];
+        for (let j = i + 1; j < riders.length; j++) {
+          const b = riders[j],
+            dz = gap(a, b, track.length),
+            dx = b.x - a.x;
+          if (Math.abs(dz) > 2.3 || Math.abs(dx) > 1.65) continue;
+          const dh = Math.abs(altitude(a) - altitude(b));
+          if (dh >= 1.95) continue;
+          const along = 1 - clamp((a.x + b.x) * 0.5 * roadAt(track, a.d).turn, -0.12, 0.12);
+          const z = dz * along;
+          const distance = Math.hypot(dx / 1.53, z / 1.93);
+          const radius = Math.sqrt(1 - (dh / 1.95) ** 2);
+          if (distance >= radius) continue;
+          const gx = dx / 1.53 ** 2,
+            gz = z / 1.93 ** 2,
+            len = Math.hypot(gx, gz);
+          const nx = len ? gx / len : 1,
+            nz = len ? gz / len : 0;
+          const ia = 1 / a.mass,
+            ib = 1 / b.mass,
+            invSum = ia + ib;
+          const depth = (radius - distance) * (len ? distance / len : 1.53);
+          const correction = Math.min(0.32, Math.max(0, depth - 0.001) * 0.92) / invSum;
+          a.x -= nx * correction * ia;
+          b.x += nx * correction * ib;
+          a.d -= (nz * correction * ia) / along;
+          b.d += (nz * correction * ib) / along;
+          const vx = b.vx - a.vx,
+            vz = b.speed - a.speed;
+          const approach = -(vx * nx + vz * nz);
+          if (approach <= 0) continue;
+          // Low restitution on glancing contacts, a stronger kick on a fast check.
+          const bounce = 0.04 + 0.24 * clamp((approach - 1) / 11, 0, 1);
+          const normal = ((1 + bounce) * approach) / invSum;
+          const friction = clamp((vx * nz - vz * nx) / invSum, -0.15 * normal, 0.15 * normal);
+          const jx = normal * nx - friction * nz,
+            jz = normal * nz + friction * nx;
+          a.vx -= jx * ia;
+          b.vx += jx * ib;
+          a.speed -= jz * ia;
+          b.speed += jz * ib;
+          a.sway -= jx * ia * 0.61;
+          b.sway += jx * ib * 0.61;
+          a.pitch -= jz * ia * 0.36;
+          b.pitch += jz * ib * 0.36;
+          if (i === 0 && approach > 1.1 && !a.bump) {
+            s.events.push(approach > 8 ? 'hit' : 'tap');
+            a.bump = 0.19;
+          }
+        }
+      }
+      for (const r of riders) rails(s, r);
+    }
+  }
+
+  const whipTime = 0.52,
+    moveTime = 0.49;
+  function tricks(s, input, dt) {
+    const r = s.hero;
+    s.cooldown = Math.max(0, s.cooldown - dt);
+    s.whip = Math.max(0, s.whip - dt);
+    if (input.tail && (r.air ? !s.airWhip && r.air > 0.33 : !s.cooldown)) {
+      s.whip = whipTime;
+      s.swept.clear();
+      if (r.air) s.airWhip = true;
+      else s.cooldown = 2.2;
+      s.events.push('whip');
+    }
+    if (s.whip > 0.08 && s.whip < 0.44) {
+      for (const b of s.riders.slice(1)) {
+        const d = gap(r, b, s.track.length),
+          dx = b.x - r.x;
+        if (s.swept.has(b) || Math.hypot(d, dx) > 3.55 || Math.abs(altitude(r) - altitude(b)) > 1.5) continue;
+        // Juno braces on her wheels and takes part of the recoil.
+        const impulse = (Math.sign(dx) || 1) * 10;
+        b.vx += impulse / b.mass;
+        r.vx -= impulse * 0.29;
+        b.sway += impulse * 0.48;
+        r.sway -= impulse * 0.18;
+        s.swept.add(b);
+        s.events.push('sweep');
+      }
+    }
+    if (!r.air) return;
+    if (s.move) {
+      s.move.left -= dt;
+      if (s.move.left <= 0) {
+        s.combo++;
+        s.move = null;
+      }
+    }
+    if (input.move && !s.move && r.air > moveTime + 0.025 && s.combo < 2) {
+      s.move = { kind: input.move, left: moveTime };
+      s.events.push(input.move);
+    }
+  }
   function step(s, input, dt) {
     if (s.finish) return;
     const { track, hero: r, riders } = s;
-    const { length, index } = track;
+    const { length } = track;
     const a = track.sample(r.d),
       prev = r.d;
     s.time += dt;
     const event = (name) => s.events.push(name);
+    for (const b of riders) {
+      b.before = b.d;
+      b.wall = Math.max(0, b.wall - dt);
+      b.bump = Math.max(0, b.bump - dt);
+      b.boost = Math.max(0, b.boost - dt);
+    }
+    tricks(s, input, dt);
     const steer = input.axis,
       curve = clamp(a.turn * 95, -1, 1);
     const carve = !!input.carve && !r.air && r.speed > 22;
     const grip = steer * curve;
-    s.draft = riders.slice(1).some((b) => b.d > r.d && b.d - r.d < 22 && Math.abs(b.x - r.x) < 2.4 && !r.air);
+    s.draft = riders
+      .slice(1)
+      .some(
+        (b) => gap(r, b, length) > 0 && gap(r, b, length) < 22 && Math.abs(b.x - r.x) < 2.4 && !r.air && !b.air,
+      );
     s.drive = Math.max(0, s.drive - dt);
-    r.boost = Math.max(0, r.boost - dt);
+
     if (carve) {
       s.charged = Math.min(1, s.charged + dt * (0.08 + Math.abs(curve) * 0.68 + Math.max(0, grip) * 0.55));
     } else if (s.carving) {
       if (s.charged >= 0.29) {
         r.boost = Math.max(r.boost, 0.45 + 1.6 * s.charged);
-        r.speed = Math.min(102, r.speed + 9 * s.charged);
+        r.speed = Math.max(r.speed, Math.min(102, r.speed + 9 * s.charged));
         event(s.charged >= 0.92 ? 'perfect' : 'release');
       }
       s.charged = 0;
@@ -225,30 +512,51 @@ function AfterglowRace(T) {
     r.vx += (lateral - r.vx) * (1 - Math.exp(-dt * (r.air ? 2.3 : carve ? 4.6 : 7)));
     r.x += r.vx * dt;
     r.tilt += (clamp(steer * 0.74 + curve * 0.34, -1, 1) - r.tilt) * dt * 7;
-    r.bump = Math.max(0, r.bump - dt);
-    if (Math.abs(r.x) > edge) {
-      r.x = Math.sign(r.x) * edge;
-      if (!r.bump && Math.abs(r.vx) > 1.3) {
-        r.speed *= 0.73;
-        r.vx = -Math.sign(r.x) * 10;
-        r.boost = s.charged = 0;
-        r.bump = 0.46;
-        event('wall');
-      } else r.vx *= -0.28;
-    }
     r.d += (r.speed * dt) / (1 - clamp(r.x * a.turn, -0.12, 0.12));
-    if (r.air) {
-      r.air = Math.max(0, r.air - dt);
-      if (!r.air) {
-        r.boost = Math.max(r.boost, 0.9);
-        event('land');
+    for (let i = 1; i < riders.length; i++) advanceRival(s, riders[i], dt);
+    contacts(s);
+    for (const b of riders) {
+      b.speed = clamp(b.speed, 0, 120);
+      b.sway += (-105 * b.roll - 15 * b.sway) * dt;
+      b.pitch += (-120 * b.nod - 16 * b.pitch) * dt;
+      b.roll = clamp(b.roll + b.sway * dt, -0.34, 0.34);
+      b.nod = clamp(b.nod + b.pitch * dt, -0.26, 0.26);
+      if (!b.air) continue;
+      b.air = Math.max(0, b.air - dt);
+      if (b.air) continue;
+      if (b !== r) {
+        b.boost = Math.max(b.boost, 0.9);
+        continue;
+      }
+      const moves = s.combo + Number(s.airWhip);
+      s.tricks += moves;
+      r.boost = Math.max(r.boost, 0.9 + moves * 0.55);
+      r.speed = Math.min(120, r.speed + 5 * moves);
+      event(['land', 'trick', 'double', 'triple'][moves]);
+      s.combo = 0;
+      s.move = null;
+      s.airWhip = false;
+    }
+    for (const bot of riders.slice(1)) {
+      for (const item of track.items) {
+        if (item.type === 'nut') continue;
+        const d = Math.floor(bot.before / length) * length + item.d;
+        if (bot.before >= d || bot.d < d || Math.abs(bot.x - item.x) > 2.8) continue;
+        if (item.type === 'jump') bot.air = jumpTime;
+        if (item.type === 'pad') bot.boost = 1.5;
       }
     }
     for (const item of track.items) {
       const d = Math.floor(prev / length) * length + item.d;
-      if (prev >= d || r.d < d || Math.abs(item.x - r.x) > (item.type === 'nut' ? 2.15 : 2.9) || altitude(r) > 2)
+      if (
+        prev >= d ||
+        r.d < d ||
+        Math.abs(item.x - r.x) > (item.type === 'nut' ? (s.whip ? 4.7 : 2.15) : 2.9) ||
+        altitude(r) > 2
+      )
         continue;
       if (item.type === 'nut') {
+        if (s.taken.has(item)) continue;
         s.taken.add(item);
         s.total++;
         if (++s.nuts === 3) {
@@ -264,41 +572,6 @@ function AfterglowRace(T) {
       if (item.type === 'jump') {
         r.air = jumpTime;
         event('jump');
-      }
-    }
-    for (let i = 1; i < riders.length; i++) {
-      const bot = riders[i],
-        t = s.time * 0.84 + i * 3.71;
-      // Riders push to stay in the draft. The last sector is a straight pace contest.
-      const chase = clamp((length * laps - r.d) / (length * 0.2), 0, 1);
-      const delta = r.d - bot.d;
-      const pace = 66 - i * 2.15 + index * 5.25 + 4 * Math.sin(t * 0.62) + clamp(delta / 2.5, -8, 32) * chase;
-      const before = bot.d;
-      bot.air = Math.max(0, bot.air - dt);
-      bot.boost = Math.max(0, bot.boost - dt);
-      bot.speed += (pace + (bot.boost ? 12 : 0) - bot.speed) * dt * 1.3;
-      bot.d += bot.speed * dt;
-      const line = 5.3 * Math.sin(t * 0.58) + 1.4 * Math.cos(t * 1.5);
-      bot.x += (line - bot.x) * dt * 3;
-      for (const item of track.items) {
-        const d = Math.floor(before / length) * length + item.d;
-        if (before >= d || bot.d < d || Math.abs(bot.x - item.x) > 2.8) continue;
-        if (item.type === 'jump') bot.air = jumpTime;
-        if (item.type === 'pad') bot.boost = 1.5;
-      }
-      bot.tilt = Math.cos(t * 0.58) * 0.44;
-      const gap = r.d - bot.d;
-      if (
-        Math.abs(gap) < 1.9 &&
-        Math.abs(r.x - bot.x) < 1.4 &&
-        Math.abs(altitude(r) - altitude(bot)) < 1.5 &&
-        !r.bump
-      ) {
-        const push = r.x > bot.x ? 1 : -1;
-        r.vx += push * 9;
-        r.bump = 0.32;
-        bot.d -= s.drive || r.boost ? 4 : 1;
-        event('tap');
       }
     }
     s.rank = 1 + riders.slice(1).filter((b) => b.d > r.d).length;
@@ -317,6 +590,21 @@ function AfterglowRace(T) {
       } else event('lap');
     }
   }
-  return { courses, circuit, create, step, traceX, altitude, jumpTime, laps, clamp, wrap };
+  return {
+    courses,
+    circuit,
+    create,
+    step,
+    contacts,
+    gap,
+    whipTime,
+    moveTime,
+    traceX,
+    altitude,
+    jumpTime,
+    laps,
+    clamp,
+    wrap,
+  };
 }
 if (typeof module !== 'undefined') module.exports = AfterglowRace;

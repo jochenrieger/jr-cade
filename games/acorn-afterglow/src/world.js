@@ -543,6 +543,7 @@ function AfterglowWorld(T, R, canvas) {
   function load(next) {
     racers.reset();
     speedFov = 0;
+    cameraSlide = 0;
     if (track === next) return;
     if (terrain) {
       scene.remove(terrain);
@@ -578,7 +579,8 @@ function AfterglowWorld(T, R, canvas) {
   }
   resize();
   addEventListener('resize', resize);
-  let speedFov = 0;
+  let speedFov = 0,
+    cameraSlide = 0;
   function render(s, dt, countdown, snapshot, reverse = false) {
     // Give slower GPUs a smaller framebuffer before sacrificing simulation time.
     slowFrames = Math.max(0, slowFrames + (dt > 0.029 ? 1 : -2));
@@ -592,6 +594,7 @@ function AfterglowWorld(T, R, canvas) {
     const air = R.altitude(r),
       rush = R.clamp((r.speed - 57) / 40, 0, 1);
     speedFov += (rush - speedFov) * Math.min(1, dt * 6);
+    cameraSlide += (R.clamp(r.vx, -19, 19) * 0.052 - cameraSlide) * (1 - Math.exp(-dt * 9));
     const portrait = camera.aspect < 0.94;
     camera.fov = (portrait ? 77 : 62) + speedFov * 13;
     camera.updateProjectionMatrix();
@@ -605,7 +608,7 @@ function AfterglowWorld(T, R, canvas) {
       .copy(f.p)
       .add(
         new V(
-          Math.sin(spin) * rear - r.vx * 0.052,
+          Math.sin(spin) * rear - cameraSlide,
           (portrait ? 5.25 : 3.72) + air * 0.47 - (1.6 * spin) / Math.PI,
           Math.cos(spin) * rear,
         ).applyQuaternion(f.q),

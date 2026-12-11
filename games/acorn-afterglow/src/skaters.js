@@ -85,7 +85,8 @@ function AfterglowSkaters(T, R, scene, tools) {
     sphere = id ? 'orb' : 'ball';
     const [fur, coat, light] = teams[id],
       frame = group(scene),
-      body = group(frame),
+      pivot = group(frame, 0, 1.34, 0),
+      body = group(pivot, 0, -1.34, 0),
       trunk = group(body);
     const head = group(trunk, 0, 1.98, -0.38);
     ball(trunk, ink, 0, 0.9, 0, 0.39, 0.273, 0.352);
@@ -130,11 +131,16 @@ function AfterglowSkaters(T, R, scene, tools) {
     bake(head);
     bake(trunk);
     const plume = tail(trunk, fur, id);
+    plume.rotation.order = 'YXZ';
     if (!id) {
       glow(plume, '#ffb835', 0.65, 1.85, 0.46, 0.93, 0.88, 0.67);
       glow(head, '#38fbff', 0, 0.12, 0.805, 0.84, 0.42, 0.55);
     }
     if (id === 3) plume.scale.set(0.65, 0.29, 0.62);
+    if (id === 2) plume.scale.set(0.84, 0.72, 1.28);
+    if (id === 1) plume.scale.set(0.78, 1.13, 0.91);
+    if (id === 4) trunk.scale.x = 1.12;
+    if (id === 5) trunk.scale.set(0.93, 0.92, 0.93);
     const limbs = [];
     for (const j of [-1, 1]) {
       const arm = group(trunk, j * 0.32, 1.522, -0.204),
@@ -179,7 +185,22 @@ function AfterglowSkaters(T, R, scene, tools) {
     shadow.position.y = 0.045;
     glow(frame, light, 0, 0.08, 0, 3.8, 0.56, 0.33);
     const trails = [trail(id ? light : '#ff2994'), trail(id ? light : '#27faff')];
-    return { frame, body, trunk, head, plume, limbs, trails, shadow };
+    // Baked meshes normally share materials. Give each rival independent opacity,
+    // including the wheel flares, without reallocating anything during a pass.
+    const fades = new Map();
+    if (id)
+      frame.traverse((obj) => {
+        if (!obj.material || obj === shadow) return;
+        const original = obj.material;
+        if (!fades.has(original)) {
+          const material = original.clone();
+          material.transparent = true;
+          material.forceSinglePass = true;
+          fades.set(original, material);
+        }
+        obj.material = fades.get(original);
+      });
+    return { frame, pivot, body, trunk, head, plume, limbs, trails, shadow, fades };
   }
   // Both wheel ribbons follow actual animated boot positions in world space.
   function trail(color) {
@@ -198,13 +219,18 @@ function AfterglowSkaters(T, R, scene, tools) {
     geo.setIndex(indices);
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     const mat = new T.ShaderMaterial({
-      uniforms: { light: { value: new T.Color(color) }, power: { value: 0 }, clock: { value: 0 } },
+      uniforms: {
+        light: { value: new T.Color(color) },
+        fade: { value: 1 },
+        power: { value: 0 },
+        clock: { value: 0 },
+      },
       vertexShader: `varying vec2 st;
         void main(){st=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 st;uniform vec3 light;uniform float power,clock;
+      fragmentShader: `varying vec2 st;uniform vec3 light;uniform float power,clock,fade;
         void main(){float x=abs(st.x);
           vec3 c=mix(light,.6+.4*cos(vec3(0.,2.,4.)+clock*6.+st.y*14.),power);
-          float a=pow(1.-st.y,1.35);
+          float a=pow(1.-st.y,1.35)*fade;
           gl_FragColor=vec4((c*(1.15-x)+vec3(.8)*(1.-smoothstep(.0,.15,x))),a*(.68*exp(-3.*x)+.78*(1.-smoothstep(.0,.33,x))));
           #include <colorspace_fragment>
         }`,
@@ -215,12 +241,13 @@ function AfterglowSkaters(T, R, scene, tools) {
     });
     const m = mesh(scene, geo, mat);
     m.frustumCulled = false;
-    function update(point, side, s) {
+    function update(point, side, s, fade = 1) {
+      mat.uniforms.fade.value = fade;
       mat.uniforms.power.value = s.drive ? 1 : 0;
       mat.uniforms.clock.value = s.time;
       if (!history.length || point.distanceToSquared(history[0].point) > 0.35) history.unshift({ point, side });
       if (history.length > n) history.pop();
-      m.visible = history.length > 1;
+      m.visible = history.length > 1 && fade > 0;
       for (let i = 0; i < n; i++) {
         const { point: p, side: d } = history[Math.min(i, history.length - 1)];
         pos.setXYZ(2 * i, p.x - d.x, p.y - d.y, p.z - d.z);
@@ -237,40 +264,70 @@ function AfterglowSkaters(T, R, scene, tools) {
     };
   }
   const pack = teams.map((_, i) => skater(i));
+  const tailLight = trail('#ffba31');
+  const smooth = T.MathUtils.smoothstep;
+  function passOpacity(ahead, dx, countdown) {
+    // Riders away from the sightline can pass at the edge of the frame.
+    // Fade down the centre earlier to keep Juno readable.
+    const beside = smooth(Math.abs(dx), 0.8, 3.8);
+    const near = smooth(ahead, -5.7 - beside * 2, 0.5 - beside * 2.7);
+    return near * (1 - smooth(ahead, 210, 345)) * (1 - smooth(countdown, 1.26, 1.88));
+  }
   function draw(s, dt, countdown, reverse) {
     s.riders.forEach((r, i) => {
-      const { frame, trunk, head, plume, body, limbs, trails, shadow } = pack[i];
-      const ahead = (r.d - s.hero.d) * (reverse ? -1 : 1);
-      frame.visible = !i || (ahead < 280 && ahead > -1.6 && (!countdown || countdown < 1.6));
-      if (!frame.visible) {
+      const { frame, pivot, trunk, head, plume, body, limbs, trails, shadow, fades } = pack[i];
+      const ahead = R.gap(s.hero, r, s.track.length) * (reverse ? -1 : 1);
+      const fade = i ? passOpacity(ahead, r.x - s.hero.x, countdown) : 1;
+      frame.visible = fade > 0;
+      // Preserve the history on both sides of the camera for rear-view changes.
+      if (Math.abs(ahead) > 345) {
         trails.forEach((t) => t.reset());
         return;
       }
+      for (const [original, material] of fades) material.opacity = original.opacity * fade;
       place(frame, s.track.sample(r.d, r.x));
       const lean = r.tilt,
-        phase = s.time * 9.3 + i,
+        phase = s.time * (9.3 + (i ? (i - 3) * 0.51 : 0)) + i,
         step = Math.sin(phase),
         air = R.altitude(r);
       const tuck = !i && s.carving ? 1 : 0,
         sprint = (i || !s.drive) && !r.air && !r.boost && !countdown;
-      body.position.y = air;
-      body.rotation.y = -r.vx * 0.016 - lean * 0.17 + (r.air ? PI * 2 * (1 - r.air / R.jumpTime) : 0);
-      shadow.material.opacity = 0.67 - air * 0.106;
-      trunk.rotation.z = -lean * 0.43;
+      const move = i ? null : s.move;
+      const turn = move ? smooth(1 - move.left / R.moveTime, 0, 1) : 0;
+      const angle = 2 * PI * turn;
+      const curl = Math.sin(turn * PI);
+      const whip = i || !s.whip ? 0 : 1 - s.whip / R.whipTime;
+      const flick = Math.sin(whip * PI);
+      pivot.position.y = air + 1.34;
+      pivot.rotation.x = move?.kind === 'flip' ? -angle : move?.kind === 'backflip' ? angle : 0;
+      pivot.rotation.z = move?.kind === 'left' ? angle : move?.kind === 'right' ? -angle : 0;
+      body.rotation.y =
+        -r.vx * 0.016 - lean * 0.17 + (i && r.air ? PI * 2 * (1 - r.air / R.jumpTime) : 0) - 0.31 * flick;
+      shadow.material.opacity = (0.67 - air * 0.106) * fade;
+      trunk.rotation.z = -lean * 0.43 - r.roll;
       trunk.position.x = -lean * 0.35;
       trunk.position.y = Math.sin(phase * 2) * 0.037 - tuck * 0.163;
-      trunk.rotation.x = -0.093 * tuck;
+      trunk.rotation.x = -0.093 * tuck + r.nod - 0.3 * curl;
       head.rotation.y = -lean * 0.24;
       head.rotation.z = lean * 0.23;
       plume.rotation.z = 0.12 * Math.sin(phase * 0.47) - 0.25 + lean * 0.19;
       plume.rotation.x = 0.28 + 0.175 * tuck + 0.052 * Math.sin(phase * 0.9);
       plume.rotation.y = 0.27 + lean * 0.57;
+      if (!i && s.whip) {
+        plume.rotation.y += 2 * PI * smooth(whip, 0, 1);
+        plume.rotation.x += 0.85 * flick;
+        const tip = plume.localToWorld(new V(0.68, 1.85, 0.32));
+        tailLight.update(tip, new V(0.04, 0.31, 0).applyQuaternion(frame.quaternion), s, flick);
+      } else if (!i) tailLight.reset();
       for (const [k, { arm, leg, skate, j }] of limbs.entries()) {
         arm.rotation.x = (sprint ? step * j * 0.85 : -0.85) + lean * 0.49 * j;
         arm.rotation.z = j * (0.19 + air * 0.24) + lean * 0.46;
         leg.rotation.x = sprint ? step * j * 0.43 : 0;
         leg.rotation.z = j * ((sprint ? 0.13 + 0.15 * step * j : 0.09) + tuck * 0.19);
         leg.position.y = 0.91 - Math.abs(leg.rotation.x) * 0.052;
+        arm.rotation.z += j * (0.77 * flick - 0.69 * curl + Math.abs(r.roll));
+        leg.rotation.x -= 0.77 * curl;
+        leg.position.y += 0.31 * curl;
         skate.rotation.x = -leg.rotation.x;
         skate.rotation.z = -leg.rotation.z;
         if (!countdown) {
@@ -278,7 +335,7 @@ function AfterglowSkaters(T, R, scene, tools) {
           const side = new V(i ? 0.54 : r.boost || s.drive ? 1.12 : 0.72, 0.08 * j, 0).applyQuaternion(
             frame.quaternion,
           );
-          trails[k].update(p, side, s);
+          trails[k].update(p, side, s, fade * (1 - 0.79 * smooth(air, 0, 1.9)));
         }
       }
     });
@@ -286,6 +343,7 @@ function AfterglowSkaters(T, R, scene, tools) {
   return {
     draw,
     reset() {
+      tailLight.reset();
       pack.forEach((p) => p.trails.forEach((t) => t.reset()));
     },
   };

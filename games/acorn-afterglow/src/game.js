@@ -124,7 +124,30 @@
     } else audio.stop();
     $('radio').classList.toggle('playing', radio);
   };
+  // Keep short taps until the next physics step, even between animation frames.
+  const input = { axis: 0, carve: false, brake: false, tail: false, move: null };
+  function press(key) {
+    keys.add(key);
+    if (phase !== 'race') return;
+    if (key === 'KeyT') input.tail = true;
+    if (state.hero.air) {
+      const move = {
+        ArrowLeft: 'left',
+        KeyA: 'left',
+        ArrowRight: 'right',
+        KeyD: 'right',
+        KeyW: 'flip',
+        ArrowUp: 'flip',
+        Space: 'flip',
+        KeyS: 'backflip',
+        ArrowDown: 'backflip',
+      }[key];
+      if (move) input.move = move;
+    }
+  }
   function clear() {
+    input.tail = false;
+    input.move = null;
     keys.clear();
     document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));
   }
@@ -149,7 +172,9 @@
       'Controls',
       '<p><b>← → or A D</b> steer. Juno accelerates on her own. Hold <b>↓ or S</b> to brake.</p>' +
         '<p><b>Hold Space</b> in a bend to carve. Release when the charge turns gold for a burst of speed. Follow a rival closely to draft.</p>' +
-        '<p>Collect <b>3 acorns</b> for Overdrive. Cyan arrows boost you. Pink ramps launch a spin and a boost on landing.</p>' +
+        '<p>Collect <b>3 acorns</b> for Overdrive. Cyan arrows boost you. Pink ramps launch you into the air.</p>' +
+        '<p><b>T / Tail</b> sweeps nearby skaters aside and reaches acorns. Recharge takes 2.2 seconds.</p>' +
+        '<p><b>In the air</b>, tap ← or → to roll, ↑ or Space to flip, ↓ to backflip. Chain two moves and a tail whip for a triple landing boost.</p>' +
         '<p>On laps 2 and 3, follow the <b>gold trail</b> you painted on your last lap for extra speed.</p>' +
         '<p>Hold <b>C</b> or touch the map to look back. <b>Esc / P</b> pauses. <b>M</b> toggles sound. On touchscreens, use the steering and carve buttons together.</p>',
       'Got it',
@@ -167,7 +192,7 @@
       bestShot === 5 ||
       r.air ||
       r.bump ||
-      s.riders.slice(1).some((b) => b.d > r.d && b.d - r.d < 8)
+      s.riders.slice(1).some((b) => Math.abs(R.gap(r, b, track.length)) < 8)
     )
       return;
     // Keep at most one shot per tier. A fast banked turn beats a straight.
@@ -227,7 +252,7 @@
         return;
       }
     }
-    state = R.create(track);
+    state = R.create(track, Math.floor(Math.random() * 4294967296));
     world.load(track);
     count = 3;
     phase = 'grid';
@@ -251,7 +276,7 @@
       track.info.name,
       'Paused',
       '<p><b>Steer</b> with ← → or A D. Hold Space through a turn and release to boost. ↓ or S brakes.</p>' +
-        '<p>Three acorns ignite Overdrive. Follow a rival to draft.</p>' +
+        '<p><b>T</b> whips your tail. In the air tap left or right to roll, up or down to flip. Combine two moves and a whip for a triple.</p>' +
         '<button class="secondary" id="pauseAudio"></button>',
       'Resume',
       resume,
@@ -296,6 +321,7 @@
         splits +
         line('Top speed', Math.round(state.peak * 3.6) + ' km/h') +
         line('Acorns collected', state.total) +
+        line('Air tricks landed', state.tricks) +
         line('Personal best', time(Math.min(best, state.finish))) +
         '</section>',
       'Race again',
@@ -330,13 +356,23 @@
   function events() {
     for (const id of state.events) {
       audio.effect(id);
-      if (id === 'wall' || id === 'land' || id === 'tap') impact = id === 'tap' ? 0.21 : 0.44;
+      if (['wall', 'land', 'tap', 'hit', 'sweep'].includes(id))
+        impact = id === 'tap' ? 0.105 : id === 'hit' ? 0.34 : 0.44;
       const message = {
         nut: state.nuts + ' / 3  ACORNS',
         drive: 'OVERDRIVE',
         perfect: 'PERFECT CARVE',
         release: 'SLINGSHOT',
-        jump: 'TAIL SPIN',
+        jump: 'AIR TIME',
+        whip: 'TAIL WHIP',
+        sweep: 'TAIL SWEEP',
+        flip: 'FRONT FLIP',
+        backflip: 'BACKFLIP',
+        left: 'LEFT ROLL',
+        right: 'RIGHT ROLL',
+        trick: 'TRICK BOOST',
+        double: 'DOUBLE BOOST',
+        triple: 'TRIPLE BOOST',
         pad: 'BOOST',
         land: 'CLEAN LANDING',
         lap: state.splits.length === 2 ? 'FINAL LAP' : 'LAP 2',
@@ -389,6 +425,31 @@
     $('velocity').textContent = Math.round(r.speed * 3.6);
     $('bar').firstElementChild.style.transform = 'scaleX(' + Math.min(1, r.speed / 105) + ')';
     $('pos').textContent = s.rank;
+    let closest = Infinity,
+      other = null;
+    for (const bot of s.riders.slice(1)) {
+      const d = R.gap(r, bot, track.length);
+      if (Math.abs(d) < Math.abs(closest)) {
+        closest = d;
+        other = bot;
+      }
+    }
+    const duel = $('duel');
+    duel.style.opacity = R.clamp((40 - Math.abs(closest)) / 12, 0, 1);
+    if (other) {
+      duel.style.color = racers[other.id];
+      duel.textContent =
+        other.name +
+        '  ' +
+        (Math.abs(closest) < 2
+          ? ' · alongside'
+          : (closest > 0 ? ' ↑ ' : ' ↓ ') + Math.round(Math.abs(closest)) + ' m');
+    }
+    const ready = r.air ? Number(!s.airWhip && r.air > 0.33) : 1 - s.cooldown / 2.2;
+    $('tailGauge').style.setProperty('--ready', Math.round(ready * 100) + '%');
+    $('tailButton').classList.toggle('wait', ready < 1);
+    $('carveButton').textContent = r.air ? 'Flip' : 'Carve';
+    $('brakeButton').textContent = r.air ? 'Backflip' : 'Brake';
     $('lap').textContent = Math.min(3, s.splits.length + 1);
     $('timer').textContent = time(s.time);
     $('charge').textContent = s.drive ? 'OVERDRIVE ' + s.drive.toFixed(1) : 'OVERDRIVE';
@@ -408,11 +469,25 @@
                 ? 'Steer and hold Carve in bends'
                 : '← →  Steer    ·    Hold Space in bends'
               : '';
+    if (r.air) {
+      const n = s.combo + Number(s.airWhip);
+      hint.style.color = '#7cfaff';
+      hint.textContent =
+        s.move || r.air <= R.moveTime + 0.025
+          ? n
+            ? 'Landing boost ×' + n
+            : 'Airborne'
+          : matchMedia('(pointer:coarse)').matches
+            ? 'Tap arrows, Flip or Tail'
+            : '← → Roll   ·   ↑ ↓ Flip   ·   T Whip';
+    } else if (!hint.textContent && s.time < 10 && !s.cooldown) {
+      hint.textContent = matchMedia('(pointer:coarse)').matches ? 'Tap Tail to sweep' : 'T  ·  Tail sweep';
+    }
     if (phase === 'race' && s.time > messageUntil) $('announce').textContent = '';
     route($('map'), true);
     effects();
   }
-  const input = { axis: 0, carve: false, brake: false };
+
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.max(0, Math.min(0.1, (now - clock) / 1000));
@@ -434,9 +509,11 @@
       input.axis =
         Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
       input.carve = keys.has('Space');
-      input.brake = keys.has('ArrowDown') || keys.has('KeyS');
+      input.brake = !state.hero.air && (keys.has('ArrowDown') || keys.has('KeyS'));
       while (carry >= 1 / 120) {
         R.step(state, input, 1 / 120);
+        input.tail = false;
+        input.move = null;
         carry -= 1 / 120;
       }
       impact = Math.max(0, impact - dt);
@@ -474,9 +551,23 @@
       if (!e.repeat) pause();
       return;
     }
-    if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC'].includes(k)) {
+    if (
+      [
+        'ArrowRight',
+        'ArrowLeft',
+        'ArrowDown',
+        'KeyA',
+        'KeyS',
+        'KeyD',
+        'Space',
+        'KeyC',
+        'KeyT',
+        'KeyW',
+        'ArrowUp',
+      ].includes(k)
+    ) {
       e.preventDefault();
-      keys.add(k);
+      if (!e.repeat) press(k);
     }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
@@ -485,7 +576,7 @@
       e.preventDefault();
       btn.setPointerCapture(e.pointerId);
       btn.classList.add('pressed');
-      keys.add(btn.dataset.key);
+      press(btn.dataset.key);
     };
     btn.onlostpointercapture = () => {
       keys.delete(btn.dataset.key);

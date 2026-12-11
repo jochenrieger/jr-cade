@@ -116,3 +116,140 @@ for (let i = 0; i < 3; i++) {
   assert(race.events.includes('drive') && race.events.includes('perfect'));
   console.log('PASS', R.courses[i].name, '3 laps,', race.total, 'acorns,', race.time.toFixed(2), 'seconds');
 }
+
+// An aerial has room for two rotations and a separate tail whip.
+{
+  const race = solo(),
+    r = race.hero;
+  r.air = R.jumpTime;
+  for (let i = 0; i < 166; i++) {
+    R.step(race, { axis: 0, tail: i === 5, move: i === 1 ? 'flip' : i === 68 ? 'right' : null }, dt);
+  }
+  assert.equal(race.tricks, 3);
+  assert(race.events.includes('triple') && r.boost > 2.5);
+  assert(!race.move && !race.airWhip && !race.combo);
+  r.air = 0.15;
+  R.step(race, { axis: 0, move: 'backflip', tail: true }, dt);
+  assert(!race.move && !race.airWhip, 'No partial rotation on touchdown');
+}
+
+{
+  const race = R.create(track);
+  const [a, b] = race.riders;
+  race.riders.length = 2;
+  a.speed = b.speed = 57;
+  a.x = -3;
+  b.x = -0.3;
+  a.d = b.d = track.items[0].d - 8;
+  R.step(race, { axis: 0, tail: true }, dt);
+  for (let i = 0; i < 74; i++) R.step(race, neutral, dt);
+  assert.equal(race.total, 1, 'A whipping tail reaches an off-line acorn');
+  assert.equal(race.events.filter((e) => e === 'sweep').length, 1, 'One impulse per target');
+  assert(b.x > 0 && a.x < -3);
+  R.step(race, { axis: 0, tail: true }, dt);
+  assert(!race.whip, 'No repeat until recharged');
+}
+
+function pair() {
+  const race = R.create(track);
+  race.riders.length = 2;
+  const [a, b] = race.riders;
+  a.d = b.d = 100;
+  a.speed = b.speed = 70;
+  a.x = 0;
+  b.x = 1.48;
+  return race;
+}
+function momentum(race, key) {
+  return race.riders.reduce((sum, b) => sum + b.mass * b[key], 0);
+}
+function energy(race) {
+  return race.riders.reduce((sum, b) => sum + 0.5 * b.mass * (b.speed ** 2 + b.vx ** 2), 0);
+}
+{
+  const race = pair();
+  const [a, b] = race.riders;
+  a.vx = 9;
+  b.vx = -3;
+  const before = momentum(race, 'vx'),
+    e = energy(race);
+  R.contacts(race);
+  assert(b.vx > a.vx && b.x - a.x > 1.52 && a.sway < 0 && b.sway > 0);
+  assert(Math.abs(momentum(race, 'vx') - before) < 1e-8);
+  assert(energy(race) < e);
+  const speeds = [a.vx, b.vx];
+  R.contacts(race);
+  assert.deepEqual([a.vx, b.vx], speeds, 'Separating skaters do not bounce twice');
+}
+
+{
+  const race = pair();
+  const [a, b] = race.riders;
+  a.d = track.length - 0.82;
+  b.d = 0.95;
+  b.x = 0;
+  a.speed = 90;
+  const before = momentum(race, 'speed');
+  R.contacts(race);
+  assert(a.speed < 90 && b.speed > 70 && a.pitch < 0 && b.pitch > 0);
+  assert(Math.abs(momentum(race, 'speed') - before) < 1e-8);
+  assert(a.d > track.length - 1.1 && b.d < 1.2, 'No metre-scale position penalty at the lap seam');
+}
+
+{
+  const race = pair();
+  const [a, b] = race.riders;
+  a.air = R.jumpTime / 2;
+  a.vx = 10;
+  R.contacts(race);
+  assert.equal(b.vx, 0, 'Can jump cleanly over another rider');
+  a.air = 0;
+  a.x = 7.9;
+  b.x = 9.27;
+  for (let i = 0; i < 8; i++) R.contacts(race);
+  assert(b.x <= 9.3 && b.x - a.x > 1.52, 'A pinned skater cannot be pushed through the wall');
+}
+
+{
+  const race = R.create(track);
+  const [, a, b] = race.riders;
+  a.d = b.d = 100;
+  a.x = -2;
+  b.x = -0.6;
+  a.vx = 7;
+  R.contacts(race);
+  assert(b.vx > 0 && a.vx < 7, 'Rivals can make contact with each other');
+  assert.equal(race.events.length, 0);
+}
+
+// A player-independent spread with genuine duels, reproducible for a given seed.
+{
+  const race = R.create(track, 42);
+  const rivalForms = R.create(track, 43).riders.map((b) => b.form);
+  assert.notDeepEqual(
+    race.riders.map((b) => b.form),
+    rivalForms,
+  );
+  let duels = 0,
+    pack = 0;
+  for (let i = 0; i < 120 * 50; i++) {
+    const r = race.hero;
+    const dx = -r.x - r.vx * 0.12;
+    R.step(
+      race,
+      {
+        axis: Math.abs(dx) > 0.82 ? Math.sign(dx) : 0,
+        carve: Math.abs(track.sample(r.d).turn) > 0.004 && race.charged < 0.95,
+      },
+      dt,
+    );
+    if (i < 600) continue;
+    const close = race.riders.slice(1).filter((b) => Math.abs(b.d - r.d) < 35).length;
+    if (close === 1) duels++;
+    if (close >= 3) pack++;
+  }
+  const positions = race.riders.slice(1).map((b) => b.d);
+  assert(Math.max(...positions) - Math.min(...positions) > 350);
+  assert(duels > 120 * 3 && duels > pack);
+}
+console.log('PASS tail sweep, trick chaining, contact physics and rival separation');

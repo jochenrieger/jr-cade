@@ -172,7 +172,19 @@ function AfterglowAudio() {
   function effect(id) {
     if (!ctx || !enabled) return;
     const t = ctx.currentTime;
-    if (id === 'wall' || id === 'tap' || id === 'land') {
+    if (id === 'whip' || id === 'sweep') {
+      burst(master, t, 0.34, 0.64, 950, 7400);
+      tone(master, t, 760, 0.29, 0.12, 'triangle', 146);
+      if (id === 'sweep') burst(master, t + 0.04, 0.25, 0.49, 810, 190);
+      return;
+    }
+    if (id === 'tap' || id === 'hit') {
+      const heavy = id === 'hit';
+      burst(master, t, heavy ? 0.22 : 0.11, heavy ? 0.66 : 0.29, 1450, 300);
+      tone(master, t, heavy ? 121 : 185, heavy ? 0.3 : 0.12, heavy ? 0.41 : 0.21, 'triangle', 52);
+      return;
+    }
+    if (id === 'wall' || id === 'land') {
       burst(master, t, 0.39, 0.82, 2700, 160);
       tone(master, t, 134, 0.42, 0.49, 'triangle', 32);
       return;
@@ -191,6 +203,13 @@ function AfterglowAudio() {
       select: [76, 81],
       perfect: [74, 81, 86],
       jump: [74, 78, 81],
+      left: [83, 86],
+      right: [86, 83],
+      flip: [78, 83, 90],
+      backflip: [90, 83, 78],
+      trick: [74, 81],
+      double: [74, 81, 86],
+      triple: [74, 81, 86, 90, 93],
     }[id];
     notes?.forEach((n, i) =>
       tone(master, t + i * (id === 'finish' ? 0.124 : 0.066), hz(n), id === 'finish' ? 1 : 0.38, 0.32, 'triangle'),

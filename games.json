@@ -77,10 +77,10 @@
       "series": "juno-overtime",
       "episode": 2,
       "badge": "3D Synthwave Racing",
-      "tagline": "Carve banked skyways, launch off jump pads and chase five rivals through three neon cities on Juno’s quad skates.",
+      "tagline": "Race five rivals on quad skates. Whip your tail, land a flip and ride the gold trail you painted on your last lap.",
       "directory": "games/acorn-afterglow",
-      "cover": "assets/afterglow.webp",
-      "og_image": "assets/share/acorn-afterglow-og-v1.jpg",
+      "cover": "assets/share/cover-v2.webp",
+      "og_image": "assets/share/acorn-afterglow-og-v2.jpg",
       "accent": "#ff529d"
     }
   ]

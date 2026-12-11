@@ -4,24 +4,24 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#03050f">
 <title>Acorn Overdrive · Afterglow</title>
 <link rel="canonical" href="@@VAR(GAME_URL)@@">
-<meta name="description" content="Race Juno through three neon skyways in a 3D roller derby. Carve, draft and ignite Overdrive to the beat of a live synthwave score.">
+<meta name="description" content="Race five rivals as Juno the squirrel on three neon circuits. Chain flips and tail whips, then ride your last lap’s golden trail to a synthwave soundtrack.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="@@VAR(SITE_NAME)@@">
 <meta property="og:title" content="Acorn Overdrive · Afterglow">
-<meta property="og:description" content="Race Juno through three neon skyways in a 3D roller derby. Carve, draft and ignite Overdrive to the beat of a live synthwave score.">
+<meta property="og:description" content="Race five rivals as Juno the squirrel on three neon circuits. Chain flips and tail whips, then ride your last lap’s golden trail to a synthwave soundtrack.">
 <meta property="og:url" content="@@VAR(GAME_URL)@@">
 <meta property="og:image" content="@@VAR(OG_IMAGE_URL)@@">
 <meta property="og:image:secure_url" content="@@VAR(OG_IMAGE_URL)@@">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Juno skates past the skyline at sunset, trailing sparks and neon ribbons.">
+<meta property="og:image:alt" content="Juno banks into a neon turn on glowing quad skates beside the chrome and pink Acorn Overdrive · Afterglow logo.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Acorn Overdrive · Afterglow">
-<meta name="twitter:description" content="Race Juno through three neon skyways in a 3D roller derby. Carve, draft and ignite Overdrive to the beat of a live synthwave score.">
+<meta name="twitter:description" content="Race five rivals as Juno the squirrel on three neon circuits. Chain flips and tail whips, then ride your last lap’s golden trail to a synthwave soundtrack.">
 <meta name="twitter:image" content="@@VAR(OG_IMAGE_URL)@@">
-<meta name="twitter:image:alt" content="Juno skates past the skyline at sunset, trailing sparks and neon ribbons.">
+<meta name="twitter:image:alt" content="Juno banks into a neon turn on glowing quad skates beside the chrome and pink Acorn Overdrive · Afterglow logo.">
 <link rel="icon" href="@@DATA(image/svg+xml|assets/acorn.svg)@@">
 <style>@@TEXT(src/style.css)@@</style>
 </head>
@@ -53,18 +53,19 @@
 </main>
 <section id="hud" hidden>
  <canvas id="fx"></canvas>
- <div id="rank"><strong id="pos"></strong><em> / 6</em><small>POSITION</small></div>
+ <div id="rank"><strong id="pos"></strong><em> / 6</em><small>POSITION</small><span id="duel"></span></div>
  <div id="laps">LAP <b id="lap"></b> / 3 <span id="timer"></span></div>
  <button id="pause" class="utility" aria-label="Pause race"><svg class="icon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
  <canvas data-key="KeyC" title="Hold to look back (C)" id="map" width="340" height="260"></canvas>
  <div id="speed"><strong id="velocity"></strong> KM/H<div id="bar"><i></i></div></div>
- <div id="power"><div id="pips"><i></i><i></i><i></i></div><b id="charge">OVERDRIVE</b></div>
+ <div id="power"><div id="pips"><i></i><i></i><i></i></div><b id="charge">OVERDRIVE</b><div id="tailGauge"><span>T</span> Tail <i></i></div></div>
  <div id="announce" role="status"></div><div id="hint"></div>
  <div id="touch">
   <button data-key="ArrowLeft" aria-label="Left"><svg class="icon flip"><use href="#arrow"/></svg></button>
   <button data-key="ArrowRight" aria-label="Right"><svg class="icon"><use href="#arrow"/></svg></button>
-  <button data-key="ArrowDown" aria-label="Brake">Brake</button>
-  <button data-key="Space">Carve</button>
+  <button data-key="ArrowDown" id="brakeButton">Brake</button>
+  <button data-key="KeyT" id="tailButton">Tail</button>
+  <button data-key="Space" id="carveButton">Carve</button>
  </div>
 </section>
 <nav id="options">
