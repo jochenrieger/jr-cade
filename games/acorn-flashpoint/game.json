@@ -1,0 +1,10 @@
+{
+  "id": "acorn-flashpoint",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/acorn-flashpoint-og-v1.jpg",
+      "filename": "acorn-flashpoint-og-v1.jpg"
+    }
+  ]
+}

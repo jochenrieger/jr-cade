@@ -20,6 +20,7 @@ Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
 | --- | --- | --- | --- |
 | 01 | **Acorn Overdrive · Neon Apex** | Chase-camera night racer on a 2D canvas: pump the berms for speed, ride the rivals' light trails, keep the long-exposure photo of the race | [README](games/acorn-apex/README.md) · [Physics](games/acorn-apex/docs/PHYSICS.md) |
 | 02 | **Acorn Overdrive · Afterglow** | 3D synthwave racer with five rivals, charged carves, three circuits and a gold racing line drawn by your previous lap | [README](games/acorn-afterglow/README.md) · [Physics](games/acorn-afterglow/docs/PHYSICS.md) |
+| 03 | **Acorn Overdrive · Flashpoint** | 200 km/h apex racer on a 2D canvas: graded pumps climb four speed tiers, an Ace rival, medals with a ghost, a daily run, a gear locker and a photo with a star for every Perfect | [README](games/acorn-flashpoint/README.md) · [Physics](games/acorn-flashpoint/docs/PHYSICS.md) |
 
 ## Quick Start
 
@@ -66,12 +67,14 @@ python3 tools/check.py
 node games/acorn-neon/tests/sim.test.cjs
 node games/acorn-apex/tests/sim.test.cjs
 node games/acorn-afterglow/tests/sim.test.cjs
+node games/acorn-flashpoint/tests/sim.test.cjs
 
 # Full headless browser test suites (requires agent-browser + Chromium)
 python3 tools/test_squirrroll.py
 python3 tools/test_acorn_overdrive.py
 python3 tools/test_acorn_neon.py
 python3 tools/test_acorn_apex.py
+python3 tools/test_acorn_flashpoint.py
 ```
 
 ## Repository Layout
