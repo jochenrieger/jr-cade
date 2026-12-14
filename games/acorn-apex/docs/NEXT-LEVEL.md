@@ -1,6 +1,6 @@
 # Neon Apex next level: spec
 
-Status: draft of 2026-12-07. Nothing in this file is implemented. It was worked out by Claude and Gemini 4 Neon in a two-round design discussion, and both rounds are merged in. The baseline and the what-if runs are measured. Every target and every tuning number in the design is a proposal that no simulation run has confirmed yet.
+Status: draft of 2026-12-07. Neon Apex itself is unchanged. The plan is built as a separate game, [Acorn Overdrive · Flashpoint](../../acorn-flashpoint/README.md), and its [physics contract](../../acorn-flashpoint/docs/PHYSICS.md) lists what was tuned differently. The text below is the plan as written before that build. It was worked out by Claude and Gemini 4 Neon in a two-round design discussion, and both rounds are merged in. The baseline and the what-if runs are measured. Every target and every tuning number in the design is a proposal that no simulation run has confirmed yet.
 
 Rules of the current game: [PHYSICS.md](PHYSICS.md). Baseline numbers: `node games/acorn-apex/tests/measure.cjs` ([measure.cjs](../tests/measure.cjs)).
 

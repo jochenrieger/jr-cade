@@ -82,6 +82,18 @@
       "cover": "assets/share/cover-v2.webp",
       "og_image": "assets/share/acorn-afterglow-og-v2b.jpg",
       "accent": "#ff529d"
+    },
+    {
+      "id": "acorn-flashpoint",
+      "title": "Acorn Overdrive · Flashpoint",
+      "series": "juno-overtime",
+      "episode": 3,
+      "badge": "200 km/h Apex Racer",
+      "tagline": "Stand up on the apex of every berm. Perfect pumps climb four speed tiers, beat the Ace, earn medals and burn stars into the photo of your run.",
+      "directory": "games/acorn-flashpoint",
+      "cover": "assets/share/cover.jpg",
+      "og_image": "assets/share/acorn-flashpoint-og-v1.jpg",
+      "accent": "#ffd24a"
     }
   ]
 }
