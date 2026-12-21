@@ -1,0 +1,10 @@
+{
+  "id": "heusi-koenigssturz",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/heusi-koenigssturz-og-v1.jpg",
+      "filename": "heusi-koenigssturz-og-v1.jpg"
+    }
+  ]
+}
