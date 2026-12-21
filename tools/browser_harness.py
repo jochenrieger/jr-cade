@@ -82,3 +82,64 @@ def run_skate_suites(game, label, suites):
             server.shutdown()
             server.server_close()
     print(f'{label} gameplay checks passed; test browser closed.')
+
+
+def run_shop_autoplay_checks(game, tracks=None):
+    """Check shop-music autoplay for a built Heusi skate game under an allowing and a gesture-gated policy."""
+    browser = shutil.which('agent-browser')
+    if not browser:
+        raise SystemExit('Install/configure agent-browser and its Chromium before browser checks.')
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT / 'dist')))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_port}/games/{game}/index.html?test=1'
+    routing_script = """JSON.stringify((()=>{
+      const g=__skate,select=document.querySelector('#trackSelect'),out={};
+      const isTrack=n=>g.musicState.track===n&&select.value===String(n)&&document.querySelector('#trackName').textContent===g.tracks[n].name;
+      g.start();out.run=isTrack(0)&&!g.musicState.preview;
+      g.setState('paused');g.setState('playing');out.resume=isTrack(0);
+      select.value='1';select.dispatchEvent(new Event('change'));
+      g.setState('paused');g.setState('playing');out.manualChoice=isTrack(1);
+      document.querySelector('#soundButton').click();
+      g.setState('menu');out.shop=isTrack(2)&&g.musicState.muted;
+      g.start();out.mutedRun=isTrack(0)&&g.musicState.muted;
+      document.querySelector('#soundButton').click();
+      g.setState('menu');out.shopPreview=isTrack(2)&&g.musicState.preview&&!g.musicState.muted;
+      return out;
+    })())"""
+    try:
+        for policy, expected in (('no-user-gesture-required', 'running'), ('document-user-activation-required', 'suspended')):
+            session = f'{game}-autoplay-{server.server_port}-{expected}'
+
+            def call(*args):
+                return subprocess.check_output([browser, '--session', session, *args], text=True, timeout=60).strip()
+
+            def read(script):
+                value = json.loads(call('eval', script))
+                return json.loads(value) if isinstance(value, str) else value
+
+            try:
+                call('--args', f'--mute-audio,--autoplay-policy={policy}', 'open', url)
+                call('wait', '--fn', 'Boolean(window.__skate?.audio)')
+                state = read('JSON.stringify({state:__skate.audio.ctx.state,track:__skate.musicState.track})')
+                assert state == {'state': expected, 'track': 2}, state
+                if tracks:
+                    names = read('JSON.stringify(__skate.tracks.map(t=>[t.name,t.bpm]))')
+                    assert names == tracks, names
+                if expected == 'suspended':
+                    call('click', '#soundButton')
+                    call('wait', '--fn', '__skate.audio.ctx.state === "running" && !__skate.musicState.muted')
+                call('wait', '--fn', '__skate.audio.step > 0')
+                call('eval', "Object.defineProperty(document,'hidden',{configurable:true,value:true});__skate.syncAudioVisibility()")
+                call('wait', '--fn', '__skate.audio.ctx.state === "suspended"')
+                call('eval', 'delete document.hidden;__skate.syncAudioVisibility()')
+                call('wait', '--fn', '__skate.audio.ctx.state === "running"')
+                routing = read(routing_script)
+                assert all(routing.values()), routing
+                assert not call('errors')
+                print('PASS autoplay', policy)
+            finally:
+                subprocess.run([browser, '--session', session, 'close'], timeout=30, check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    finally:
+        server.shutdown()
+        server.server_close()

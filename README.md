@@ -6,7 +6,17 @@ An open-source HTML5 browser game arcade. Every game compiles with Python's stan
 
 Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
 
-## Launch Lineup — The Juno Trilogy
+## Heusenstamm Sessions
+
+Where the arcade started: the real ramp at the Heusenstamm skatepark, three ways, each hosted by a local. German interface. Made for [Heusenstamm Enthusiasten](https://www.heusenstamm-enthusiasten.de/).
+
+| Episode | Game | Style | Docs |
+| --- | --- | --- | --- |
+| 01 | **Heusi Half Pipe** | 3D skateboard vert from Georgeo's skateshop: flips, handplants, coping grinds, knee-pad slides, 8-bit soundtrack | [README](games/heusi-half-pipe/README.md) · [Physics](games/heusi-half-pipe/docs/PHYSICS.md) |
+| 02 | **Heusi Rollerskate Vol. 2** | Quad skates on the same vert with jr.doing: four-clip Tape Run, Inverts, Death Drops, toe-stop stalls, 80s synthpop | [README](games/heusi-rollerskate/README.md) · [Physics](games/heusi-rollerskate/docs/PHYSICS.md) |
+| 03 | **MARK · Heusenstamm BMX** | Mark König's BMX on the measured mini ramp: articulated rigid-body bike (Rapier), tabletops, barspins, tailwhips | [README](games/heusi-bmx/README.md) · [Physics](games/heusi-bmx/docs/PHYSICS.md) |
+
+## The Juno Trilogy
 
 | Episode | Game | Style | Docs |
 | --- | --- | --- | --- |
@@ -48,9 +58,9 @@ python3 tools/serve.py
   ```bash
   python3 tools/build.py --site-url https://example.com/arcade
   ```
-- Optional self-hosted leaderboard backend for `acorn-neon` (empty/offline by default):
+- Optional self-hosted leaderboard backend (empty/offline by default). `acorn-neon`, `heusi-half-pipe` and `heusi-rollerskate` each expect their own endpoint, so set it per game:
   ```bash
-  python3 tools/build.py --hall-of-fame-api https://example.com/leaderboard/acorn-neon
+  HALL_OF_FAME_API_ACORN_NEON=https://example.com/leaderboard/acorn-neon python3 tools/build.py
   ```
 
 ### GitHub Pages Deployment
@@ -75,6 +85,9 @@ python3 tools/test_acorn_overdrive.py
 python3 tools/test_acorn_neon.py
 python3 tools/test_acorn_apex.py
 python3 tools/test_acorn_flashpoint.py
+python3 tools/test_heusi_half_pipe.py
+python3 tools/test_heusi_rollerskate.py
+python3 tools/test_heusi_bmx.py   # add --node-only for the physics suite without a browser
 ```
 
 ## Repository Layout
@@ -87,9 +100,10 @@ jr-cade/
 │   ├── game.json       # Build template and release assets
 │   ├── src/            # HTML/CSS/JS source (uses @@TEXT(...)@@, @@DATA(...)@@, @@VAR(...)@@)
 │   ├── assets/         # Covers, SVGs, share cards, fonts, bundled vendor libs
-│   ├── docs/PHYSICS.md # Physics and presentation contract
+│   ├── docs/           # Contracts per topic; PHYSICS.md first, the game README lists the rest
 │   └── tests/          # Automated browser and/or Node test suites
 ├── tools/              # Zero-dependency Python build, check, preview, and test scripts
+├── AGENTS.md           # Short working rules for coding agents (CLAUDE.md links to it)
 └── .github/workflows/  # CI verification and GitHub Pages deployment
 ```
 
@@ -97,12 +111,14 @@ jr-cade/
 
 1. Create `games/<slug>/` with `game.json`, `src/index.html`, `assets/`, and `README.md`.
 2. Use `@@TEXT(path)@@` to inline source files, `@@DATA(mime|path)@@` to inline binary assets as data URIs, and `@@VAR(...)@@` (`SITE_NAME`, `SITE_URL`, `GAME_URL`, `OG_IMAGE_URL`, `ARCADE_HOME`, `HALL_OF_FAME_API`) for host-independent metadata.
-3. Add an entry to `games.json` — assign `"series": "<series-id>"` to place it inside a series (optionally adding a new object to `"series"`), or set `"series": null` for a standalone game.
+3. Add an entry to `games.json` — assign `"series": "<series-id>"` to place it inside a series (optionally adding a new object to `"series"`, which may carry a `"link": {"label", "url"}` shown under its description), or set `"series": null` for a standalone game.
 4. Run `python3 tools/build.py --clean --itch && python3 tools/check.py`.
 
 ## Licensing
 
 - Project code and original game assets are released under the [MIT License](LICENSE).
 - Embedded third-party assets retain their original licenses inside each game's HTML bundle:
-  - **Three.js** (`games/squirrroll/assets/vendor/three.min.js`, `games/acorn-overdrive/assets/vendor/three.min.js`, `games/acorn-afterglow/assets/vendor/three.min.js`): MIT License.
+  - **Three.js** (`games/*/assets/vendor/three.min.js`): MIT License.
+  - **Rapier** (`games/heusi-bmx/assets/vendor/rapier.min.js`): Apache License 2.0.
   - **Anton**, **Space Grotesk**, and **Press Start 2P** fonts: SIL Open Font License 1.1.
+- The Heusenstamm Sessions splash screens show pixel-art portraits and names of real people. They are part of those games, not reusable assets: please do not reuse the likenesses outside this project.

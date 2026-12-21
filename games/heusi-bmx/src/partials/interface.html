@@ -1,0 +1,99 @@
+<section id="bmxMenu" class="workshop" aria-labelledby="bmxTitle">
+  <img class="workshop-art" src="@@DATA(image/png|assets/images/mark-workshop-pixel-medium.png)@@" alt="Illustration von Mark König in einer BMX-Werkstatt mit Fahrrad und Werkzeugen.">
+  <div class="workshop-shade" aria-hidden="true"></div>
+  <div class="workshop-copy">
+    <p class="spot-name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v7a8 8 0 0 0 16 0V5M2 5h5m10 0h5"/></svg>Heusenstamm BMX</p>
+    <h1 id="bmxTitle" class="workshop-title"><span>MARK</span><span class="title-bottom">BMX<span class="title-dot">.</span></span></h1>
+    <p class="workshop-welcome">Ab in die Rampe.</p>
+    <p class="workshop-intro">Dein Rad. Unser Spot.<br>Eine gute Line fängt mit einem Tritt an.</p>
+    <div class="mode-selector" role="group" aria-label="Spielmodus">
+      <button id="bmxModeSession" class="mode" type="button" aria-pressed="true">60-Sekunden-Session</button>
+      <button id="bmxModeFree" class="mode" type="button" aria-pressed="false">Frei fahren</button>
+    </div>
+    <div class="workshop-actions">
+      <button id="bmxStart" class="button button-primary" disabled><span id="bmxStartLabel">Die Rampe entsteht …</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <p id="bmxModeNote" class="mode-note">60 Sekunden. Vier Aufgaben. Dein Name auf dem Brett.</p>
+    </div>
+    <div class="workshop-options">
+      <button id="bmxMenuHelp" class="text-button">Steuerung</button>
+      <button id="bmxAssist" class="assist-button" type="button" aria-pressed="true"><span class="switch-track" aria-hidden="true"><span></span></span><span id="bmxAssistLabel">Timinghilfe an</span></button>
+    </div>
+    <p id="bmxAssistNote" class="assist-note">Pumpen halten für Airs. Hilft beim Absprung und bei der Rückdrehung.</p>
+    <p id="bmxLoadMessage" class="load-message" role="status" aria-live="polite">Fahrrad und Rampe werden vorbereitet.</p>
+    <p id="bmxError" class="error-message" role="alert" hidden></p>
+  </div>
+  <div class="workshop-signature"><span>Mark König</span><small>Bundestrainer BMX Freestyle Park</small></div>
+  <div class="workshop-footer"><button id="bmxShopSound" class="shop-sound" type="button" aria-pressed="false" aria-label="Musik und BMX-Sounds einschalten (B)"><span id="bmxShopTrack">Goldene Speichen</span><small id="bmxShopSoundState">116 BPM · Musik einschalten</small></button><a class="workshop-brand" href="https://www.heusenstamm-enthusiasten.de/" target="_blank" rel="noopener" title="Heusenstamm Enthusiasten: zur Website">HEUSENSTAMM <span>ENTHUSIASTEN</span></a><span id="bmxMenuRecord">Dein erster Run wartet.</span></div>
+</section>
+
+<section id="bmxHud" class="riding-hud" aria-label="Fahrtanzeige" hidden>
+  <div class="hud-top">
+    <div class="hud-brand"><strong>MARK BMX<span class="lime">.</span></strong><span>Heusenstamm</span></div>
+    <div class="hud-session"><span id="bmxModeLabel">Frei fahren</span><strong id="bmxTime">∞</strong><span id="bmxAssistHud">Timinghilfe an</span></div>
+    <nav class="hud-tools" aria-label="Spieleinstellungen">
+      <button id="bmxCamera" class="icon-button camera-button" title="Kamera wechseln (C)" aria-label="Kamera wechseln (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 6 8H3v12h18V8h-3l-2-3ZM16 14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span id="bmxCameraName">Seite</span></button>
+      <button id="bmxMute" class="icon-button" title="Ton einschalten (B)" aria-label="Ton einschalten (B)" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="sound-wave" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-cross" d="m16 9 6 6m0-6-6 6"/></svg></button>
+      <button id="bmxPauseButton" class="icon-button" title="Pause (Esc)" aria-label="Pause (Escape)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+    </nav>
+  </div>
+  <div class="hud-score"><span>Punkte</span><strong id="bmxScore">0</strong><small id="bmxRecord">Bestes Ergebnis: 0</small></div>
+  <div class="trick-readout" aria-live="polite" aria-atomic="true"><strong id="bmxTrick"></strong><span id="bmxFeedback">Leertaste halten. Bring das Rad ins Rollen.</span><span id="bmxChallenge" class="challenge-line" hidden></span></div>
+  <div class="hud-bottom">
+    <div class="ride-metrics">
+      <div class="metric-row"><span><strong id="bmxSpeed">0</strong> km/h</span><span id="bmxHeightMetric" hidden><strong id="bmxHeight">0,0</strong> m über Coping</span></div>
+      <div id="bmxSchwungBar" class="schwung" role="progressbar" aria-label="Schwung" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="schwung-track"><span id="bmxSchwungFill" class="schwung-fill"></span></span><small id="bmxSchwungLabel">Schwung</small></div>
+    </div>
+    <div class="keyboard-guide"><button id="bmxGuideToggle" class="guide-toggle" type="button" aria-expanded="true" aria-controls="bmxGuideKeys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Tasten</span></button><div id="bmxGuideKeys" class="guide-keys"><span><kbd>Leertaste</kbd> Pumpen</span><span><kbd>F</kbd> Springen</span><span><kbd>↑ ↓</kbd> Line</span><span><kbd>← →</kbd> Drehen</span><span><kbd>A</kbd> Tabletop</span><span><kbd>S</kbd> Barspin</span><span><kbd>D</kbd> Tailwhip</span></div><button id="bmxRideHelp" class="text-button" aria-label="Steuerung während der Fahrt öffnen">Hilfe</button></div>
+  </div>
+</section>
+
+<section id="bmxTouch" class="touch-controls" aria-label="Touch-Steuerung" hidden>
+  <div class="touch-directions" aria-label="Line und Drehrichtung">
+    <button class="touch-button touch-up" data-action="laneUp" aria-label="Line nach hinten"><svg class="direction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></button>
+    <button class="touch-button touch-left" data-action="spinLeft" aria-label="Nach links drehen"><svg class="direction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button>
+    <button class="touch-button touch-right" data-action="spinRight" aria-label="Nach rechts drehen"><svg class="direction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+    <button class="touch-button touch-down" data-action="laneDown" aria-label="Line nach vorne"><svg class="direction-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></button>
+    <span class="touch-axis-label" aria-hidden="true">Line</span>
+  </div>
+  <div class="touch-effort"><button class="touch-button touch-pump" data-action="pump" aria-label="Pumpen halten, zum Rollen loslassen">Pumpen<small>halten</small></button><button class="touch-button touch-hop" data-action="pop" aria-label="Springen versuchen">Springen<small>tippen</small></button><button class="touch-button touch-brake" data-action="brake" aria-label="Bremse halten">Bremse</button></div>
+  <div class="touch-tricks"><button class="touch-button" data-action="tabletop" aria-label="Tabletop halten">Tabletop<small>halten</small></button><button class="touch-button" data-action="barspin" aria-label="Barspin versuchen">Barspin<small>tippen</small></button><button class="touch-button" data-action="tailwhip" aria-label="Tailwhip versuchen">Tailwhip<small>tippen</small></button></div>
+</section>
+
+<dialog id="bmxHelp" class="game-dialog help-dialog" aria-labelledby="bmxHelpTitle">
+  <div class="dialog-heading"><h2 id="bmxHelpTitle">Wenig Tasten.<br>Deine ganze Line.</h2><button id="bmxCloseHelp" class="icon-button dialog-close" aria-label="Steuerung schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg></button></div>
+  <p class="dialog-intro">Dein erster Air: Timinghilfe anlassen und Leertaste halten. Das Rad baut Schwung auf, springt am Coping ab und dreht für die Rückfahrt um 180.</p>
+  <div class="help-layout">
+    <section aria-labelledby="bmxHelpRide"><h3 id="bmxHelpRide">Erst einen Air fahren</h3><dl class="controls-list">
+      <dt><kbd>Leertaste</kbd></dt><dd><strong>Halten: pumpen.</strong> Weiterhalten für den nächsten Air mit Timinghilfe. Loslassen zum Rollen. Die Schwung-Leiste zeigt deinen aufgebauten Schwung.</dd>
+      <dt><kbd>F</kbd></dt><dd><strong>Bewusst springen.</strong> Fordert einen Hop an. Mit ← oder → beim Drücken: 180-Hop, rückwärts ein Half-Cab. Die Richtung darfst du danach loslassen.</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd><strong>Line fein wählen.</strong> ↑ nach hinten, ↓ nach vorne, quer zur Rampe.</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd><strong>Lenken und drehen.</strong> Kräftig lenken, solange die Reifen die Rampe berühren. Beim Wand-Air die Drehrichtung wählen. Die 180-Rückdrehung übernimmt das Rad. Länger halten versucht eine weitere halbe Drehung, wenn die Flugzeit reicht.</dd>
+      <dt><kbd>Shift</kbd></dt><dd><strong>Bremsen.</strong> Halten, um Tempo herauszunehmen.</dd>
+    </dl></section>
+    <section aria-labelledby="bmxHelpTricks"><h3 id="bmxHelpTricks">Dann einen Trick versuchen</h3><dl class="controls-list trick-list">
+      <dt><kbd>A</kbd></dt><dd><strong>Tabletop.</strong> Halten, um das Rad seitlich zu legen. Vor der Landung loslassen.</dd>
+      <dt><kbd>S</kbd></dt><dd><strong>Barspin.</strong> Einmal drücken, den Lenker einmal drehen und wieder fangen.</dd>
+      <dt><kbd>D</kbd></dt><dd><strong>Tailwhip.</strong> Einmal drücken, den Rahmen um den Lenker schwingen und die Pedale fangen.</dd>
+    </dl><p class="help-tip">Lande zuerst ein paar Airs ohne weitere Tasten. Danach einen Trick pro Air versuchen. Tabletop rechtzeitig loslassen; Barspin und Tailwhip brauchen genügend Flugzeit für Drehung und Catch. Saubere Landungen zählen.</p></section>
+  </div>
+  <p class="touch-help-copy">Auf dem Handy: Mit Timinghilfe „Pumpen“ für Airs halten, zum Rollen loslassen. „Springen“ tippen für einen Hop. Dabei ← oder → halten für einen 180-Hop oder rückwärts einen Half-Cab, danach die Richtung loslassen. Mit ← und → lenkst du am Boden kräftig; ↑ und ↓ wählen die Line fein. Mehrere Tasten lassen sich gleichzeitig halten.</p>
+  <div class="help-assist"><strong>Timinghilfe</strong><p>Plant beim Pumpen den Absprung an der Kante, hilft bei der Rückdrehung, prüft die Flugzeit vor Tricks und hilft beim Tabletop-Catch. Ohne Timinghilfe setzt du den Absprung mit F selbst an der Kante. Die Bestenlisten bleiben getrennt.</p></div>
+  <div class="help-utilities"><span><kbd>C</kbd> Kamera wechseln</span><span><kbd>1–4</kbd> Seite · Verfolgen · Übersicht · Park</span><span><kbd>B</kbd> Ton an / aus</span><span><kbd>Esc</kbd> Pause</span></div>
+  <button id="bmxHelpDone" class="button button-primary">Alles klar</button>
+</dialog>
+
+<dialog id="bmxPause" class="game-dialog pause-dialog" aria-labelledby="bmxPauseTitle">
+  <p class="dialog-location">Heusenstamm BMX</p><h2 id="bmxPauseTitle">Kurz durchatmen.</h2><p class="dialog-intro">Deine Line wartet.</p>
+  <div class="dialog-actions"><button id="bmxResume" class="button button-primary">Weiterfahren</button><button id="bmxRestart" class="button button-secondary">Neu starten</button><button id="bmxPauseHelp" class="button button-secondary">Steuerung ansehen</button></div>
+  <div class="pause-footer"><button id="bmxPauseMute" class="text-button">Ton einschalten</button><button id="bmxBackMenu" class="text-button">Zur Werkstatt</button></div>
+</dialog>
+
+<dialog id="bmxResults" class="game-dialog result-dialog" aria-labelledby="bmxResultTitle">
+  <p class="dialog-location">60 Sekunden in Heusenstamm</p><h2 id="bmxResultTitle">Die Line steht.</h2>
+  <div class="result-total"><strong id="bmxResultScore">0</strong><span>Punkte</span></div><p id="bmxResultFeedback" class="result-feedback">Bereit für die nächste Runde?</p>
+  <form id="bmxNameForm" class="name-form"><label for="bmxPlayerName">Dein Name auf dem Brett</label><div class="name-entry"><input id="bmxPlayerName" name="playerName" type="text" maxlength="20" autocomplete="nickname" placeholder="Dein Name" aria-describedby="bmxSaveNote"><button class="button button-secondary" id="bmxSaveName" type="submit">Eintragen</button></div><p id="bmxSaveNote">Wird nur auf diesem Gerät gespeichert.</p></form>
+  <section class="results-board" aria-labelledby="bmxRecordsTitle"><div class="board-heading"><h3 id="bmxRecordsTitle">Das Brett</h3><span id="bmxRecordsMode">Mit Timinghilfe</span></div><ol id="bmxRecords"></ol><p id="bmxEmptyRecords">Deine nächste Session kann die erste Bestmarke setzen.</p></section>
+  <div class="result-actions"><button id="bmxPlayAgain" class="button button-primary">Noch eine Session</button><button id="bmxResultsMenu" class="text-button">Zur Werkstatt</button></div>
+</dialog>
+
+<div id="bmxAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>

@@ -1,0 +1,13 @@
+{
+  "name": "heusi-bmx-vendor",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pinned offline vendor preparation for the independent Heusi BMX browser game",
+  "scripts": {
+    "vendor": "node tools/vendor.mjs"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.20.0",
+    "esbuild": "0.28.2"
+  }
+}

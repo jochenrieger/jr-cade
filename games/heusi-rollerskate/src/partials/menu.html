@@ -1,0 +1,25 @@
+<section id="menu" aria-label="Rollschuhladen von jr.doing – Hauptmenü">
+  <img class="shop-art" src="@@DATA(image/png|assets/images/jr-rollershop-v5-clean.png)@@" alt="jr.doing mit schwarzer NY-Cap und kurzem Bart begrüßt dich mit erhobenem Daumen hinter der Theke eines Pixel-Art-Rollschuhladens.">
+  <div class="shop-heading"><h1>HEUSENSTAMM ROLLERS <b>VOL. 2</b></h1><p>Das Vert-Tape aus dem Rollschuhladen von jr.doing.</p></div>
+  <aside id="hallBoard" class="hall-board" aria-label="Hall of Fame, die fünf besten Runs">
+    <div class="hall-board-head"><span class="hall-board-eyebrow" id="hallBoardEyebrow">TOP 5</span><h2>HALL OF FAME</h2></div>
+    <ol id="hallBoardList" class="hall-list hall-board-list" aria-label="Top 5"></ol>
+    <p id="hallBoardEmpty" class="hall-board-empty" hidden>Noch leer. Der erste 90-Sekunden-Run rollt hier rein.</p>
+    <button class="text-button hall-board-link" id="hallBoardBtn">Alle zehn ansehen →</button>
+  </aside>
+  <blockquote class="shop-bubble" aria-label="jr.doing sagt"><span>Ei gude!</span><span>Rollschuhe an.</span><span>Die Rampe ruft!</span></blockquote>
+  <span class="shop-sign">JR.DOING <small>Rollen. Rampe. Rock'n Roll.</small></span>
+  <div class="shop-controls">
+    <div class="session-options">
+    <div class="character-selector" role="group" aria-label="Skate-Charakter wählen">
+      <button class="character-choice" data-character="male" aria-pressed="true" aria-label="Männlicher Skate-Charakter"><svg class="character-portrait" viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ff8a3d" d="M0 0h48v48H0z"/><path fill="#2a3140" d="M8 35h32v13H8z"/><path fill="#c38c77" d="M15 14h20v19H15zM20 30h10v7H20z"/><path fill="#b9b09a" d="M14 17h4v9h-4zM32 17h4v9h-4z"/><path fill="#8f8272" d="M17 26h16v8H17z"/><path fill="#16181a" d="M13 7h22v12H13zM18 18h23v4H18zM19 23h3v3h-3zM29 23h3v3h-3z"/><path fill="#f5f4f1" d="M24 10h3v6h-3zM21 38h5v10h-5zM22 29h7v2h-7z"/><path fill="#ff8a3d" d="M10 44h28v3H10z"/></svg><span>Männlich<small>Cap & Orange</small></span><span class="character-check" aria-hidden="true">✓</span></button>
+      <button class="character-choice" data-character="female" aria-pressed="false" aria-label="Weiblicher Skate-Charakter"><svg class="character-portrait" viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ff6f9a" d="M0 0h48v48H0z"/><path fill="#43302c" d="M11 12h25v22H11zM33 23h9v19h-9z"/><path fill="#853f62" d="M8 35h32v13H8z"/><path fill="#c38c77" d="M16 15h18v16H16zM20 30h10v7H20z"/><path fill="#e14f89" d="M12 7h24v14H12z"/><path fill="#f5f4f1" d="M22 7h5v14h-5zM12 41h26v4H12z"/><path fill="#25272b" d="M19 23h3v3h-3zM28 23h3v3h-3z"/><path fill="#9c515c" d="M22 29h6v2h-6z"/><path fill="#ff8a3d" d="M33 27h9v4h-9z"/></svg><span>Weiblich<small>Helm & Pink</small></span><span class="character-check" aria-hidden="true">✓</span></button>
+    </div>
+    <div class="mode-selector" role="group" aria-label="Spielmodus"><button class="mode" data-mode="tape" aria-pressed="true">Tape Run</button><button class="mode" data-mode="session" aria-pressed="false" aria-label="90-Sekunden-Run"><span class="mode-label-full">90-Sekunden-Run</span><span class="mode-label-short" aria-hidden="true">90 Sek.</span></button><button class="mode" data-mode="free" aria-pressed="false">Frei fahren</button></div>
+    </div>
+    <button id="startBtn" class="primary" disabled><span>DER SPOT ENTSTEHT…</span><svg class="start-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg></button>
+    <div class="menu-meta"><button class="text-button" id="showTapePlan">Drehplan ansehen</button><span id="modeNote">Vier Clips. Dreh deine Line.</span><button class="text-button hall-button" id="hallBtn" aria-label="Hall of Fame öffnen">HALL OF FAME · HI <b id="menuBest">000000</b><svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="menu-links"><button class="text-button" id="howBtn">So geht’s</button><button class="text-button" id="settingsBtn">Sound & Einstellungen</button><button class="text-button" id="referenceBtn">Unser Spot <svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></button></div>
+    <p id="loadError" hidden role="alert"></p>
+  </div>
+</section>

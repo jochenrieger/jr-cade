@@ -26,8 +26,9 @@ from build import (
 UNEXPANDED_TOKENS = (b'@@TEXT(', b'@@DATA(', b'@@VAR(', b'@@RAW(')
 HEX_COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 FORBIDDEN_PATTERNS = [
-    ('personal domain', re.compile(r'heusenstamm-enthusiasten\.de', re.IGNORECASE)),
-    ('campaign brand', re.compile(r'Heusenstamm Enthusiasten', re.IGNORECASE)),
+    # The Heusenstamm Enthusiasten homepage is promoted on purpose; deep links are stale prototype URLs.
+    ('prototype site deep link', re.compile(r'heusenstamm-enthusiasten\.de/[^\s"\'<>)`]', re.IGNORECASE)),
+    ('private server path', re.compile(r'/var/www/|HEUSI_DATA_DIR')),
     ('hardcoded VPS leaderboard path', re.compile(r'/api/hall-of-fame/')),
     ('personal macOS home path', re.compile(r'/Users/[a-zA-Z0-9._-]+/')),
     ('source prototype repo name', re.compile(r'astra-test')),
@@ -87,6 +88,10 @@ def check_schema(catalog):
         assert sid not in series_ids, f'Duplicate series id: {sid}'
         series_ids.add(sid)
         assert isinstance(series.get('title'), str) and series['title'].strip(), f'Missing title on series {sid}'
+        link = series.get('link')
+        if link is not None:
+            assert isinstance(link.get('label'), str) and link['label'].strip(), f'Missing link.label on series {sid}'
+            assert validate_site_url(link.get('url', '')).startswith('https://'), f'Series {sid} link must use https://'
 
     games = catalog.get('games')
     assert isinstance(games, list) and games, 'games.json: games must be a non-empty list'
@@ -317,7 +322,7 @@ def check_hygiene():
 
     if violations:
         raise AssertionError('Hygiene check failed:\n' + '\n'.join(violations))
-    print('OK hygiene (zero personal URLs, VPS endpoints, or local paths)')
+    print('OK hygiene (zero prototype deep links, VPS endpoints, or local paths)')
 
 
 def main():

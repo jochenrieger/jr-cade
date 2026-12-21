@@ -1,0 +1,19 @@
+<section id="menu" aria-label="Georgeos Skateshop — Hauptmenü">
+  <img class="shop-art" src="@@DATA(image/png|assets/images/b5ad83fb229f.png)@@" alt="Georgeo mit limettengrünem Irokesenschnitt und Lesebrille am Shirt begrüßt dich hinter der Theke eines Pixel-Art-Skateshops.">
+  <div class="shop-heading"><h1>HEUSENSTAMM SESSION</h1><p>Willkommen in Georgeos Skateshop.</p></div>
+  <aside id="hallBoard" class="hall-board" aria-label="Hall of Fame, die fünf besten Runs">
+    <div class="hall-board-head"><span class="hall-board-eyebrow" id="hallBoardEyebrow">TOP 5</span><h2>HALL OF FAME</h2></div>
+    <ol id="hallBoardList" class="hall-list hall-board-list" aria-label="Top 5"></ol>
+    <p id="hallBoardEmpty" class="hall-board-empty" hidden>Noch leer. Der erste 90-Sekunden-Run hängt hier.</p>
+    <button class="text-button hall-board-link" id="hallBoardBtn">Alle zehn ansehen <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+  </aside>
+  <blockquote class="giorgio-bubble" aria-label="Georgeo sagt"><span>Servus,</span><span>ihr Granatäpfel…</span><span>let's roll!</span></blockquote>
+  <div class="shop-controls">
+    <div class="mode-selector" aria-label="Spielmodus"><button class="mode" data-mode="session" aria-pressed="true">90-Sekunden-Run</button><button class="mode" data-mode="free" aria-pressed="false">Frei fahren</button></div>
+    <button id="startBtn" class="primary" disabled><span>DER SPOT ENTSTEHT…</span><svg class="start-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg></button>
+    <div class="menu-meta"><span id="modeNote">90 Sekunden. Mach sie zu deinen.</span><button class="text-button hall-button" id="hallBtn" aria-label="Hall of Fame öffnen">HALL OF FAME · HI <b id="menuBest">000000</b></button></div>
+    <div class="menu-links"><button class="text-button" id="howBtn">So geht’s</button><button class="text-button" id="settingsBtn">Sound & Einstellungen</button><button class="text-button" id="referenceBtn">Unser Spot <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M7 7h10v10"/></svg></button></div>
+    <p id="loadError" hidden role="alert"></p>
+  </div>
+  <span class="giorgio-sign">GEORGEO <small>Local. Legende. Ladenchef.</small></span>
+</section>
