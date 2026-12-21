@@ -12,8 +12,8 @@
     {
       "id": "heusi",
       "title": "Heusenstamm Sessions",
-      "subtitle": "Three rides on the Heusenstamm ramp",
-      "description": "Where the arcade started: the real ramp at the Heusenstamm skatepark, rebuilt for skateboard, roller skates and BMX, each with its own local host. German interface.",
+      "subtitle": "Three rides and one king on the Heusenstamm ramp",
+      "description": "Where the arcade started: the real ramp at the Heusenstamm skatepark, rebuilt for skateboard, roller skates and BMX, each with its own local host, plus an inked comic brawl against König Granat. German interface.",
       "link": {
         "label": "Made for Heusenstamm Enthusiasten",
         "url": "https://www.heusenstamm-enthusiasten.de/"
@@ -68,6 +68,18 @@
       "cover": "assets/share/cover.jpg",
       "og_image": "assets/share/heusi-bmx-og-v1.jpg",
       "accent": "#b2dc12"
+    },
+    {
+      "id": "heusi-koenigssturz",
+      "title": "Heusi Königssturz",
+      "series": "heusi",
+      "episode": 4,
+      "badge": "Comic Vert · Boss Fight",
+      "tagline": "A crowned pomegranate skull hangs on a chain above the vert. Knock him down with flips, grabs and cannonballs in 90 seconds of inked surf-punk mayhem.",
+      "directory": "games/heusi-koenigssturz",
+      "cover": "assets/share/cover.jpg",
+      "og_image": "assets/share/heusi-koenigssturz-og-v1.jpg",
+      "accent": "#ff5a45"
     },
     {
       "id": "squirrroll",
