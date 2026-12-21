@@ -1,0 +1,10 @@
+{
+  "id": "heusi-bmx",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/heusi-bmx-og-v1.jpg",
+      "filename": "heusi-bmx-og-v1.jpg"
+    }
+  ]
+}

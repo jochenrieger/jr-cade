@@ -10,6 +10,16 @@
   },
   "series": [
     {
+      "id": "heusi",
+      "title": "Heusenstamm Sessions",
+      "subtitle": "Three rides on the Heusenstamm ramp",
+      "description": "Where the arcade started: the real ramp at the Heusenstamm skatepark, rebuilt for skateboard, roller skates and BMX, each with its own local host. German interface.",
+      "link": {
+        "label": "Made for Heusenstamm Enthusiasten",
+        "url": "https://www.heusenstamm-enthusiasten.de/"
+      }
+    },
+    {
       "id": "juno",
       "title": "The Juno Trilogy",
       "subtitle": "Three roller-skating halfpipe games starring Juno",
@@ -23,6 +33,42 @@
     }
   ],
   "games": [
+    {
+      "id": "heusi-half-pipe",
+      "title": "Heusi Half Pipe",
+      "series": "heusi",
+      "episode": 1,
+      "badge": "3D Vert · Skateboard",
+      "tagline": "Drop into the 4.5 m vert from Georgeo's skateshop: kickflips, handplants, coping grinds and knee-pad slides to an 8-bit soundtrack.",
+      "directory": "games/heusi-half-pipe",
+      "cover": "assets/share/cover.jpg",
+      "og_image": "assets/share/heusi-half-pipe-og-v1.jpg",
+      "accent": "#a8d50d"
+    },
+    {
+      "id": "heusi-rollerskate",
+      "title": "Heusi Rollerskate Vol. 2",
+      "series": "heusi",
+      "episode": 2,
+      "badge": "3D Vert · Roller Skates",
+      "tagline": "Quad skates on the same vert with jr.doing: film a four-clip Tape Run from Safety Grab to Backflip, or chase the 90-second score to 80s synthpop.",
+      "directory": "games/heusi-rollerskate",
+      "cover": "assets/share/cover.jpg",
+      "og_image": "assets/share/heusi-rollerskate-og-v2.jpg",
+      "accent": "#ff8a3d"
+    },
+    {
+      "id": "heusi-bmx",
+      "title": "MARK · Heusenstamm BMX",
+      "series": "heusi",
+      "episode": 3,
+      "badge": "3D Mini Ramp · BMX",
+      "tagline": "Pump Mark König's BMX through the measured mini ramp: airs, tabletops, barspins and tailwhips on a rigid-body bike with chiptune rock.",
+      "directory": "games/heusi-bmx",
+      "cover": "assets/share/cover.jpg",
+      "og_image": "assets/share/heusi-bmx-og-v1.jpg",
+      "accent": "#b2dc12"
+    },
     {
       "id": "squirrroll",
       "title": "squirrroll",

@@ -1,0 +1,19 @@
+{
+  "bundler": "esbuild@0.28.2",
+  "files": [
+    {
+      "file": "three.min.js",
+      "version": "r160",
+      "source": "three@0.160.0",
+      "bytes": 669884,
+      "sha256": "170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa"
+    },
+    {
+      "file": "rapier.min.js",
+      "version": "0.20.0",
+      "source": "@dimforge/rapier3d-deterministic-compat@0.20.0",
+      "bytes": 2889013,
+      "sha256": "be4edc4803f735258b23fa86a8523fb75d7e8ef2e05577dd8738527575989e2b"
+    }
+  ]
+}

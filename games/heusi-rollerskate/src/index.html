@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#16181a">
+<title>Heusi Rollerskate Vol. 2 · Das Vert-Tape</title>
+<meta name="description" content="Ab in die Halfpipe, auf Rollschuhen: Tricks, Grinds und 80er-Synthpop mit jr.doing. Die Heusenstamm Session – direkt im Browser.">
+<meta name="hall-of-fame-api" content="@@VAR(HALL_OF_FAME_API)@@">
+<link rel="canonical" href="@@VAR(GAME_URL)@@">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="@@VAR(SITE_NAME)@@">
+<meta property="og:title" content="Heusenstamm Rollers – Heusi Rollerskate">
+<meta property="og:description" content="Ei gude! Rollschuhe an. Die Rampe ruft! Mit jr.doing auf Rollschuhen in die Halfpipe: Tricks, Grinds und 80er-Synthpop – direkt im Browser.">
+<meta property="og:url" content="@@VAR(GAME_URL)@@">
+<meta property="og:image" content="@@VAR(OG_IMAGE_URL)@@">
+<meta property="og:image:secure_url" content="@@VAR(OG_IMAGE_URL)@@">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Heusenstamm Session: jr.doing mit schwarzer NY-Cap und kurzem Bart im Pixel-Rollschuhladen. Seine Sprechblase sagt: Ei gude! Rollschuhe an. Die Rampe ruft!">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Heusenstamm Rollers – Heusi Rollerskate">
+<meta name="twitter:description" content="Tricks, Grinds und 80er-Synthpop mit jr.doing auf Rollschuhen. Spiel die Heusenstamm Session direkt im Browser.">
+<meta name="twitter:image" content="@@VAR(OG_IMAGE_URL)@@">
+<meta name="twitter:image:alt" content="jr.doing begrüßt dich in seinem Pixel-Rollschuhladen: Ei gude! Rollschuhe an. Die Rampe ruft!">
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%2264%22%20fill%3D%22%2316181a%22%2F%3E%3Cg%20transform%3D%22translate%2875.68%20430.08%29%20scale%280.19782%29%22%3E%3Cg%20transform%3D%22scale%281%20-1%29%22%3E%3Cpath%20transform%3D%22translate%280.0%200%29%22%20fill%3D%22%23f5f4f1%22%20d%3D%22M78%200V1760H428V1131H594V1760H944V0H594V798H428V0Z%22%2F%3E%3Cpath%20transform%3D%22translate%28940.08%200%29%22%20fill%3D%22%23a8d50d%22%20d%3D%22M78%200V1760H782V1420H436V1077H768V746H436V343H805V0Z%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<style>@@TEXT(src/styles.css)@@</style>
+</head>
+<body>
+<div id="cabinet">
+<header><a class="brand" href="https://www.heusenstamm-enthusiasten.de/" target="_blank" rel="noopener" title="Heusenstamm Enthusiasten: zur Website">HEUSENSTAMM<br><span>ENTHUSIASTEN</span></a><span class="edition">jr.doing / Das Vert-Tape</span><div class="header-right"><button id="atmosphereBtn" class="icon" title="Lichtstimmung wechseln" data-light="sunset"><svg class="light-icon" viewBox="0 0 24 24" aria-hidden="true"><g data-light-icon="day"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></g><path data-light-icon="sunset" d="M4 13a8 8 0 0 1 16 0M2 13h20M6 17h12M9 21h6"/><path data-light-icon="night" d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg><span id="atmosphereLabel">Feierabend</span></button><button id="recordBtn" class="icon" aria-pressed="false" title="Bis zu 20 Sekunden Spielvideo mit Spielton aufnehmen" hidden>● Clip</button><button id="photoBtn" class="icon" title="Session-Foto als PNG speichern">↓ Foto</button><button id="headerHelp" class="icon" aria-label="Steuerung erklären">? Hilfe</button><button hidden id="cameraBtn" class="icon" aria-label="Kamera wechseln" title="Kamera (C)">CAM</button><button id="pauseBtn" class="icon" aria-label="Spiel pausieren" title="Pause (Esc)" hidden>Ⅱ</button></div></header>
+<main id="stage">
+<div id="copingHint" hidden aria-live="polite"></div><div id="balanceMeter" hidden role="meter" aria-label="Grind-Balance" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><i id="balanceNeedle"></i></div><canvas id="world" aria-label="3D-Halfpipe im Heusenstamm-Stil"></canvas><div id="scanlines"></div>
+@@TEXT(src/partials/menu.html)@@
+
+<div id="hud" hidden><div class="hud-top"><div><div class="hud-score"><div class="hud-label"><span>DEINE PUNKTE</span><span id="multiplier">×1</span></div><div id="score" class="score-number">000000</div></div><section id="tapeSlate" aria-label="Aktueller Clip" hidden>
+      <div class="slate-head"><span id="cutNumber"></span><span id="takeNumber"></span></div>
+      <h2 id="cutTitle"></h2><div id="cutObjective" aria-live="polite"></div>
+      <p id="cutHint"></p><div id="cutMarks" aria-hidden="true"></div>
+    </section><div id="challenge">□ Lande einen Liu Kang · +500</div><div id="crewLine">◎ Crew-Line 1 · lande im grünen Ring +750</div></div><div class="hud-time"><strong id="timer">1:30</strong><small id="runType">90-SEKUNDEN-RUN</small></div></div><div id="trickReadout"><div id="trickName"></div><div id="trickPoints"></div><div id="trickSub"></div></div><div id="landing" hidden>● BEREIT ZUM LANDEN</div><div id="timingCue" hidden><strong id="timingAction"></strong><div class="timing-track"><b></b></div></div><div id="coach">SPACE halten und durch die Transition pumpen</div><div class="hud-bottom"><div class="telemetry"><div><strong id="speed">0.0</strong>KM/H</div><div><strong id="height">0.0</strong>M ÜBER COPING</div></div><div class="pump-panel"><div class="pump-label"><span id="pumpLabel">PUMPEN / SPACE HALTEN</span><span id="specialLabel">SPECIAL</span></div><div class="meter"><i id="specialFill"></i></div></div></div></div>
+<div id="bailFlash"></div>
+<div id="outro" hidden aria-live="polite"><p class="outro-eyebrow">ZEIT IST UM · DEINE SESSION</p><div id="outroScore" class="outro-score">000000</div><p id="outroSub" class="outro-sub"></p></div>
+<section id="reference" class="modal-wrap" hidden aria-label="Das Original in Heusenstamm"><div class="modal reference-modal"><h2>Kennt ihr. Liebt ihr.</h2><img src="@@DATA(image/webp|assets/images/ad5ed32473f5.webp)@@" alt="Abendsonne über der echten Heusenstammer Miniramp"><div class="reference-caption"><span>Originalaufnahme aus eurem Skatepark.</span><a href="https://www.heusenstamm-enthusiasten.de/" target="_blank" rel="noopener">Heusenstamm Enthusiasten <svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div><p>Die Umgebung und Farben kommen von eurem Spot. Die 4,5-m-Vert und die große Airtime bleiben aus dem Spiel: eine Hommage, kein maßstabsgetreuer Nachbau.</p><button class="primary" id="closeReference">ZURÜCK ZUR SESSION <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button></div></section>
+<dialog id="tapePlan" aria-labelledby="planTitle">
+  <div class="tape-sleeve">
+    <div class="sleeve-head"><h2 id="planTitle">Der Drehplan</h2><span>VOL. 2</span></div>
+    <ol id="shotList"></ol>
+    <form method="dialog"><button class="text-button" autofocus>Zurück in den Laden</button></form>
+  </div>
+</dialog>
+@@TEXT(src/partials/help.html)@@<section id="settings" class="modal-wrap" hidden aria-label="Sound und Einstellungen"><div class="modal"><h2>Deine Session. Dein Sound.</h2><p>Zwei originale 80er-Synthpop-Songs: warme Akkorde im Laden, treibende Synths an der Rampe. Dazu eine Grunge-Kassette. Direkt aus dem Browser.</p><div class="atmospheres" aria-label="Lichtstimmung"><button data-atmosphere="day" aria-pressed="false">Nachmittag</button><button data-atmosphere="sunset" aria-pressed="true">Feierabend</button><button data-atmosphere="night" aria-pressed="false">Flutlicht</button></div><div class="settings"><label for="trackSelect">Kassette<select id="trackSelect"><option value="0">Neon über Beton · 128 BPM</option><option value="1">Kopfstein & Krawall · 118 BPM</option><option value="2" selected>Feierabend auf Rollen · 112 BPM</option></select></label><label for="musicVol">Musik<input id="musicVol" type="range" min="0" max="100" value="45"></label><label for="fxVol">Rollschuh-Sounds<input id="fxVol" type="range" min="0" max="100" value="65"></label><label for="pixelMode">C64-Pixelfilter<input id="pixelMode" type="checkbox"></label><label for="assistMode">Landehilfe<input id="assistMode" type="checkbox" checked></label></div><p style="font-size:11px">Die Landehilfe vollendet die letzten Grade eines Spins. Ein unfertiger Kick, gehaltener Grab oder eine nicht gelöste F-Pose führt trotzdem zum Bail. Musik startet mit deiner Session.</p><button class="primary" id="previewBtn">TRACK ANHÖREN <span>♪</span></button><div class="modal-links"><button class="text-button" id="closeSettings">Zurück zur Session</button></div></div></section>
+<section id="paused" class="modal-wrap" hidden aria-label="Spiel pausiert"><div class="modal"><p class="mini">KURZ DURCHATMEN</p><h2>Wir warten auf dich.</h2><p>Die Uhr steht. Dein Run wartet.</p><p id="pauseObjectives"></p><a class="clip-download text-button" hidden download>Letzten Clip speichern</a><button class="primary" id="resumeBtn">WEITERFAHREN <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button><div class="modal-links"><button class="text-button" id="pauseHelp">Steuerung</button><button class="text-button" id="pauseSettings">Sound & Einstellungen</button><button class="text-button" id="retryTake" hidden>Take neu starten</button><button class="text-button" id="quitBtn">Session beenden</button></div></div></section>
+<section id="results" class="modal-wrap" hidden aria-label="Session-Ergebnis"><div class="modal"><p class="mini" id="resultBadge">SESSION BEENDET</p><h2 id="resultTitle">Ein letzter Run?</h2><div class="result-score" id="finalScore">000000</div><div class="result-stats"><div><strong id="bestAir">0.0 m</strong>HÖCHSTER AIR</div><div><strong id="bestCombo">0</strong>BESTE KOMBO</div><div><strong id="landedCount">0</strong>SAUBERE LANDUNGEN</div></div>
+<div id="hallEntry" class="hall-entry" hidden><p class="mini" id="hallEntryRank">HALL OF FAME · PLATZ 1</p><h3>Trag dich ein.</h3><form id="hallForm" autocomplete="off"><label for="hallName" class="hall-label">Dein Name</label><div class="hall-form-row"><input id="hallName" type="text" maxlength="20" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="done" placeholder="DEIN NAME" aria-describedby="hallEntryRank"><button type="submit" class="primary hall-submit" id="hallSubmit">EINTRAGEN</button></div></form><button type="button" class="text-button" id="hallSkip">Ohne Eintrag weiter</button></div>
+<p id="hallOutcome" class="hall-outcome" hidden></p><ol id="hallPreview" class="hall-list hall-preview" hidden aria-label="Hall of Fame Auszug"></ol>
+<p id="resultNote"></p><ol id="filmedCuts" hidden aria-label="Fertige Clips"></ol><a class="clip-download text-button" hidden download>Letzten Clip speichern</a><button class="primary" id="againBtn"><span id="againLabel">NOCH EIN RUN</span> <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button><div class="modal-links"><button class="text-button" id="resultsHallBtn">Ganze Hall of Fame</button><button class="text-button" id="menuBtn">Zurück zum Menü</button></div></div></section>
+@@TEXT(src/partials/hall-of-fame.html)@@
+@@TEXT(src/partials/touch.html)@@
+</main>
+<footer><div class="sound-display"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div><button id="soundButton" aria-label="Ton einschalten"><span id="trackName">FEIERABEND AUF ROLLEN</span><small id="soundState">Einmal tippen: Musik im Rollschuhladen</small></button></div><span class="footer-right" id="footerHint">SPACE Pumpen · ↑ ↓ Spur · ← → Hop / Spin · A Kick · S Grab · D Hand · F Variante</span></footer>
+</div>
+<noscript>Dieses Spiel benötigt JavaScript und WebGL.</noscript>
+<script>@@TEXT(assets/vendor/three.min.js)@@</script>
+<script>@@TEXT(src/clip.js)@@</script>
+<script>@@TEXT(src/game.js)@@</script>
+
+<!-- Embedded dependency licenses
+The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name "Press Start 2P".
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-->
+</body>
+</html>

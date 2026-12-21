@@ -45,3 +45,6 @@ jobs:
 
       - name: Run Flashpoint Node simulation tests
         run: node games/acorn-flashpoint/tests/sim.test.cjs
+
+      - name: Run Heusi BMX vendor and Node physics checks
+        run: python3 tools/test_heusi_bmx.py --node-only

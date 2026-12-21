@@ -182,6 +182,12 @@ def render_catalog_html(catalog):
         cards = '\n'.join(render_game_card(g) for g in members)
         subtitle = series.get('description') or series.get('subtitle') or ''
         desc_html = f'\n          <p class="series-desc">{html.escape(subtitle)}</p>' if subtitle else ''
+        link = series.get('link')
+        if link:
+            desc_html += (
+                f'\n          <p class="series-link"><a href="{html.escape(link["url"], quote=True)}" '
+                f'target="_blank" rel="noopener noreferrer">{html.escape(link["label"])} ↗</a></p>'
+            )
         sections.append(
             f'    <section class="series" aria-labelledby="series-{html.escape(sid, quote=True)}">\n'
             f'      <div class="series-head">\n'

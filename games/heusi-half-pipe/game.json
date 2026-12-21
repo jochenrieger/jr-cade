@@ -1,0 +1,10 @@
+{
+  "id": "heusi-half-pipe",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/heusi-half-pipe-og-v1.jpg",
+      "filename": "heusi-half-pipe-og-v1.jpg"
+    }
+  ]
+}
