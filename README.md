@@ -12,9 +12,9 @@ Where the arcade started: the real ramp at the Heusenstamm skatepark, with skate
 
 | Episode | Game | Style | Docs |
 | --- | --- | --- | --- |
-| 01 | **Heusi Half Pipe** | 3D skateboard vert from Georgeo's skateshop: flips, handplants, coping grinds, knee-pad slides, 8-bit soundtrack | [README](games/heusi-half-pipe/README.md) · [Physics](games/heusi-half-pipe/docs/PHYSICS.md) |
-| 02 | **Heusi Rollerskate Vol. 2** | Quad skates on the same vert with jr.doing: four-clip Tape Run, Inverts, Death Drops, toe-stop stalls, 80s synthpop | [README](games/heusi-rollerskate/README.md) · [Physics](games/heusi-rollerskate/docs/PHYSICS.md) |
-| 03 | **MARK · Heusenstamm BMX** | Mark König's BMX on the measured mini ramp: articulated rigid-body bike (Rapier), tabletops, barspins, tailwhips | [README](games/heusi-bmx/README.md) · [Physics](games/heusi-bmx/docs/PHYSICS.md) |
+| 01 | **Heusi Skateboard** | 3D skateboard vert from Georgeo's skateshop: flips, handplants, coping grinds, knee-pad slides, 8-bit soundtrack | [README](games/heusi-half-pipe/README.md) · [Physics](games/heusi-half-pipe/docs/PHYSICS.md) |
+| 02 | **Heusi Rollerskate** | Quad skates on the same vert with jr.doing: four-clip Tape Run, Inverts, Death Drops, toe-stop stalls, 80s synthpop | [README](games/heusi-rollerskate/README.md) · [Physics](games/heusi-rollerskate/docs/PHYSICS.md) |
+| 03 | **Heusenstamm BMX** | BMX on the measured mini ramp: articulated rigid-body bike (Rapier), tabletops, barspins, tailwhips | [README](games/heusi-bmx/README.md) · [Physics](games/heusi-bmx/docs/PHYSICS.md) |
 | 04 | **Heusi Königssturz** | Inked-comic boss fight on the vert: tricks load the hits that knock a pomegranate king off his chain, and every run ends as a comic page | [README](games/heusi-koenigssturz/README.md) · [Physics](games/heusi-koenigssturz/docs/PHYSICS.md) |
 | 05 | **Heusi Flow** | Comic vert trick session with real pump rhythm, coping grinds, same-wall airs and ranked lines | [README](games/heusi-flow/README.md) · [Physics](games/heusi-flow/docs/PHYSICS.md) |
 

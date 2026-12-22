@@ -360,12 +360,7 @@ body:has(#menu:not([hidden])) header button:focus-visible{outline-color:var(--or
 
 #startBtn:focus-visible,.character-choice:focus-visible{outline-color:#a8d50d}
 
-/* Tape spine in the shop, shot slate in the viewfinder. */
-.shop-heading h1 b {
-  display:inline-block; vertical-align:top; margin:.12em 0 0 .18em; padding:.16em .34em;
-  color:#191919; background:#ff8a3d; font:700 .42em/1.1 'Space Grotesk',sans-serif;
-  letter-spacing:.025em; transform:rotate(-4deg);
-}
+/* Shot slate in the viewfinder. */
 .shop-controls .mode-selector {gap:4px}
 .shop-controls .mode-selector .mode {border-radius:2px}
 #tapeSlate {
@@ -441,7 +436,6 @@ body:has(#menu:not([hidden])) header button:focus-visible{outline-color:var(--or
 .tape-sleeve {padding:clamp(18px,4vw,32px); border-top:9px solid var(--orange)}
 .sleeve-head {display:flex; justify-content:space-between; align-items:baseline; gap:12px; border-bottom:3px solid}
 .sleeve-head h2 {margin:0 0 5px; font:400 42px/1.1 Anton,sans-serif}
-.sleeve-head span {font-size:12px; font-weight:700}
 #shotList {padding:0; list-style:none; counter-reset:cut; margin:0 0 8px}
 #shotList li {counter-increment:cut; position:relative; padding:14px 0 12px 33px; border-bottom:1px solid #24231f66}
 #shotList li:before {content:counter(cut,decimal-leading-zero); position:absolute; left:0; top:17px; font:700 12px/1 'Space Grotesk',sans-serif}

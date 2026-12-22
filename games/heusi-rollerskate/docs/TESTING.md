@@ -55,7 +55,7 @@ suspend/resume. Each session is closed even after failures.
 Treat deterministic test results and visual inspection as separate evidence. Soundtrack checks and current cassette mapping are in [AUDIO](AUDIO.md); keep autoplay assertions synchronized with the selected shop/run tracks.
 
 
-## Vol. 2 acceptance
+## Tape Run and Clip acceptance
 
 Check all four cuts in order, rejected near misses, a bail followed by recovery, a timed-out cut and retry from its checkpoint. Check fresh pump and landing inputs on both walls, linked momentum, held input and repeated lip releases. Run the browser suite above.
 

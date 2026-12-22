@@ -88,7 +88,7 @@ for ident,track in tracks.items():
     stats=json.JSONDecoder().raw_decode(measure.stderr[measure.stderr.rfind('{'):])[0]
     normalize='loudnorm=I=-20:TP=-1.5:LRA=11:measured_I='+stats['input_i']+':measured_TP='+stats['input_tp']+':measured_LRA='+stats['input_lra']+':measured_thresh='+stats['input_thresh']+':offset='+stats['target_offset']+':linear=true'
     filename='goldene-speichen.mp3' if shop else 'beton-und-rueckenwind.mp3'
-    subprocess.run(['ffmpeg','-y','-v','error','-i',str(wav),'-af',body+','+normalize+f',aresample={SR},atrim=start_sample={frames}:end_sample={frames*2},asetpts=PTS-STARTPTS','-ar','44100','-codec:a','libmp3lame','-b:a','192k','-metadata','title='+track['name'],'-metadata','artist=MARK BMX',str(HERE/filename)],check=True)
+    subprocess.run(['ffmpeg','-y','-v','error','-i',str(wav),'-af',body+','+normalize+f',aresample={SR},atrim=start_sample={frames}:end_sample={frames*2},asetpts=PTS-STARTPTS','-ar','44100','-codec:a','libmp3lame','-b:a','192k','-metadata','title='+track['name'],'-metadata','artist=Heusenstamm BMX',str(HERE/filename)],check=True)
     wav.unlink();metrics[ident]['file']=filename;print(json.dumps(metrics[ident]),flush=True)
 print(json.dumps(metrics,indent=2))
 print('Both embedded loops rendered and verified.',flush=True)
