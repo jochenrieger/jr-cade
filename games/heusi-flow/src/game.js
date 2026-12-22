@@ -13,7 +13,7 @@
   const keep = () => save('prefs', prefs);
 
   // ---- Stage ----------------------------------------------------------------------------------------
-  let ink, world, rider, props, comic; const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 500), audio = FlowAudio.create();
+  let ink, world, rider, props, comic, choreo, face = null, carded = false; const scene = new T.Scene(), camera = new T.PerspectiveCamera(38, 1, 0.5, 500), audio = FlowAudio.create();
   let W = 1, H = 1, quality = 1, S = null, state = 'boot', sheet = '', time = 0, acc = 0, freeze = 0, slow = 0, slowK = 1, hype = 0, shake = 0, punch = 0, impactCd = 0, speed = 0, shownScore = 0, boardKey = '', hudKey = '', endT = 0, manual = false;
   let rhythm = false, grindShot = false, sparkT = 0; const inp = Sim.noInput(), held = Sim.noInput(), tap = Sim.noInput(), prev = {}, view = { x: 0, y: 0, z: 0, c: 0, vx: 0, vy: 0, s: 0, left: 0, kick: 0, flipA: 0, spinA: 0 };
 
@@ -62,7 +62,7 @@
   // ---- Pictures of the run, for the comic page ----------------------------------------------------------
   let shots = {}, pending = null, pageCanvas = null;
   const snap = (kind, o) => { if (!pending || (o.rank || 0) >= (pending.rank || 0)) pending = Object.assign({ kind, wait: 0.03 }, o); };
-  function takeShot(dt) { if (!pending || (pending.wait -= dt) > 0) return; const src = ink.renderer.domElement, k = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); const [px, py] = project(pending.x ?? view.x - (S.p.mode === 'air' ? S.p.side * 1.25 : 0), pending.y ?? view.y + (S.p.mode === 'air' ? 0.42 : 0.85), view.z); shots[pending.kind] = Object.assign(pending, { img: c, fx: clamp(px / W, 0, 1), fy: clamp(py / H, 0, 1), at: S ? S.clock : 0 }); pending = null; }
+  function takeShot(dt) { if (!pending || (pending.wait -= dt) > 0) return; const src = ink.renderer.domElement, k = Math.min(1, 1100 / Math.max(src.width, src.height)), c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); const [px, py] = project(pending.x ?? view.x - (S.p.mode === 'air' ? S.p.side * 1.25 : 0), pending.y ?? view.y + (S.p.mode === 'air' ? 0.42 : 0.85), pending.z ?? view.z); shots[pending.kind] = Object.assign(pending, { img: c, fx: clamp(px / W, 0, 1), fy: clamp(py / H, 0, 1), at: S ? S.clock : 0 }); pending = null; }
 
   // ---- Coaching: one sentence at a time, until the thing has been done once -----------------------------
   const touch = matchMedia('(pointer: coarse)').matches || (TEST && location.search.includes('touch')); document.body.classList.toggle('touch', touch); if (touch) for (const k of document.querySelectorAll('[data-touch]')) k.textContent = k.dataset.touch; let pad = false;
@@ -83,6 +83,37 @@
     return open.find(i => i > lastHint) ?? open[0] ?? -1;
   }
   function coach(dt) { nag -= dt; if (nag > 0 || S.ending) return; const i = lesson(); if (i < 0) return; lastHint = i; comic.caption(LESSON[i].t(), 3.4); nag = 6; }
+
+  // ---- The fan block ------------------------------------------------------------------------------------
+  let staged = false; const riderName = () => Rider.CAST[prefs.cast].name.split(',')[0].toUpperCase();
+  const cardShow = () => { if (staged) choreo.clear(); staged = false; if (choreo.cards({ calm: prefs.calm, tall: H > W })) { carded = true; audio.fx('choreo'); } };
+  function flagShow(left, right, legend) { if (staged) choreo.clear(); staged = false; if (choreo.flag(left, right, face, { calm: prefs.calm })) { flagShot = !!shots.flag && !legend; audio.fx('choreo', { big: true, rankKey: S.rank }); } }
+  let flagShot = true;
+  /** The rider alone on ink, for the big flag. Uses the stage before the first frame of a run. */
+  function portrait() {
+    const was = scene.children.map(o => o.visible), k = Ink.print, keepK = ['uSpeed', 'uVig', 'uDim', 'uMis', 'uImpact'].map(n => [n, k[n].value]), eye = new T.PerspectiveCamera(2 * Math.atan(0.62 * Math.max(1, H / W) / 6) * 180 / Math.PI, W / H, 0.5, 50);
+    rider.hero(v3.set(0, 0, 0).clone(), 0.3, 1 / 60, 0, 'grin'); const wall = new T.Mesh(Ink.P.plane(60, 60), Ink.material({ color: 0x2a2140, flat: true, id: 1892 })); wall.position.z = -6; scene.add(wall);
+    scene.children.forEach(o => { o.visible = o === wall || o === rider.root || !!o.isLight || o === world.sun.target; }); for (const [n] of keepK) k[n].value = 0;
+    eye.position.set(0, 1.95, 6); eye.lookAt(0, 1.95, 0); eye.updateMatrixWorld(); ink.render(scene, eye);
+    const src = ink.renderer.domElement, d = Math.min(src.width, src.height); face = document.createElement('canvas'); face.width = face.height = 640; face.getContext('2d').drawImage(src, (src.width - d) / 2, (src.height - d) / 2, d, d, 0, 0, 640, 640);
+    scene.remove(wall); wall.geometry.dispose(); wall.material.dispose(); Ink.materials.splice(Ink.materials.indexOf(wall.material), 1); scene.children.forEach((o, i) => { o.visible = was[i]; }); for (const [n, v] of keepK) k[n].value = v;
+  }
+
+  // Secret: typed words or five quick taps call a show. It counts for nothing, and a show the run has earned replaces it.
+  const SECRET = {
+    HEUSI: () => { if (!choreo.cards({ calm: prefs.calm, tall: H > W })) return false; audio.fx('choreo'); return true; },
+    OLEOLE: () => { if (choreo.kind && !staged) return false; choreo.clear(); if (state === 'menu') { portrait(); rider.reset(); } choreo.flag('LEGENDE', riderName(), face, { calm: prefs.calm }); audio.fx('choreo', { big: true }); return true; },
+  };
+  const stage = word => { if (sheet || state !== 'menu' && state !== 'play') return; if (SECRET[word]()) staged = true; };
+  let typed = '', typedAt = 0;
+  /** Returns true for a letter that belongs to a word and must not steer the rider. */
+  function secret(e) {
+    if (e.repeat || !/^[a-z]$/i.test(e.key || '')) return false;
+    typed = ((e.timeStamp - typedAt > 1500 ? '' : typed) + e.key.toUpperCase()).slice(-6); typedAt = e.timeStamp;
+    const word = Object.keys(SECRET).find(w => typed.endsWith(w)); if (word) { typed = ''; stage(word); }
+    return !!word || typed.endsWith('HEUS');
+  }
+  for (const [sel, word] of [['#menu .logo', 'HEUSI'], ['#pip', 'OLEOLE']]) { let n = 0, at = 0; document.querySelector(sel).addEventListener('click', e => { n = e.timeStamp - at > 700 ? 1 : n + 1; at = e.timeStamp; if (n === 5) { n = 0; stage(word); } }); }
 
   // ---- Simulation events ------------------------------------------------------------------------------------
   let unlocked = false, airShot = false;
@@ -127,6 +158,7 @@
       comic.shout(Sim.RANKS[e.rank].name.toUpperCase() + '!', 1.5, 'Neuer Rang');
       nag = 2.2;
       hype = 1;
+      if (!Sim.RANKS[e.rank].count) flagShow('LEGENDE', riderName(), true);
     },
     land(e) {
       audio.mood({ level: S.rank + 1, frenzy: S.mult >= 5 });
@@ -150,6 +182,8 @@
       if (shots.cand && e.pts > (shots.trick?.pts || 0)) {
         shots.trick = { ...shots.cand, pts: e.pts, word, style, text: e.names.join(' + ') };
       }
+      if (line && e.combo % 20 === 0) flagShow(e.combo + ' IN', 'FOLGE');
+      else if (line && e.combo % 10 === 0 || big && e.combo && !stale && !carded) cardShow();
       if (line) snap('line', { word: 'FLOW!', style: 'good', text: e.combo + ' in Folge', zoom: 1.7, wait: 0.35 });
     },
     bail(e) {
@@ -168,6 +202,7 @@
   };
   function watchAir() {
     const p = S.p;
+    if (!flagShot && choreo.full && p.mode !== 'grind' && !pending) { flagShot = true; snap('flag', { wait: 0, x: 0, y: 6, z: -17, zoom: 1.15, word: '', text: 'Die Kurve zeigt Flagge.' }); }
     if (p.mode === 'grind' || p.mode === 'stall') {
       if (!grindShot && Math.max(p.grindT, p.stallT) > (p.mode === 'grind' ? 0.42 : 0.2)) {
         grindShot = airShot = true;
@@ -226,7 +261,7 @@
   const press = (k, on) => { if (on && !held[k]) tap[k] = true; held[k] = on; }, release = () => { for (const k in held) held[k] = tap[k] = false; };
   const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || state === 'boot') return; if (typing() && e.code !== 'Escape') return; const a = KEYS[e.code]; if (e.code !== 'Tab') audio.unlock();
+    if (e.ctrlKey || e.metaKey || e.altKey || state === 'boot') return; if (typing() && e.code !== 'Escape') return; const a = KEYS[e.code]; if (e.code !== 'Tab') audio.unlock(); if (secret(e)) return;
     if (state === 'play' && !sheet) { if (a) { e.preventDefault(); if (!e.repeat) press(a, true); return; } if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') return open('pause'); if (e.code === 'Backspace') { e.preventDefault(); return start(S.mode); } if (e.code === 'KeyK') { prefs.cam = prefs.cam ? 0 : 1; keep(); comic.caption(prefs.cam ? 'Kamera: nah dran' : 'Kamera: ganze Rampe', 1.4); return; } }
     if (e.repeat && !/^Arrow/.test(e.code)) return; if (e.code === 'KeyM' || e.code === 'KeyB') return mute(!prefs.mute);
     if (sheet) { if (e.code === 'Escape' || (sheet === 'pause' && e.code === 'KeyP')) { e.preventDefault(); return back(); } if (e.code === 'Backspace' && sheet === 'pause') { e.preventDefault(); return start(S.mode); } if (e.code === 'Enter' && sheet === 'results' && !/BUTTON|A/.test(document.activeElement.tagName)) { e.preventDefault(); return start('run'); } return nav(e); }
@@ -240,12 +275,12 @@
 
   // ---- Screens ------------------------------------------------------------------------------------------------------
   const SHEETS = ['pause', 'help', 'settings', 'hall', 'results']; let from = '';
-  function show(name) { sheet = name; for (const s of SHEETS) $(s).hidden = s !== name; document.body.classList.toggle('sheet', !!name); $('menu').hidden = state !== 'menu' || !!name; $('pip').hidden = state !== 'menu' || !!name; $('hud').hidden = !(state === 'play' || state === 'over') || name === 'results'; $('touch').hidden = !(state === 'play' && !name && touch); if (name) { const f = $(name).querySelector('[data-first]') || $(name).querySelector('button'); if (f && !(name === 'results' && !$('entry').hidden)) f.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur(); }
+  function show(name) { audio.pauseShow(!!name && name !== 'results'); sheet = name; for (const s of SHEETS) $(s).hidden = s !== name; document.body.classList.toggle('sheet', !!name); $('menu').hidden = state !== 'menu' || !!name; $('pip').hidden = state !== 'menu' || !!name; $('hud').hidden = !(state === 'play' || state === 'over') || name === 'results'; $('touch').hidden = !(state === 'play' && !name && touch); if (name) { const f = $(name).querySelector('[data-first]') || $(name).querySelector('button'); if (f && !(name === 'results' && !$('entry').hidden)) f.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur(); }
   function open(name) { if (name === 'pause') { release(); audio.muffle(true); $('pauseNote').textContent = nf(S.score) + ' Punkte · ' + Sim.RANKS[S.rank].name + ' · ' + S.combo + ' in Folge'; } else from = sheet; if (name === 'hall') renderHall(-1); if (name === 'settings') syncSettings(); audio.fx('ui'); show(name); }
   function back() { audio.fx('ui'); if (sheet === 'pause') { audio.muffle(false); show(''); return; } if (sheet === 'results') return menu(); const f = from; from = ''; show(f); }
-  function menu() { state = 'menu'; S = null; comic.clear(); props.clear(); rider.reset(); acc = freeze = slow = 0; world.setLook(prefs.look); world.board(hall.length ? nf(hall[0].score) : '1:30', hall.length ? 'REKORD: ' + hall[0].name.toUpperCase() : 'HEUSI FLOW', 5, 5); audio.muffle(false); audio.play('strut'); boardKey = ''; syncCast(); show(''); }
+  function menu() { audio.stopShow(); state = 'menu'; S = null; choreo.clear(); comic.clear(); props.clear(); rider.reset(); acc = freeze = slow = 0; world.setLook(prefs.look); world.board(hall.length ? nf(hall[0].score) : '1:30', hall.length ? 'REKORD: ' + hall[0].name.toUpperCase() : 'HEUSI FLOW', 5, 5); audio.muffle(false); audio.play('strut'); boardKey = ''; syncCast(); show(''); }
   function start(mode) {
-    audio.unlock(); S = Sim.create({ mode }); state = 'play'; acc = freeze = slow = impactT = shake = punch = 0; shownScore = 0; el.fly.classList.remove('go'); boardKey = hudKey = ''; hype = 0.3; shots = {}; pending = null; airShot = grindShot = rhythm = unlocked = false; autos = 0; lastHint = -1; nag = 0.7; release(); comic.clear(); props.clear(); rider.setCast(prefs.cast); rider.reset(); copy(prev); world.setLook(prefs.look); audio.muffle(false); audio.play('punk'); audio.mood({ level: 1 }); audio.fx('go'); comic.word('LOS', 0.5, 0.36, { screen: true, style: 'wucht', size: 150, life: 0.7 }); from = ''; show(''); interpolate(); aim(0, true); hud(0);
+    audio.stopShow(); audio.unlock(); S = Sim.create({ mode }); state = 'play'; acc = freeze = slow = impactT = shake = punch = 0; shownScore = 0; el.fly.classList.remove('go'); boardKey = hudKey = ''; hype = 0.3; shots = {}; pending = null; airShot = grindShot = rhythm = unlocked = false; autos = 0; lastHint = -1; nag = 0.7; release(); comic.clear(); props.clear(); rider.setCast(prefs.cast); world.setLook(prefs.look); choreo.clear(); carded = false; flagShot = true; portrait(); rider.reset(); copy(prev); audio.muffle(false); audio.play('punk'); audio.mood({ level: 1 }); audio.fx('go'); comic.word('LOS', 0.5, 0.36, { screen: true, style: 'wucht', size: 150, life: 0.7 }); from = ''; show(''); interpolate(); aim(0, true); hud(0);
   }
   const castList = () => Object.keys(Rider.CAST).filter(k => k !== 'kern' || memory.kern);
   function cast(d) { const l = castList(), i = (l.indexOf(prefs.cast) + d + l.length) % l.length; prefs.cast = l[i]; keep(); audio.fx('ui'); syncCast(); }
@@ -260,7 +295,7 @@
   // ---- Results --------------------------------------------------------------------------------------------------------
   const rankOf = score => { const i = hall.findIndex(h => score > h.score); return i >= 0 ? i : hall.length; };
   function results() {
-    const st = S.stats, run = S.mode === 'run'; memory.runs++; save('memory', memory); comic.clear(); const order = ['trick', 'line', 'bail', 'end', 'start', 'cand'];
+    const st = S.stats, run = S.mode === 'run'; memory.runs++; save('memory', memory); comic.clear(); const order = ['trick', 'flag', 'line', 'bail', 'end', 'start', 'cand'];
     const list = order.filter(k => k !== 'cand' || !shots.trick).map(k => shots[k]).filter(Boolean).slice(0, 4).sort((a, b) => a.at - b.at);
     const rank = Sim.RANKS[S.rank].name;
     pageCanvas = Comic.page(list, { no: memory.runs, date: new Date().toLocaleDateString('de-DE'), rider: Rider.CAST[prefs.cast].name, score: S.score, lines: [rank, `Längste Serie: ${st.bestCombo}`, `Höchster Flug ${metres(Math.max(0, st.bestAir))}`, `${st.landed} Tricks, ${st.bails} Stürze`] }); const old = $('page'); pageCanvas.id = 'page'; pageCanvas.setAttribute('role', 'img'); pageCanvas.setAttribute('aria-label', `Comicseite dieses Laufs: ${nf(S.score)} Punkte, ${rank}.`); old.replaceWith(pageCanvas);
@@ -311,7 +346,7 @@
       if (touch) { holdBtn.classList.toggle('now', !!overlay.pump && overlay.pump.hot); edgeBtn.classList.toggle('now', p.mode === 'grind' && !!overlay.plant && p.grindK >= Sim.COPING.green); }
       const sp = prefs.calm ? 0 : clamp((speed - 10) / 8, 0, 0.42); Ink.print.uSpeed.value = lerp(Ink.print.uSpeed.value, state === 'play' ? sp : 0, 1 - Math.exp(-dt * 12)); const [fx, fy] = project(view.x, view.y + 1, view.z); Ink.print.uFocus.value.set(clamp(fx / W, 0, 1), clamp(1 - fy / H, 0, 1));
     }
-    Ink.print.uMis.value = prefs.calm ? 0 : shake * 3; Ink.print.uDim.value = lerp(Ink.print.uDim.value, sheet ? 0.55 : 0, 1 - Math.exp(-dt * 10)); world.update(time, hype, S && state !== 'menu' ? S.spot : null, dt); aim(dt, false); audio.frame({ on: state === 'play' && !sheet, hype, speed, grind: S && S.p.mode === 'grind' && !S.p.dropT && state === 'play' && !sheet ? S.p.vz : 0, ramp: S && S.p.mode === 'ramp' && state === 'play' && !sheet, air: S && S.p.mode === 'air' && state === 'play' && !sheet });
+    Ink.print.uMis.value = prefs.calm ? 0 : shake * 3; Ink.print.uDim.value = lerp(Ink.print.uDim.value, sheet ? 0.55 : 0, 1 - Math.exp(-dt * 10)); choreo.update(sheet && sheet !== 'results' ? 0 : dt); world.busy = choreo.busy; world.update(time, hype, S && state !== 'menu' ? S.spot : null, dt); aim(dt, false); audio.frame({ on: state === 'play' && !sheet, hype, speed, grind: S && S.p.mode === 'grind' && !S.p.dropT && state === 'play' && !sheet ? S.p.vz : 0, ramp: S && S.p.mode === 'ramp' && state === 'play' && !sheet, air: S && S.p.mode === 'air' && state === 'play' && !sheet });
   }
   const HERO = new T.Vector3(3.2, -0.4, 9);
   function draw(dt) { ink.render(scene, camera); if (S && state !== 'menu') takeShot(dt || 1 / 60); comic.draw(dt, project, overlay); }
@@ -321,9 +356,9 @@
   async function boot() {
     try { await Promise.all([document.fonts.load('40px Anton', 'FLOW'), document.fonts.load('700 20px "Space Grotesk"', 'FLOW')]); } catch { /* fallback font */ }
     try { ink = Ink.create($('world')); } catch (err) { $('fatal').hidden = false; $('boot').hidden = true; console.warn('WebGL 2:', err.message); return; }
-    world = World.build(scene); rider = Rider.create(scene, world); props = Props.create(scene); comic = Comic.create($('comic')); addEventListener('resize', resize); resize(); audio.volume(prefs); mute(prefs.mute); syncSettings(); menu(); aim(0, true); frame(1 / 60); draw(1 / 60); $('boot').hidden = true; document.body.classList.add('ready'); requestAnimationFrame(t => { before = t; loop(t); });
+    world = World.build(scene); choreo = Choreo.create(scene, world.stand); rider = Rider.create(scene, world); props = Props.create(scene); comic = Comic.create($('comic')); addEventListener('resize', resize); resize(); audio.volume(prefs); mute(prefs.mute); syncSettings(); menu(); aim(0, true); frame(1 / 60); draw(1 / 60); $('boot').hidden = true; document.body.classList.add('ready'); requestAnimationFrame(t => { before = t; loop(t); });
   }
-  if (TEST) window.__flow = { get S() { return S; }, get state() { return state; }, get sheet() { return sheet; }, prefs, memory, audio, get hall() { return hall; }, get shots() { return shots; }, get comic() { return comic; }, get rider() { return rider; }, view, cam, camera, start, menu, open, back, press, results, frame, draw, project, get page() { return pageCanvas; }, set manual(v) { manual = v; }, get manual() { return manual; },
+  if (TEST) window.__flow = { get S() { return S; }, get state() { return state; }, get sheet() { return sheet; }, prefs, memory, audio, get hall() { return hall; }, get shots() { return shots; }, get comic() { return comic; }, get rider() { return rider; }, get choreo() { return choreo; }, get face() { return face; }, view, cam, camera, start, menu, open, back, press, results, frame, draw, project, get page() { return pageCanvas; }, set manual(v) { manual = v; }, get manual() { return manual; },
     /** Plays on by itself: seconds of real frames with the pilot (skill 0..1) or a script on the controls. */
     run(sec, o = {}) { manual = true; for (let i = 0; i < sec * 60 && (state === 'play' || state === 'over' || state === 'menu'); i++) { if (sheet === 'results') break; frame(1 / 60, o.keys ? () => { for (const k in inp) inp[k] = held[k] || tap[k]; } : () => Sim.pilot(S, inp, o.skill ?? 0.8)); if (o.draw || pending) draw(1 / 60); else comic.draw(1 / 60, project, overlay); if (o.until && o.until(S)) break; } draw(1 / 60); return S ? { clock: S.clock, score: S.score, rank: S.rank, mode: S.p.mode } : null; } };
   boot();

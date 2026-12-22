@@ -30,7 +30,7 @@ const World = (() => {
   }
 
   function build(scene) {
-    const front = new Batch(), back = new Batch(), out = {};
+    const front = new Batch(), back = new Batch(), out = { busy: 0 };
     const mesh = (geo, mat, o = {}) => { const m = new T.Mesh(geo, mat); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; if (o.at) m.position.set(...o.at); if (o.rot) m.rotation.set(...o.rot); scene.add(m); return m; };
     const beam = (b, a, c, w, d, color, o = {}) => { const va = new T.Vector3(...a), vc = new T.Vector3(...c), v = vc.clone().sub(va), len = v.length(); const m = new T.Matrix4().compose(va.add(vc).multiplyScalar(0.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()), new T.Vector3(1, 1, 1)); return b.add(o.round ? P.tube(w, d, len, o.seg || 10) : P.box(w, len, d), color, Object.assign({ matrix: m }, o)); };
     /** Steel lattice girder between two points. */
@@ -87,7 +87,7 @@ const World = (() => {
     for (let i = 0; i < 40; i++) { const x = (rnd() < 0.5 ? -1 : 1) * (10 + rnd() * 10), z = -6 + rnd() * 15, n = 4 + Math.floor(rnd() * 4), id = front.nextId++; for (let j = 0; j < n; j++) front.add(P.tube(0.004, 0.04, 0.5 + rnd() * 0.6, 4), [0x5f6b2c, 0x7a7a34, 0x48562c][j % 3], { id, at: [x + (rnd() - 0.5) * 0.5, -0.14, z + (rnd() - 0.5) * 0.4], rot: [(rnd() - 0.5) * 0.7, 0, (rnd() - 0.5) * 0.9] }); }
 
     // ---- Stand ----------------------------------------------------------------------------------------
-    const CZ = 14, seats = [], rows = 6, arc = 1.02;
+    const CZ = 14, seats = [], rows = 6, arc = 1.02; out.stand = { z: CZ, rows, radius: r => 27 + r * 1.75, height: r => 1.4 + r * 1.15 };
     for (let r = 0; r < rows; r++) {
       const rad = 27 + r * 1.75, y = 1.4 + r * 1.15, n = 26 + r * 2;
       for (let i = 0; i < n; i++) { const a = -arc + 2 * arc * (i + 0.5) / n, w = 2 * arc * rad / n; back.add(P.box(w + 0.06, 1.15 + (r === 0 ? 1.8 : 0), 1.85), 0x5a5078, { id: 40 + r, shade: 0.86, at: [Math.sin(a) * rad, y - 0.55 - (r === 0 ? 0.9 : 0), CZ - Math.cos(a) * rad], rot: [0, -a, 0] }); }
@@ -99,16 +99,16 @@ const World = (() => {
     const wall = canvasTex(2048, 256, (x, w, h) => { x.fillStyle = '#7f9440'; x.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { x.fillStyle = i % 2 ? 'rgba(160,180,84,.5)' : 'rgba(60,76,34,.4)'; x.fillRect(rnd() * w, rnd() * h * 0.7, 60 + rnd() * 220, 40 + rnd() * 120); } for (let i = 0; i < 110; i++) { x.fillStyle = 'rgba(30,24,40,.35)'; x.fillRect(rnd() * w, 0, 1 + rnd() * 5, 30 + rnd() * 226); } x.strokeStyle = 'rgba(20,16,34,.8)'; x.lineWidth = 4; for (let i = 1; i < 12; i++) { x.beginPath(); x.moveTo(i * w / 12, 0); x.lineTo(i * w / 12, h); x.stroke(); } for (const [t, k, c] of [['HEUSENSTAMM', 0.262, BONE], ['ENTHUSIASTEN', 0.738, LIME]]) blockText(x, t, w * k, h / 2 + 8, 190, c, INK, 24, w * 0.45); });
     { const g = new T.CylinderGeometry(25.9, 25.9, 2.5, 48, 1, true, Math.PI - 0.62, 1.24), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); mesh(P.raw(g), Ink.material({ map: wall, id: 960, double: true, shade: 0.2 }), { at: [0, 1.0, CZ], cast: false, receive: false }); }
 
-    // ---- Banner of the Enthusiasten: the back row holds it up, above every raised fist ------------------
+    // ---- Banner of the Enthusiasten: two poles on the terrace behind the last row, so the big flag passes in front
     { const cloth = canvasTex(2048, 224, (x, w, h) => { x.fillStyle = INK; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(120,104,170,${0.05 + (i * 7 % 5) * 0.025})`; x.fillRect(i * 53 % 41 * w / 41, 0, 5 + i * 11 % 17, h); } blockText(x, 'HEUSENSTAMM', w * 0.265, h / 2 + 6, 176, BONE, null, 0, w * 0.44); blockText(x, 'ENTHUSIASTEN', w * 0.735, h / 2 + 6, 176, LIME, null, 0, w * 0.44); });
-      const r = 27 + (rows - 1) * 1.75 - 0.7, span = 15 / r, g = new T.CylinderGeometry(r, r, 1.6, 48, 3, true, Math.PI - span / 2, span), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) { const k = u.getX(i); u.setX(i, 1 - k); q.setY(i, q.getY(i) - 0.26 * Math.sin(k * Math.PI) + 0.06 * Math.sin(k * 31)); }
-      const b = out.banner = new T.Group(); b.position.set(0, 1.4 + (rows - 1) * 1.15 + 3.35, CZ); scene.add(b);
+      const r = 27 + (rows - 1) * 1.75 + 0.9, span = 15.6 / r, g = new T.CylinderGeometry(r, r, 1.6, 48, 3, true, Math.PI - span / 2, span), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) { const k = u.getX(i); u.setX(i, 1 - k); q.setY(i, q.getY(i) - 0.26 * Math.sin(k * Math.PI) + 0.06 * Math.sin(k * 31)); }
+      const b = out.banner = new T.Group(); b.position.set(0, 1.4 + (rows - 1) * 1.15 + 3.9, CZ); scene.add(b);
       const add = (geo, m, at) => { const o = new T.Mesh(geo, m); if (at) o.position.set(...at); b.add(o); }; add(P.raw(g), Ink.material({ map: cloth, id: 961, double: true, shade: 0.25 }));
-      for (const e of [-1, 1]) add(P.tube(0.07, 0.07, 3.6, 8), Ink.material({ color: 0xb98a58, id: 962 }), [Math.sin(e * span / 2) * r, -0.8, -Math.cos(span / 2) * r - 0.06]); b.userData = { y: b.position.y }; }
+      for (const e of [-1, 1]) add(P.tube(0.07, 0.07, 5.4, 8), Ink.material({ color: 0xb98a58, id: 962 }), [Math.sin(e * span / 2) * r, -1.7, -Math.cos(span / 2) * r - 0.06]); b.userData = { y: b.position.y }; }
 
-    // ---- Scoreboard: a hijacked sports-ground display -------------------------------------------------
-    const bx = -14.6, bz = -14.5, by = 10.6; back.add(P.box(10.6, 5, 0.9), 0x2c2744, { at: [bx, by, bz], shade: 0.1 }); for (const dx of [-4.6, 4.6]) girder(back, [bx + dx, 0, bz - 0.5], [bx + dx, by, bz - 0.5], 0.9, 8, 0x5a5078, { shade: 0.6 });
-    const board = canvasTex(1024, 470, () => {}); mesh(P.plane(9.9, 4.54), Ink.material({ map: board, flat: true, id: 970 }), { at: [bx, by, bz + 0.5], cast: false });
+    // ---- Scoreboard: a hijacked sports-ground display. It stands behind the stand like the floodlights: nothing grows out of the crowd
+    const bx = -18, bz = -23.6, by = 13.4; back.add(P.box(12.6, 5.95, 0.9), 0x2c2744, { at: [bx, by, bz], shade: 0.1 }); for (const dx of [-4.4, 4.4]) girder(back, [bx + dx, 0, bz - 0.5], [bx + dx, by, bz - 0.5], 0.9, 10, 0x5a5078, { shade: 0.6 });
+    const board = canvasTex(1024, 470, () => {}); mesh(P.plane(11.77, 5.4), Ink.material({ map: board, flat: true, id: 970 }), { at: [bx, by, bz + 0.5], cast: false });
     out.board = (time, name, progress, max) => board.redraw((x, w, h) => { x.fillStyle = '#0c0818'; x.fillRect(0, 0, w, h); x.textAlign = 'left'; blockText(x, name, w / 2, 66, 78, BONE, null, 0, w - 80); blockText(x, time, w / 2, 238, 236, '#ff9952', null, 0, w - 60); const s = Math.min(74, 920 / max); for (let i = 0; i < max; i++) { x.fillStyle = i < progress ? ACID : '#2a2140'; x.save(); x.translate(w / 2 + (i - (max - 1) / 2) * s, 410); x.transform(1, 0, -0.25, 1, 0, 0); x.fillRect(-s * 0.38, -26, s * 0.76, 52); x.restore(); } x.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < h; y += 6) x.fillRect(0, y, w, 2); });
 
     // ---- Schloss, pine wood, floodlights -------------------------------
@@ -117,10 +117,10 @@ const World = (() => {
     const crag = (() => { const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.24 * Math.sin(x * 9 + z * 5) * Math.cos(y * 8 + x * 4) + 0.1 * Math.sin(z * 17 + y * 11); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return P.raw(g); })();
     for (let i = 0; i < 40; i++) { const left = i % 2, x = left ? -19 - rnd() * 38 : 15 + rnd() * 48, z = -32 - rnd() * 18, h = 12 + rnd() * 8, id = 310 + i, lean = (rnd() - 0.5) * 1.6; beam(back, [x, 0, z], [x + lean, h, z], 0.16, 0.34, 0x7a4636, { round: true, shade: 0.72 }); for (let j = 0; j < 5; j++) back.add(crag, 0x35523f, { id, shade: 0.74, at: [x + lean + (rnd() - 0.5) * 3.6, h - 2.4 + j * 0.85 + rnd(), z + (rnd() - 0.5) * 2], scale: [(2.3 - j * 0.24) * (0.8 + rnd() * 0.5), 0.7 + rnd() * 0.4, 1.6], rot: [0, rnd() * 6, (rnd() - 0.5) * 0.3] }); }
     out.lamps = Ink.material({ color: 0xfff3c4, id: 980, glow: 1 });
-    for (const x of [-22, 22.5]) { girder(back, [x, 0, -13], [x, 17, -13], 0.9, 14, 0x5a5078, { shade: 0.65 }); back.add(P.box(5, 2.6, 0.4), 0x2c2744, { at: [x, 18, -13], rot: [0.25, 0, 0], shade: 0.5 }); for (let i = 0; i < 6; i++) mesh(P.tube(0.52, 0.44, 0.35, 16), out.lamps, { at: [x - 1.6 + (i % 3) * 1.6, 18.6 - Math.floor(i / 3) * 1.2, -12.6], rot: [Math.PI / 2 + 0.25, 0, 0], cast: false }); }
+    for (const x of [-26.4, 26.8]) { girder(back, [x, 0, -16], [x, 18, -16], 0.9, 15, 0x5a5078, { shade: 0.65 }); back.add(P.box(5, 2.6, 0.4), 0x2c2744, { at: [x, 19, -16], rot: [0.25, 0, 0], shade: 0.5 }); for (let i = 0; i < 6; i++) mesh(P.tube(0.52, 0.44, 0.35, 16), out.lamps, { at: [x - 1.6 + (i % 3) * 1.6, 19.6 - Math.floor(i / 3) * 1.2, -15.6], rot: [Math.PI / 2 + 0.25, 0, 0], cast: false }); }
     // Cables, and the shoes that always end up on them
     const wire = (a, b, sag, shoes) => { const pt = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * sag, lerp(a[2], b[2], t)]; for (let i = 0; i < 18; i++) beam(back, pt(i / 18), pt((i + 1) / 18), 0.025, 0.025, 0x15112a, { round: true, seg: 5, id: 395 }); for (const t of shoes) { const [x, y, z] = pt(t); for (const d of [-0.16, 0.16]) { const l = 0.8 + d * 1.6; beam(back, [x, y, z], [x + d, y - l, z], 0.02, 0.02, 0xe9dfc8, { round: true, seg: 4, id: 396 }); back.add(P.ball(0.24, 1.5, 0.75, 0.8, 10), 0xc2182f, { at: [x + d + 0.1, y - l - 0.12, z], rot: [0, 0, 0.5], shade: 0.15 }); back.add(P.box(0.7, 0.09, 0.32), 0xe9dfc8, { at: [x + d + 0.16, y - l - 0.28, z], rot: [0, 0, 0.5] }); } } };
-    wire([-22, 17, -12.6], [22.5, 17, -12.6], 1.6, [0.22, 0.89]);
+    wire([-26.4, 18, -15.6], [26.8, 18, -15.6], 1.8, [0.22, 0.89]);
 
     out.front = mesh(front.geometry(), Ink.material({ batch: true })); out.back = mesh(back.geometry(), Ink.material({ batch: true, double: true }), { cast: false, receive: false }); out.front.frustumCulled = out.back.frustumCulled = false;
 
@@ -176,6 +176,7 @@ const World = (() => {
     out.LOOKS = LOOKS;
     out.setLook = name => { const l = LOOKS[name] || LOOKS.feierabend; sky.uTop.value.set(l.top); sky.uMid.value.set(l.mid); sky.uLow.value.set(l.low); sky.uLn.value.set(l.ln); sky.uSunC.value.set(l.sunC); sky.uSunP.value.set(...l.sunP).normalize(); sky.uNight.value = l.night; const k = Ink.look; k.uSun.value.set(...l.dir).normalize(); sun.position.copy(k.uSun.value).multiplyScalar(34).add(sun.target.position); k.uTint.value.set(l.tint); k.uDeep.value.set(l.deep); k.uRim.value.set(l.rim); k.uShadeA.value.set(l.a); k.uShadeB.value.set(l.b); k.uHaze.value.set(l.haze); k.uKey.value.set(l.key); Ink.print.uVig.value = l.vig; out.cloudMat.forEach(m => m.uniforms.uColor.value.set(l.cloud)); out.lamps.uniforms.uColor.value.set(l.night ? 0xffffff : 0xffc98a); return l; };
     out.update = (t, hype, spot, dt = 0) => {
+      hype *= 1 - out.busy * 0.8;   // the block needs both hands for its choreography
       const o = out.spot; o.g.visible = !!spot;
       if (spot) {
         if (o.n !== spot.n) { o.n = spot.n; o.t = 0; o.g.position.set(spot.side * WALL, H, spot.z); }
@@ -184,11 +185,11 @@ const World = (() => {
         o.glow.uniforms.uColor.value.setHex(Math.sin(t * 7) > 0 ? 0x61efbe : 0xb9ffe6);
       }
       Ink.look.uTime.value = t; Ink.look.uHype.value = hype;
-      for (const s of out.signs) { s.position.y = s.userData.y + Math.abs(Math.sin(t * 4 + s.userData.ph)) * (0.06 + hype * 0.6); s.rotation.z = Math.sin(t * 2.4 + s.userData.ph) * (0.03 + hype * 0.08); }
+      for (const s of out.signs) { s.position.y = s.userData.y + Math.abs(Math.sin(t * 4 + s.userData.ph)) * (0.06 + hype * 0.6) - out.busy * 3; s.visible = out.busy < 0.95; s.rotation.z = Math.sin(t * 2.4 + s.userData.ph) * (0.03 + hype * 0.08); }
       out.banner.position.y = out.banner.userData.y + Math.sin(t * 2.2) * 0.05 + Math.abs(Math.sin(t * 4)) * hype * 0.22; out.banner.rotation.z = Math.sin(t * 1.7) * (0.004 + hype * 0.008);
       out.clouds.forEach((c, i) => { c.position.x = c.userData.x + Math.sin(t * 0.02 + i) * 6; });
     };
     return out;
   }
-  return { build, canvasTex, blockText, spray, mark, Z0, Z1, BONE, INK, BLOOD, ACID };
+  return { build, canvasTex, blockText, spray, mark, Z0, Z1, BONE, INK, BLOOD, ACID, LIME };
 })();
