@@ -1,0 +1,50 @@
+<section id="pause" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="pauseT">
+  <h2 id="pauseT">Pause</h2><p id="pauseNote"></p>
+  <button class="row main" data-first data-do="back">Weiter <kbd>Esc</kbd></button><button class="row" data-do="again">Neu starten <kbd>R</kbd></button><button class="row" data-do="help">So geht’s</button><button class="row" data-do="settings">Einstellungen</button><button class="row" data-do="mute" aria-pressed="false">Ton aus</button><button class="row" data-do="quit">Aufhören</button>
+</section>
+<section id="help" class="sheet wide" hidden role="dialog" aria-modal="true" aria-labelledby="helpT">
+  <h2 id="helpT">So geht’s</h2>
+  <p class="lead">Über der Rampe hängt König Granat. Du hast 90 Sekunden. Jeder gestürzte König bringt neue Zeit.</p>
+  <div class="cols">
+    <dl class="keys">
+      <dt><kbd data-touch="Halten">Leertaste</kbd></dt><dd>Halten zum Tiefgehen, an der Kante loslassen. Genau auf den Punkt heißt höher.</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>In der Luft lenken. Beim Absprung nach innen halten springt quer über die Rampe.</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Backflip und Frontflip</dd>
+      <dt><kbd data-touch="Kick">A</kbd> <kbd data-touch="360">D</kbd></dt><dd>Kickflip und 360er</dd>
+      <dt><kbd data-touch="Grab">S</kbd></dt><dd>Halten für einen Grab. Länger halten zahlt mehr.</dd>
+      <dt><kbd data-touch="Halten">Leertaste</kbd> in der Luft</dt><dd>Arschbombe. In die Schräge gelandet gibt sie Schwung.</dd>
+      <dt><kbd data-touch="360">D</kbd> an der Kante</dt><dd>Handplant. Im grünen Bereich loslassen wirft dich hoch.</dd>
+      <dt><kbd data-touch="Sturz">E</kbd></dt><dd>Königssturz, sobald die Leiste voll ist.</dd>
+    </dl>
+    <ul class="rules">
+      <li><b>Erst der Trick, dann der König.</b> Jeder Trick lädt einen Treffer, deine Spur wird rot. Zwei Tricks oder eine Arschbombe zählen doppelt.</li>
+      <li><b>Landen zahlt aus.</b> Punkte aus der Luft gehören dir erst am Boden. Jede Landung mit Trick hebt den Faktor, bis ×10. Ein Sturz setzt ihn zurück.</li>
+      <li><b>Knapp ist besser.</b> Ein Trick, der kurz vor dem Aufsetzen fertig wird, bringt die Hälfte extra.</li>
+      <li><b>Kerne zurückschicken.</b> Ab dem zweiten König spuckt er. Läuft gerade ein Trick, fliegen die Kerne zu ihm zurück. Auf der Rampe hilft Ducken.</li>
+      <li><b>Jeder dritte trägt Eisen.</b> Die Maske bricht bei zwei Tricks, Arschbombe, Spraydose oder Königssturz.</li>
+      <li><b>Drei Könige in einem Run</b> schalten noch jemanden frei.</li>
+    </ul>
+  </div>
+  <p class="small keysonly">Außerdem: <kbd>K</kbd> Kamera, <kbd>M</kbd> Ton, <kbd>R</kbd> Neustart, <kbd>Esc</kbd> Pause. Gamepad: A halten, X Kickflip, B Grab, Y 360er, RB Königssturz.</p>
+  <button class="row main" data-first data-do="back">Alles klar</button>
+</section>
+<section id="settings" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="setT">
+  <h2 id="setT">Einstellungen</h2>
+  <label class="slide">Musik <input id="setMusic" type="range" min="0" max="100"></label><label class="slide">Effekte <input id="setSfx" type="range" min="0" max="100"></label>
+  <button class="row" data-do="mute" aria-pressed="false">Ton aus</button>
+  <fieldset><legend>Licht zum Start</legend><button data-look="feierabend">Feierabend</button><button data-look="regen">Schlechtwetter</button><button data-look="flutlicht">Flutlicht</button></fieldset>
+  <label class="check"><input id="setCam" type="checkbox"> Kamera nah dran</label><label class="check"><input id="setCalm" type="checkbox"> Weniger Wackeln und Blitze</label>
+  <button class="row main" data-first data-do="back">Fertig</button>
+</section>
+<section id="hall" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="hallT">
+  <h2 id="hallT">Bestenliste</h2><ol id="hallList"></ol><p class="small">Nur auf diesem Gerät gespeichert.</p>
+  <button class="row main" data-first data-do="back">Zurück</button><button class="row" id="clearHall" data-do="clear">Liste leeren</button>
+</section>
+<section id="results" class="sheet results" hidden role="dialog" aria-modal="true" aria-labelledby="resTitle">
+  <div class="sum">
+    <h2 id="resTitle"></h2><output id="resScore">0</output><p id="unlock" class="unlock" hidden>Neuer Fahrer: Der Kern. Er wartet im Menü.</p><dl id="resStats"></dl>
+    <form id="entry" hidden autocomplete="off"><label for="entryName"><b id="entryRank"></b> in deiner Bestenliste</label><div><input id="entryName" maxlength="14" placeholder="Dein Name" spellcheck="false" enterkeyhint="done"><button type="submit">Eintragen</button></div></form><p id="entryDone" class="small" role="status" hidden></p>
+    <button class="row main" id="againBtn" data-first data-do="again">Nochmal <kbd>Enter</kbd></button><button class="row" data-do="save">Comicseite speichern</button><button class="row" data-do="menu">Menü</button>
+  </div>
+  <div class="sheetpage"><canvas id="page"></canvas></div>
+</section>

@@ -1,0 +1,10 @@
+{
+  "id": "heusi-flow",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/heusi-flow-og-v1.jpg",
+      "filename": "heusi-flow-og-v1.jpg"
+    }
+  ]
+}
