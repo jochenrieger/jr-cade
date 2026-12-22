@@ -60,13 +60,13 @@ const Ink = (() => {
   const look = {
     uSun: { value: new T.Vector3(-0.45, 0.75, 0.5).normalize() }, uTint: { value: new T.Color(0x7d6bd6) }, uDeep: { value: new T.Color(0x3a2f86) }, uBlack: { value: new T.Color(0x0e0a1c) }, uRim: { value: new T.Color(0x9fd8ff) },
     uShadeA: { value: new T.Color(0x2b2a66) }, uShadeB: { value: new T.Color(0x9a8fd6) }, uHaze: { value: new T.Color(0xf3c08d) }, uHazeR: { value: new T.Vector2(45, 150) },
-    uTime: { value: 0 }, uHype: { value: 0 }, uLine: { value: 6.5 }, uKey: { value: new T.Color(0xffffff) },
+    uTime: { value: 0 }, uHype: { value: 0 }, uDuck: { value: new T.Vector4(0, 0, 0, 14) }, uLine: { value: 6.5 }, uKey: { value: new T.Color(0xffffff) },
   };
   const VERT = `
 #include <common>
 #include <shadowmap_pars_vertex>
 attribute float aH; attribute vec3 aCol; attribute vec3 aFx;
-uniform float uTime,uHype,uCrowd,uId; uniform vec3 uColor;
+uniform float uTime,uHype,uCrowd,uId; uniform vec3 uColor; uniform vec4 uDuck; // half angle, inner and outer radius, centre z
 varying vec3 vCol,vNw,vNv,vPw; varying vec2 vUvI; varying float vH,vShade,vZ; flat varying float vId;
 void main(){
   #include <beginnormal_vertex>
@@ -87,7 +87,8 @@ void main(){
   #ifdef USE_INSTANCING
     id+=float(gl_InstanceID%90)*9.;
     if(uCrowd>.5){ float ph=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43758.5); float beat=uTime*(5.2+ph*1.6)+ph*6.28;
-      transformed.y+=max(0.,sin(beat))*(.05+uHype*.55); transformed.x+=sin(beat*.5)*.05*position.y; }
+      transformed.y+=max(0.,sin(beat))*(.05+uHype*.55); transformed.x+=sin(beat*.5)*.05*position.y;
+      vec2 st=vec2(instanceMatrix[3].x,uDuck.w-instanceMatrix[3].z); float sr=length(st); if(abs(atan(st.x,st.y))<uDuck.x&&sr>uDuck.y&&sr<uDuck.z) transformed.y-=.95; }
   #endif
   vH=aH; vUvI=uv; vId=id;
   #include <project_vertex>
@@ -107,7 +108,7 @@ void main(){
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 layout(location=0) out vec4 gColor; layout(location=1) out vec4 gData;
-uniform vec3 uSun,uTint,uDeep,uBlack,uRim,uShadeA,uShadeB,uHaze,uKey; uniform vec2 uHazeR; uniform float uLine,uWeight,uGlow,uHatch,uFlat,uFlash,uShadeAll;
+uniform vec3 uSun,uTint,uDeep,uBlack,uRim,uShadeA,uShadeB,uHaze,uKey; uniform vec2 uHazeR; uniform float uLine,uWeight,uGlow,uHatch,uFlat,uFlash,uShadeAll,uMatt;
 uniform sampler2D uMap;
 varying vec3 vCol,vNw,vNv,vPw; varying vec2 vUvI; varying float vH,vShade,vZ; flat varying float vId;
 float engrave(float h,float w){ // constant line distance on the page, whatever the distance in the world
@@ -128,7 +129,7 @@ void main(){
   float lit=smoothstep(.02,.07,ndl)*sm;
   vec3 dark=mix(base*uTint,uDeep*(.25+lum),.38);
   vec3 col=mix(dark,base*uKey,lit);
-  col=mix(col,mix(base,vec3(1.),.34),lit*smoothstep(.93,.95,ndl)*(1.-shade)*.6);
+  col=mix(col,mix(base,vec3(1.),.34),lit*smoothstep(.93,.95,ndl)*(1.-shade)*(1.-uMatt)*.6);
   float w=uLine*.5;
   // Lit: fine strokes thicken towards the edge of the light. Shadow: they close into solid black.
   float lw=mix(-.9,w*.8,smoothstep(.66,.0,ndl)),dw=mix(w*.30,w*1.25,smoothstep(.12,-.62,ndl)); if(sm<.5&&ndl>.0)dw=w*.5;
@@ -149,7 +150,7 @@ void main(){
       glslVersion: T.GLSL3, lights: true, side: o.double ? T.DoubleSide : T.FrontSide, vertexShader: VERT, fragmentShader: FRAG, defines: {},
       uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.lights), look, {
         uColor: { value: new T.Color(o.color ?? 0xffffff) }, uId: { value: o.id || 0 }, uWeight: { value: o.weight || 0 }, uGlow: { value: o.glow || 0 }, uFlat: { value: o.flat ? 1 : 0 }, uHatch: { value: o.hatch || 1 },
-        uCrowd: { value: o.crowd ? 1 : 0 }, uMap: { value: o.map || null }, uFlash: { value: 0 }, uShadeAll: { value: o.shade || 0 },
+        uCrowd: { value: o.crowd ? 1 : 0 }, uMap: { value: o.map || null }, uFlash: { value: 0 }, uShadeAll: { value: o.shade || 0 }, uMatt: { value: o.matt ? 1 : 0 },
       }),
     });
     if (o.batch) m.defines.INK_BATCH = ''; if (o.map) m.defines.INK_MAP = '';

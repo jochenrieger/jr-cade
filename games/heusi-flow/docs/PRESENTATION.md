@@ -6,6 +6,7 @@ Heusi Flow uses ink outlines, violet hatching, a white rider contour, warm sunse
 | --- | --- |
 | `ink.js` | WebGL 2 geometry and print passes, crowd animation, speed lines and impact frames |
 | `world.js` | Vert, stands, scoreboard, skyline and three lighting presets |
+| `choreo.js` | Fan block: card mosaic and the big flag over the stand |
 | `rider.js` | Four riders, board, limb poses, grabs, grinds, stalls, handplant pivot, cloth and trail |
 | `props.js` | Landing dust, ink bursts and rings |
 | `comic.js` | Pump strip, timing rings, lettering, coaching captions and printable comic |
@@ -18,7 +19,13 @@ KRRRSCH marks a grind, KLACK a stall, POP a hop off the coping. Two types with a
 
 Hints appear one at a time in a paper box at the bottom with key caps inside the sentence. The first two come in order, the rest take turns until each move has worked once. Text in square brackets becomes a key cap. Ranks and time calls use the cut lettering in the same place.
 
-A banner above the back row of the crowd carries the full name HEUSENSTAMM ENTHUSIASTEN and moves with the hype. The green wall behind the ramp repeats the name in large letters that run on behind the transitions, so only part of it is visible.
+A banner on two poles behind the last row carries the full name HEUSENSTAMM ENTHUSIASTEN and moves with the hype. The green wall behind the ramp repeats the name in large letters that run on behind the transitions, so only part of it is visible. Display and floodlights stand behind the stand: nothing in the block may pierce the flag or the cards. A sticker of the Enthusiasten sits under the board between the trucks, seen in the menu, in flips and in grabs.
+
+The fan block has two shows. The first landing of a run with three or more types and every tenth clean landing in a row raise cards that spell HEUSI, bone on red, then turn to lime on ink. Reaching Legende and every twentieth clean landing in a row bring down a flag over the whole stand with the portrait of the current rider. It reads LEGENDE and the rider's name, or the length of the line. The flag replaces running cards, cards never interrupt a show. The portrait is drawn from the rider model at the start of each run. Signs go down and the crowd stays behind cards and cloth meanwhile. A pause holds the show. Reduced motion keeps both shows without the turning cards and the waves in the cloth. On upright screens the cards are narrower. The comic page includes the flag, the one for Legende first.
+
+The card wave carries a left-to-right paper rustle, then cheers without words, applause and a few whistles. They swell again, larger, as the colours turn. The flag opens with rolling cloth, a bass drum and scattered footsteps. A wordless chant over loose claps gives way to a roar and the sound of the cloth coming down. The flag follows the beat and its chant starts in the track’s current key. Each voice has its own pitch, timing and vocal tract. The opening rustle or cloth plays while the game synthesises the voices in short batches. Both shows use the effects slider and lower the music. Pumps, grind entries and exits, the time warning and countdown briefly lower the stand. Sheets that freeze the show also pause its sound. Closing them resumes at the saved offset. Restarting, returning to the menu or replacing a show fades its sound out.
+
+Both shows can be called in secret, in the menu and during a run. Typing HEUSI raises the cards, OLEOLE brings down the flag. Letters may be 1.5 seconds apart. Without a keyboard, five quick taps in the menu do the same: on the logo for the cards, on Georgeo's picture for the flag. A called show changes no score, is left out of the comic page and gives way to one the run has earned. The help does not mention it.
 
 The board carries the word ZUGABE and stands on the deck, with a mint strip on the coping. The camera follows the rider along the ramp at 55 % of the way, in the close and portrait views at 80 %. The board under the rider's feet turns into the carve.
 

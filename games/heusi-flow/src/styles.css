@@ -87,3 +87,4 @@ kbd{font:700 12px/1 "Space Grotesk",sans-serif;display:inline-block;padding:4px 
 #remaining{display:block;height:6px;transform-origin:left}
 @media(max-height:560px){#remaining{height:4px}}
 @media(max-width:355px){.dpad,.acts{transform:scale(.73)}}
+.logo,#pip{touch-action:manipulation;user-select:none;-webkit-user-select:none}

@@ -48,7 +48,9 @@ const Rider = (() => {
     { // Board: 8.5 inch popsicle, inked underside
       const s = new T.Shape(), w = 0.135, l = 0.4; s.moveTo(-l, -w); s.lineTo(l, -w); s.absarc(l, 0, w, -Math.PI / 2, Math.PI / 2); s.lineTo(-l, w); s.absarc(-l, 0, w, Math.PI / 2, Math.PI * 1.5);
       const layer = (d, y) => { const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 10 }); g.rotateX(-Math.PI / 2); g.translate(0, y, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = Math.max(0, Math.abs(p.getX(i)) - 0.34); p.setY(i, p.getY(i) + k * k * 1.6 + k * 0.14); } g.computeVertexNormals(); return Ink.hatch(g, (x, y, z) => x * 0.8 + z * 0.5); };
-      add(layer(0.018, 0.186), M.grip, board); add(layer(0.032, 0.154), M.deck, board); for (const [x, q, r] of [[-0.12, 0.05, 0.5], [0.02, 0.09, -0.4], [0.15, 0.04, 0.5]]) add(P.box(q, 0.008, 0.25), M.graphic, board, [x, 0.151, 0], [0, r, 0]);
+      add(layer(0.018, 0.186), M.grip, board); add(layer(0.032, 0.154), M.deck, board); for (const x of [-0.225, 0.225]) add(P.box(0.028, 0.008, 0.25), M.graphic, board, [x, 0.151, 0], [0, 0.3, 0]);
+      // Sticker of the Enthusiasten between the trucks: seen in the menu, in flips and in grabs
+      add(P.plane(0.36, 0.18), mk(0xffffff, { map: World.canvasTex(512, 256, (x, w, h) => { x.fillStyle = World.BONE; x.fillRect(0, 0, w, h); x.fillStyle = World.INK; x.fillRect(12, 12, w - 24, h - 24); World.blockText(x, 'HEUSENSTAMM', w / 2, h * 0.31, 104, World.BONE, null, 0, w - 56); World.blockText(x, 'ENTHUSIASTEN', w / 2, h * 0.73, 104, World.LIME, null, 0, w - 56); }), double: true }), board, [0, 0.1505, 0], [Math.PI / 2, 0, 0.06]);
       for (const x of [-0.31, 0.31]) { add(P.box(0.09, 0.06, 0.13), M.truck, board, [x, 0.125, 0]); add(P.tube(0.018, 0.018, 0.3, 8), M.truck, board, [x, 0.085, 0], [Math.PI / 2, 0, 0]); for (const z of [-0.125, 0.125]) add(P.tube(0.06, 0.06, 0.068, 14), M.wheel, board, [x, 0.06, z], [Math.PI / 2, 0, 0]); }
     }
     // Torso with hood; the prints live in the texture

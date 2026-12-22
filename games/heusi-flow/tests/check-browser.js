@@ -61,10 +61,22 @@
   checks.hudFollows = $('score').textContent !== '0' && /^×\d+$/.test($('combo').textContent) && $('rank').textContent === FlowSim.RANKS[g.S.rank].name;
   checks.lineBuilt = g.S.stats.bestCombo > 5 && g.S.stats.bestMix >= 3 && g.S.stats.grinds > 1 && g.S.stats.perfekt > 5 && g.S.stats.spots > 1;
   checks.playFits = fits(); checks.sceneDrawn = bright() > 12;
+  // ---- the fan block: cards for the first KRAWUMM, the big flag for Legende ---------------------------
+  g.start('run'); g.run(40, { skill: 0.8, until: () => g.choreo.kind === 'cards' }); checks.cardsShown = g.choreo.kind === 'cards' && g.S.stats.bestMix >= 3;
+  g.run(60, { skill: 0.8, until: () => g.choreo.kind === 'flag' }); checks.flagForLegend = g.choreo.kind === 'flag' && g.S.rank === 4 && g.face.width === 640;
+  tap('Escape'); g.run(9, keys); checks.pauseHoldsFlag = g.choreo.kind === 'flag' && !g.audio.showSound; tap('Escape'); checks.resumeFlagSound = g.audio.showSound === 'flag'; g.run(9, { skill: 0.8 }); checks.flagLeaves = g.choreo.kind === '' && !!g.shots.flag;
+  // ---- secret words and taps -------------------------------------------------------------------------
+  const type = word => { for (const c of word) (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code: 'Key' + c, key: c.toLowerCase(), bubbles: true, cancelable: true })); };
+  g.start('free'); const score = g.S.score; type('HEUSI'); checks.wordCards = g.choreo.kind === 'cards' && g.audio.showSound === 'cards'; g.run(0.1, keys); checks.wordDoesNotSteer = !g.S.p.grabOn && g.S.score === score;
+  type('OLEOLE'); checks.wordFlag = g.choreo.kind === 'flag' && g.audio.showSound === 'flag'; g.run(4, keys); checks.wordNoPicture = !g.shots.flag; tap('Escape'); g.choreo.clear(); type('HEUSI'); checks.wordNotInPause = g.choreo.kind === ''; tap('Escape');
+  g.menu(); type('OLEOLE'); checks.wordInMenu = g.choreo.kind === 'flag' && g.audio.showSound === 'flag'; g.menu(); checks.menuStopsSound = !g.audio.showSound;
+  for (let i = 0; i < 5; i++) click('#menu .logo'); checks.tapsCards = g.choreo.kind === 'cards'; g.menu(); for (let i = 0; i < 5; i++) click('#pip'); checks.tapsFlag = g.choreo.kind === 'flag'; g.menu();
+  g.start('run'); g.run(40, { skill: 0.8, until: S => S.rank === 3 && S.progress === 2 }); g.run(1, { skill: 0.8 }); g.choreo.clear(); type('OLEOLE'); g.run(9, { skill: 0.8, until: S => S.rank === 4 }); g.run(4, { skill: 0.8 }); checks.earnedFlagWins = g.S.rank === 4 && g.choreo.kind === 'flag' && !!g.shots.flag;
+  g.memory.kern = false; g.start('run'); checks.freshRunClearsBlock = g.choreo.kind === '' && !g.shots.flag && !g.audio.showSound; g.run(40, { skill: 0.8 });
   const end = g.run(400, { skill: 0.8 });
   checks.resultsShown = g.sheet === 'results' && shown('results') && !shown('hud') && end.rank === 4 && g.S.ended;
   checks.comicPage = $('page').width === 1500 && $('page').height === 2000 && /Comicseite/.test($('page').getAttribute('aria-label'));
-  checks.pagePictures = ['trick', 'line', 'end'].every(k => g.shots[k] && g.shots[k].img.width > 100);
+  checks.pagePictures = ['trick', 'flag', 'line', 'end'].every(k => g.shots[k] && g.shots[k].img.width > 100);
   checks.kernUnlocked = g.memory.kern === true && shown('unlock');
   checks.resultsFit = document.documentElement.scrollWidth <= innerWidth;
   checks.entryOffered = shown('entry') && $('entryRank').textContent === 'Platz 1';
