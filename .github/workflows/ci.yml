@@ -49,5 +49,8 @@ jobs:
       - name: Run Heusi Königssturz Node simulation tests
         run: node games/heusi-koenigssturz/tests/sim.test.cjs
 
+      - name: Run Heusi Flow Node simulation tests
+        run: node games/heusi-flow/tests/sim.test.cjs
+
       - name: Run Heusi BMX vendor and Node physics checks
         run: python3 tools/test_heusi_bmx.py --node-only

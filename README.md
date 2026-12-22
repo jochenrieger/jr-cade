@@ -8,7 +8,7 @@ Live arcade (GitHub Pages): **https://jochenrieger.github.io/jr-cade/**
 
 ## Heusenstamm Sessions
 
-Where the arcade started: the real ramp at the Heusenstamm skatepark, three ways, each hosted by a local, and one king who has to come down from it. German interface. Made for [Heusenstamm Enthusiasten](https://www.heusenstamm-enthusiasten.de/).
+Where the arcade started: the real ramp at the Heusenstamm skatepark, with skateboards, quad skates, BMX and two comic sessions. German interface. Made for [Heusenstamm Enthusiasten](https://www.heusenstamm-enthusiasten.de/).
 
 | Episode | Game | Style | Docs |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ Where the arcade started: the real ramp at the Heusenstamm skatepark, three ways
 | 02 | **Heusi Rollerskate Vol. 2** | Quad skates on the same vert with jr.doing: four-clip Tape Run, Inverts, Death Drops, toe-stop stalls, 80s synthpop | [README](games/heusi-rollerskate/README.md) · [Physics](games/heusi-rollerskate/docs/PHYSICS.md) |
 | 03 | **MARK · Heusenstamm BMX** | Mark König's BMX on the measured mini ramp: articulated rigid-body bike (Rapier), tabletops, barspins, tailwhips | [README](games/heusi-bmx/README.md) · [Physics](games/heusi-bmx/docs/PHYSICS.md) |
 | 04 | **Heusi Königssturz** | Inked-comic boss fight on the vert: tricks load the hits that knock a pomegranate king off his chain, and every run ends as a comic page | [README](games/heusi-koenigssturz/README.md) · [Physics](games/heusi-koenigssturz/docs/PHYSICS.md) |
+| 05 | **Heusi Flow** | Comic vert trick session with real pump rhythm, coping grinds, same-wall airs and ranked lines | [README](games/heusi-flow/README.md) · [Physics](games/heusi-flow/docs/PHYSICS.md) |
 
 ## The Juno Trilogy
 
@@ -80,6 +81,7 @@ node games/acorn-apex/tests/sim.test.cjs
 node games/acorn-afterglow/tests/sim.test.cjs
 node games/acorn-flashpoint/tests/sim.test.cjs
 node games/heusi-koenigssturz/tests/sim.test.cjs
+node games/heusi-flow/tests/sim.test.cjs
 
 # Full headless browser test suites (requires agent-browser + Chromium)
 python3 tools/test_squirrroll.py
@@ -90,6 +92,7 @@ python3 tools/test_acorn_flashpoint.py
 python3 tools/test_heusi_half_pipe.py
 python3 tools/test_heusi_rollerskate.py
 python3 tools/test_heusi_koenigssturz.py
+python3 tools/test_heusi_flow.py
 python3 tools/test_heusi_bmx.py   # add --node-only for the physics suite without a browser
 ```
 
