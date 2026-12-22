@@ -173,6 +173,11 @@ footer{border-top:1px solid #ffffff1a;background:#16181a;padding:0 4%}.eq i{back
 
 #copingHint,#balanceMeter{z-index:3}
 
+/* Phones held sideways: the bubble stands between the title and Georgeo. */
+@media(min-width:701px) and (max-height:480px),(min-width:701px) and (max-width:1000px) and (max-height:650px){
+  .giorgio-bubble{top:14px;right:calc(68cqh + 20px);width:226px;padding:16px 10px 24px;font-size:11px;transform:none}
+}
+
 
 /* Heusi mobile: keep the ramp visible; details live in Help and Pause. */
 .start-chevron{width:25px;height:25px;flex:none;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:square;stroke-linejoin:miter}
