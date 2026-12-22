@@ -1,0 +1,51 @@
+<section id="pause" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="pauseT">
+  <h2 id="pauseT">Pause</h2><p id="pauseNote"></p>
+  <button class="row main" data-first data-do="back">Weiter <kbd>Esc</kbd></button><button class="row" data-do="again">Neu starten <kbd>R</kbd></button><button class="row" data-do="help">So geht’s</button><button class="row" data-do="settings">Einstellungen</button><button class="row" data-do="mute" aria-pressed="false">Ton aus</button><button class="row" data-do="quit">Aufhören</button>
+</section>
+<section id="help" class="sheet wide" hidden role="dialog" aria-modal="true" aria-labelledby="helpT">
+  <h2 id="helpT">So geht’s</h2>
+  <p class="lead">90 Sekunden in der Vert. Du landest an derselben Wand und rollst durch die Halfpipe zur anderen Seite.</p>
+  <div class="cols">
+    <dl class="keys">
+      <dt><kbd data-touch="Halten">Leertaste</kbd></dt><dd><b>Einfach:</b> gedrückt halten, du pumpst von allein. <b>Schneller:</b> unten drücken und in der Kurve am Ring loslassen.</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd> beim Rollen</dt><dd>Carven, nach hinten oder nach vorn. Ohne Taste driftest du langsam von allein durch die Rampe.</dd>
+      <dt><kbd data-touch="Grind">F</kbd> an der Kante</dt><dd>Halten zum Grinden, im Grünen loslassen. Kurz tippen für Rock to Fakie, nach einem Sprung für einen Disaster.</dd>
+      <dt><kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> <kbd>←</kbd> im Grind</dt><dd>5-0, Nosegrind, Smith, Boardslide. Mit <kbd data-touch="Halten">Leertaste</kbd> springst du von der Kante ab.</dd>
+      <dt><kbd data-touch="Kick">A</kbd> <kbd data-touch="360">D</kbd></dt><dd>Kickflip und 360er. Einmal pro Drehung drücken.</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Backflip und Frontflip. <kbd>↑</kbd> und <kbd data-touch="360">D</kbd> zusammen ergeben den McTwist. Der braucht viel Höhe.</dd>
+      <dt><kbd data-touch="Indy">S</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>Indy, Method oder Tailgrab halten. <kbd data-touch="Indy">S</kbd> mit <kbd>←</kbd> ist ein Airwalk, mit <kbd>→</kbd> ein Rocket Air. Vor der Landung loslassen.</dd>
+      <dt><kbd data-touch="360">D</kbd> an der Kante</dt><dd>Kurz vor der Kante halten, für den Handplant im Grünen loslassen.</dd>
+    </dl>
+    <ul class="rules">
+      <li><b>Pumpen wie in echt.</b> Nur in der Kurve bringt Aufstehen Tempo. Pro Kurve zählt ein Stoß. Profis drücken schon vor der Landung wieder, nehmen auch die Kurve danach mit und fliegen doppelt so hoch. Je schneller du bist, desto kürzer wird der grüne Streifen.</li>
+      <li><b>Deine erste Kombi</b> gelingt mit einem 360er und einem Grind. Lande dafür mit gedrücktem <kbd data-touch="Grind">F</kbd> auf der Kante. Je später du drückst und je schneller du carvst, desto weiter rutschst du.</li>
+      <li><b>Abwechslung zählt.</b> Zwei verschiedene Tricks bringen ×1,75, drei bringen ×2,5. Alle Grabs zählen zusammen als eine Art, alles auf der Kante auch. Höhe macht alles wertvoller.</li>
+      <li><b>Jede Landung mit etwas Neuem</b> hebt den Faktor, bis ×10. Einmal wiederholen ist frei, danach steht er still und dieselben Tricks bringen immer weniger. Ein Wackler halbiert ihn, ein leerer Sprung oder Sturz löscht ihn.</li>
+      <li><b>Zugabe!</b> Wo das grüne Schild steht, bringt der nächste saubere Trick 50 % mehr. Danach wandert es weiter.</li>
+      <li><b>Loslassen lohnt sich.</b> Der 50-50 läuft gefahrlos aus, hebt dann aber den Faktor nicht. Die anderen Grinds kippen, wenn du zu lange hältst.</li>
+      <li><b>Vom Rookie zur Legende.</b> Lande einen Trick, dann eine Zweierkombi. Für Pro brauchst du drei Zweierkombis in Folge, für Legende drei Dreierkombis. Wechsle dabei jedes Mal mindestens einen Trick. Ab Pro fährt Der Kern mit.</li>
+    </ul>
+  </div>
+  <p class="small keysonly"><kbd>K</kbd> Kamera, <kbd>M</kbd> Ton, <kbd>R</kbd> Neustart, <kbd>Esc</kbd> Pause. Gamepad mit A zum Pumpen, X für Kickflip, B für Indy, Y für 360, RB für Grind und Steuerkreuz für Pfeile.</p>
+  <button class="row main" data-first data-do="back">Alles klar</button>
+</section>
+<section id="settings" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="setT">
+  <h2 id="setT">Einstellungen</h2>
+  <label class="slide">Musik <input id="setMusic" type="range" min="0" max="100"></label><label class="slide">Effekte <input id="setSfx" type="range" min="0" max="100"></label>
+  <button class="row" data-do="mute" aria-pressed="false">Ton aus</button>
+  <fieldset><legend>Licht zum Start</legend><button data-look="feierabend">Feierabend</button><button data-look="regen">Schlechtwetter</button><button data-look="flutlicht">Flutlicht</button></fieldset>
+  <label class="check"><input id="setCam" type="checkbox"> Kamera nah dran</label><label class="check"><input id="setCalm" type="checkbox"> Weniger Wackeln und Blitze</label>
+  <button class="row main" data-first data-do="back">Fertig</button>
+</section>
+<section id="hall" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="hallT">
+  <h2 id="hallT">Bestenliste</h2><ol id="hallList"></ol><p class="small">Nur auf diesem Gerät gespeichert.</p>
+  <button class="row main" data-first data-do="back">Zurück</button><button class="row" id="clearHall" data-do="clear">Liste leeren</button>
+</section>
+<section id="results" class="sheet results" hidden role="dialog" aria-modal="true" aria-labelledby="resTitle">
+  <div class="sum">
+    <h2 id="resTitle"></h2><output id="resScore">0</output><p id="unlock" class="unlock" hidden>Neuer Fahrer: Der Kern. Er wartet im Menü.</p><dl id="resStats"></dl>
+    <form id="entry" hidden autocomplete="off"><label for="entryName"><b id="entryRank"></b> in deiner Bestenliste</label><div><input id="entryName" maxlength="14" placeholder="Dein Name" spellcheck="false" enterkeyhint="done"><button type="submit">Eintragen</button></div></form><p id="entryDone" class="small" role="status" hidden></p>
+    <button class="row main" id="againBtn" data-first data-do="again">Nochmal <kbd>Enter</kbd></button><button class="row" data-do="save">Comicseite speichern</button><button class="row" data-do="menu">Menü</button>
+  </div>
+  <div class="sheetpage"><canvas id="page"></canvas></div>
+</section>
