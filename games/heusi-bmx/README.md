@@ -1,6 +1,6 @@
-# MARK · Heusenstamm BMX
+# Heusenstamm BMX
 
-BMX on the mini ramp of the Heusenstamm skatepark, rebuilt from on-site photographs and measurements and hosted by Mark König from his workshop. The interface is German. Made for [Heusenstamm Enthusiasten](https://www.heusenstamm-enthusiasten.de/). The game shares no code, storage or scores with the two skate games of the series.
+BMX on the mini ramp of the Heusenstamm skatepark, rebuilt from on-site photographs and measurements and hosted by Mark from his workshop. The interface is German. Made for [Heusenstamm Enthusiasten](https://www.heusenstamm-enthusiasten.de/). The game shares no code, storage or scores with the two skate games of the series.
 
 From the repository root:
 
@@ -41,6 +41,6 @@ Update the vendor hash and run `python3 tools/test_heusi_bmx.py` after changing 
 
 The measured height datum and center-section interpretation of the 8.10 m coping span are explicit modeling assumptions. Extension widths, transition radii and background details still include photo estimates. The game is a custom riding simulation; it has not received professional rider validation or real-phone performance validation.
 
-Rapier owns dynamic integration and contact; assists are explicit and documented, never hidden in renderer transforms. Keep the supplied ramp dimensions, the separate 0.20 m ground offset and the two-line wooden sign `MARK‘S` / `BRETT`. The splash portrait is pixel art of Mark König, a real person; keep the likeness and signature as they are.
+Rapier owns dynamic integration and contact; assists are explicit and documented, never hidden in renderer transforms. Keep the supplied ramp dimensions, the separate 0.20 m ground offset and the two-line wooden sign `MARK‘S` / `BRETT`. The splash portrait is pixel art of a real person; keep the likeness, and use the first name only.
 
 The lobby cover (`assets/share/cover.jpg`) is staged by `assets/share/cover-scene.js`: evaluate it in the built game opened with `?test=1` and save the frame at 1488 × 837. Its rider is a cover-only rebuild with fuller anatomy, not the in-game figure.

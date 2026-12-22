@@ -14,7 +14,7 @@ Every finished trick loads one hit and turns the trail red. Two tricks or an Ars
 | S | Grab | Hold for a grab |
 | D | 360 | 360; held at the coping: handplant, release in the green |
 | E | Sturz | Königssturz when the meter is full |
-| Escape or P, R, K, M or B | Pause button | Pause, restart, camera, mute |
+| Escape or P, Backspace, K, M or B | Pause button | Pause, restart, camera, mute |
 
 Gamepad: A hold, X kickflip, B grab, Y 360, RB or RT Königssturz, stick or D-pad for steering and flips, Start for pause. Three riders are open from the start; Der Kern joins after three kings in one run. The top ten runs are kept on this device only.
 

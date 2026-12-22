@@ -1,4 +1,4 @@
-# Heusi Half Pipe
+# Heusi Skateboard
 
 Skateboard on the 4.5 m vert of the Heusenstamm skatepark. Georgeo runs the skateshop on the splash screen ("Local. Legende. Ladenchef."), the ramp outside his window is yours. The interface is German. Made for [Heusenstamm Enthusiasten](https://www.heusenstamm-enthusiasten.de/).
 

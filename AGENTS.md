@@ -11,7 +11,7 @@ A public arcade of independent single-file HTML5 games. [README.md](README.md) c
 ## Rules
 
 - Edit `games/<id>/src/`, assets, docs and tests. `src/index.html` is a build template (`@@TEXT`, `@@DATA`, `@@VAR` tokens). `dist/` is generated and ignored; never patch it.
-- Games are independent, also within a series and when they share ancestry (Heusi Half Pipe / Heusi Rollerskate, squirrroll / Acorn Overdrive). Never sync constants, controls, art or fixes between games unless asked.
+- Games are independent, also within a series and when they share ancestry (Heusi Skateboard / Heusi Rollerskate, squirrroll / Acorn Overdrive). Never sync constants, controls, art or fixes between games unless asked.
 - Builds stay deterministic and offline: Python standard library only, no downloads, no CDN or runtime network calls. Leaderboards are optional and empty by default.
 - Simulation owns positions, velocities, score and timers. Rendering only consumes state.
 - Keep controls, help text, HUD, touch buttons, tests and the contract doc in sync in the same change.

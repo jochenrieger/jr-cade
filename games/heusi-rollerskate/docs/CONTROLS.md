@@ -44,7 +44,7 @@ Keyboard repeat must not create fresh coping/hop requests. Controls are ignored 
 Help has an always-visible upper-right SVG X with a 44 px tap area and accessible “Hilfe schließen” label and an explicitly named closing button at the end. Both return focus to the opener; opening Help during a run pauses it and closing Help leaves it paused. Navigation chevrons and atmosphere/external-link icons use inline SVG, not emoji-capable glyphs.
 
 
-## Vol. 2
+## Timed pump, Tape Run and Clip
 
 Hold Space or PUMP to build rolling speed. Release and press again in the green descending-wall window for an extra push. A fresh press in the green landing window absorbs a clean touchdown. Release and hit the next descending pump window to link the two actions. The meter follows simulation timing on desktop and touch.
 

@@ -47,6 +47,8 @@
   g.run(0.1, keys); checks.repeatIsNamed = shown('swap'); key('Space', 'keyup');
   tap('Escape'); const frozen = g.S.clock; checks.pauseShows = g.sheet === 'pause' && shown('pause'); g.run(0.5, keys); checks.pauseFreezes = g.S.clock === frozen;
   checks.pauseFits = inside('#pause button'); tap('Escape'); g.run(0.5, keys); checks.resumes = g.sheet === '' && g.S.clock > frozen;
+  const before = g.S.clock; tap('KeyR'); checks.rKeepsTheRun = g.S.clock >= before; tap('Backspace'); checks.backspaceRestarts = g.state === 'play' && g.S.clock < before;
+  g.run(0.5, keys); tap('Escape'); tap('Backspace'); checks.backspaceInPause = g.sheet === '' && g.S.clock < 0.5;
   if (touch) {
     checks.touchShown = shown('touch') && inside('#touch button'); const ids = ['up', 'left', 'right', 'down', 'kick', 'grab', 'spin', 'grind', 'pump'];
     checks.touchComplete = ids.every(a => document.querySelector(`#touch [data-act=${a}]`));
