@@ -115,7 +115,7 @@ const Comic = (() => {
     });
     // Last strip: the score
     x.fillStyle = BLOOD; x.beginPath(); x.moveTo(L, 1738); x.lineTo(Rr, 1702); x.lineTo(Rr, 1930); x.lineTo(L, 1930); x.closePath(); x.fill(); x.textAlign = 'left'; x.fillStyle = PAPER; x.font = '150px Anton'; x.fillText(d.score.toLocaleString('de-DE'), 80, 1896, 760); x.font = '700 29px "Space Grotesk"'; x.textAlign = 'right'; d.lines.slice(0, 4).forEach((l, i) => x.fillText(l, Rr - 32, 1774 + i * 42));
-    x.fillStyle = MUTE; x.font = '700 22px "Space Grotesk"'; x.textAlign = 'left'; x.fillText('HEUSI FLOW · Heusenstamm Sessions', L, 1972); x.textAlign = 'right'; x.fillText('jr-cade', Rr, 1972); return c;
+    x.textAlign = 'left'; x.fillStyle = '#c6e62e'; x.font = '700 30px "Space Grotesk"'; x.fillText('heusenstamm-enthusiasten.de', L, 1974); x.fillStyle = MUTE; x.font = '700 22px "Space Grotesk"'; x.textAlign = 'right'; x.fillText('jr-cade', Rr, 1972); return c;
   }
   return { create, lettering, STYLE, caption, page, INK, PAPER, BLOOD, ACID, RUST };
 })();

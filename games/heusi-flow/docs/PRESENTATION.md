@@ -18,8 +18,10 @@ KRRRSCH marks a grind, KLACK a stall, POP a hop off the coping. Two types with a
 
 Hints appear one at a time in a paper box at the bottom with key caps inside the sentence. The first two come in order, the rest take turns until each move has worked once. Text in square brackets becomes a key cap. Ranks and time calls use the cut lettering in the same place.
 
+A banner above the back row of the crowd carries the full name HEUSENSTAMM ENTHUSIASTEN and moves with the hype. The green wall behind the ramp repeats the name in large letters that run on behind the transitions, so only part of it is visible.
+
 The board carries the word ZUGABE and stands on the deck, with a mint strip on the coping. The camera follows the rider along the ramp at 55 % of the way, in the close and portrait views at 80 %. The board under the rider's feet turns into the carve.
 
 The simulation owns movement, timing and scoring. Hit stop and slow motion delay ticks. Reduced motion disables flashes, shake, slow motion, speed lines and vibration, and shortens hit stop. The renderer lowers resolution under sustained load. Without WebGL 2 the game shows a German error message.
 
-The results sheet draws up to four frames on a 1500 × 2000 comic page. Saving exports a PNG locally. The `heusi-flow-` storage prefix covers preferences, lessons, the rider unlock, run count and a top ten for timed runs. Free rides are unranked on the leaderboard.
+The results sheet draws up to four frames on a 1500 × 2000 comic page. Its footer shows heusenstamm-enthusiasten.de. Saving exports a PNG locally. The `heusi-flow-` storage prefix covers preferences, lessons, the rider unlock, run count and a top ten for timed runs. Free rides are unranked on the leaderboard.

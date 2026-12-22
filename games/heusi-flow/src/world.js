@@ -6,7 +6,7 @@ const World = (() => {
   const Z0 = -5, Z1 = 4.2, TAU = Math.PI * 2; // the ramp's far and near edge
   let seed = 63150; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const lerp = (a, b, t) => a + (b - a) * t;
-  const BONE = '#e9dfc8', INK = '#0e0a1c', BLOOD = '#c2182f', ACID = '#b9d432';
+  const BONE = '#e9dfc8', INK = '#0e0a1c', BLOOD = '#c2182f', ACID = '#b9d432', LIME = '#c6e62e';
 
   function canvasTex(w, h, draw) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h);
@@ -95,9 +95,16 @@ const World = (() => {
     }
     { const rad = 27 + rows * 1.75 + 0.6, n = 22; const conc = canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#7a6f9a'; x.fillRect(0, 0, w, h); x.fillStyle = '#9d92b8'; x.fillRect(0, 0, w, 40); x.fillStyle = '#100b22'; x.fillRect(70, 120, 372, 300); x.fillStyle = '#e2662e'; x.fillRect(92, 146, 328, 274); x.fillStyle = '#100b22'; for (let i = 0; i < 6; i++) x.fillRect(92 + i * 62, 120, 12, 300); for (let i = 0; i < 8; i++) { x.fillStyle = 'rgba(16,11,34,.5)'; x.fillRect(rnd() * w, 40, 3 + rnd() * 8, 40 + rnd() * 90); } });
       const am = Ink.material({ map: conc, shade: 0.5, id: 950, double: true }); for (let i = 0; i < n; i++) { const a = -arc + 2 * arc * (i + 0.5) / n, w = 2 * arc * rad / n; mesh(P.plane(w + 0.05, 3.2), am, { at: [Math.sin(a) * rad, 1.4 + rows * 1.15 + 0.7, CZ - Math.cos(a) * rad], rot: [0, -a, 0], cast: false }); } }
-    // The green wall of the park: rolled over, tagged, rolled over again
-    const wall = canvasTex(2048, 256, (x, w, h) => { x.fillStyle = '#7f9440'; x.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { x.fillStyle = i % 2 ? 'rgba(160,180,84,.5)' : 'rgba(60,76,34,.4)'; x.fillRect(rnd() * w, rnd() * h * 0.7, 60 + rnd() * 220, 40 + rnd() * 120); } for (let i = 0; i < 110; i++) { x.fillStyle = 'rgba(30,24,40,.35)'; x.fillRect(rnd() * w, 0, 1 + rnd() * 5, 30 + rnd() * 226); } x.strokeStyle = 'rgba(20,16,34,.8)'; x.lineWidth = 4; for (let i = 1; i < 12; i++) { x.beginPath(); x.moveTo(i * w / 12, 0); x.lineTo(i * w / 12, h); x.stroke(); } blockText(x, 'HEUSENSTAMM', w / 2, h / 2 + 8, 166, BONE, INK, 20, w * 0.47); x.save(); x.globalAlpha = 0.95;  x.restore();  });
+    // The green wall of the park. The name runs around the ramp, so the camera only ever sees a part of it. The crowd's banner has all of it.
+    const wall = canvasTex(2048, 256, (x, w, h) => { x.fillStyle = '#7f9440'; x.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { x.fillStyle = i % 2 ? 'rgba(160,180,84,.5)' : 'rgba(60,76,34,.4)'; x.fillRect(rnd() * w, rnd() * h * 0.7, 60 + rnd() * 220, 40 + rnd() * 120); } for (let i = 0; i < 110; i++) { x.fillStyle = 'rgba(30,24,40,.35)'; x.fillRect(rnd() * w, 0, 1 + rnd() * 5, 30 + rnd() * 226); } x.strokeStyle = 'rgba(20,16,34,.8)'; x.lineWidth = 4; for (let i = 1; i < 12; i++) { x.beginPath(); x.moveTo(i * w / 12, 0); x.lineTo(i * w / 12, h); x.stroke(); } for (const [t, k, c] of [['HEUSENSTAMM', 0.262, BONE], ['ENTHUSIASTEN', 0.738, LIME]]) blockText(x, t, w * k, h / 2 + 8, 190, c, INK, 24, w * 0.45); });
     { const g = new T.CylinderGeometry(25.9, 25.9, 2.5, 48, 1, true, Math.PI - 0.62, 1.24), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); mesh(P.raw(g), Ink.material({ map: wall, id: 960, double: true, shade: 0.2 }), { at: [0, 1.0, CZ], cast: false, receive: false }); }
+
+    // ---- Banner of the Enthusiasten: the back row holds it up, above every raised fist ------------------
+    { const cloth = canvasTex(2048, 224, (x, w, h) => { x.fillStyle = INK; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(120,104,170,${0.05 + (i * 7 % 5) * 0.025})`; x.fillRect(i * 53 % 41 * w / 41, 0, 5 + i * 11 % 17, h); } blockText(x, 'HEUSENSTAMM', w * 0.265, h / 2 + 6, 176, BONE, null, 0, w * 0.44); blockText(x, 'ENTHUSIASTEN', w * 0.735, h / 2 + 6, 176, LIME, null, 0, w * 0.44); });
+      const r = 27 + (rows - 1) * 1.75 - 0.7, span = 15 / r, g = new T.CylinderGeometry(r, r, 1.6, 48, 3, true, Math.PI - span / 2, span), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) { const k = u.getX(i); u.setX(i, 1 - k); q.setY(i, q.getY(i) - 0.26 * Math.sin(k * Math.PI) + 0.06 * Math.sin(k * 31)); }
+      const b = out.banner = new T.Group(); b.position.set(0, 1.4 + (rows - 1) * 1.15 + 3.35, CZ); scene.add(b);
+      const add = (geo, m, at) => { const o = new T.Mesh(geo, m); if (at) o.position.set(...at); b.add(o); }; add(P.raw(g), Ink.material({ map: cloth, id: 961, double: true, shade: 0.25 }));
+      for (const e of [-1, 1]) add(P.tube(0.07, 0.07, 3.6, 8), Ink.material({ color: 0xb98a58, id: 962 }), [Math.sin(e * span / 2) * r, -0.8, -Math.cos(span / 2) * r - 0.06]); b.userData = { y: b.position.y }; }
 
     // ---- Scoreboard: a hijacked sports-ground display -------------------------------------------------
     const bx = -14.6, bz = -14.5, by = 10.6; back.add(P.box(10.6, 5, 0.9), 0x2c2744, { at: [bx, by, bz], shade: 0.1 }); for (const dx of [-4.6, 4.6]) girder(back, [bx + dx, 0, bz - 0.5], [bx + dx, by, bz - 0.5], 0.9, 8, 0x5a5078, { shade: 0.6 });
@@ -178,6 +185,7 @@ const World = (() => {
       }
       Ink.look.uTime.value = t; Ink.look.uHype.value = hype;
       for (const s of out.signs) { s.position.y = s.userData.y + Math.abs(Math.sin(t * 4 + s.userData.ph)) * (0.06 + hype * 0.6); s.rotation.z = Math.sin(t * 2.4 + s.userData.ph) * (0.03 + hype * 0.08); }
+      out.banner.position.y = out.banner.userData.y + Math.sin(t * 2.2) * 0.05 + Math.abs(Math.sin(t * 4)) * hype * 0.22; out.banner.rotation.z = Math.sin(t * 1.7) * (0.004 + hype * 0.008);
       out.clouds.forEach((c, i) => { c.position.x = c.userData.x + Math.sin(t * 0.02 + i) * 6; });
     };
     return out;
