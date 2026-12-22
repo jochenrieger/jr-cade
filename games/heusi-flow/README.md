@@ -14,7 +14,7 @@ The fifth Heusenstamm Session is a comic skate contest on the 4.5 m vert. Pump f
 | Left / Right | ← / → | Stick or D-pad | Hold a Method / Tailgrab |
 | Up / Down | ↑ / ↓ | Stick or D-pad | Backflip / frontflip. ↑ and D together: McTwist |
 | Esc or P | Pause | Start | Pause or resume |
-| R, K, M or B | Pause menu | | Restart, switch camera, mute |
+| Backspace, K, M or B | Pause menu | | Restart, switch camera, mute |
 
 Hold Space and try a 360 on the first wall, then hold F at the coping on the second. For a first combination do both on one wall: spin, land on the coping with F held, let go in green. From there add a kickflip, change the grind with an arrow, or hop off with Space and flip out. For height, find the rhythm: down in the flat, up in the curve, and once you have it, a second time in the curve after landing. Steer to the green ZUGABE board for 50 % more. Every clean landing with something new builds the multiplier up to ×10. Reach Pro to unlock Der Kern.
 
