@@ -10,6 +10,12 @@ const Comic = (() => {
   const cache = new Map();
   function lettering(text, o = {}) {
     const size = o.size || 120, key = [text, size, o.fill, o.slab, o.cut].join('|'); if (cache.has(key)) return cache.get(key);
+    if (text.includes('\n')) {
+      const rows = text.split('\n').map(line => lettering(line, o)), step = size * 1.22;
+      const c = canvas(Math.max(...rows.map(row => row.width)), rows[0].height + step * (rows.length - 1));
+      rows.forEach((row, i) => c.getContext('2d').drawImage(row, (c.width - row.width) / 2, i * step));
+      cache.set(key, c); return c;
+    }
     const m = canvas(8, 8).getContext('2d'); m.font = `${size}px Anton`; const w = m.measureText(text).width, pad = size * 0.5, skew = 0.2, W = w + size * skew + pad * 2, H = size * 1.34 + pad * 2, a = canvas(W, H), x = a.getContext('2d'), n = text.length, by = H / 2 + size * 0.08;
     if (o.slab) { // torn strip of paint
       x.fillStyle = INK; const strip = (dx, dy, g) => { x.beginPath(); const L = pad * 0.3 - g, R = W - pad * 0.3 + g, T = pad * 0.92 - g, B = H - pad * 1.16 + g; x.moveTo(L + size * 0.24 + dx, T + dy); for (let i = 1; i <= 6; i++) x.lineTo(lerp(L + size * 0.24, R, i / 6) + dx, T + (hash(i + n) - 0.5) * size * 0.1 + dy); for (let i = 0; i < 5; i++) x.lineTo(R - (i % 2 ? 0.1 : 0.02) * size - i * size * 0.06 + dx, lerp(T, B, (i + 0.5) / 5) + dy); for (let i = 1; i <= 6; i++) x.lineTo(lerp(R - size * 0.24, L, i / 6) + dx, B + (hash(i * 3 + n) - 0.5) * size * 0.1 + dy); for (let i = 0; i < 5; i++) x.lineTo(L + (i % 2 ? 0.11 : 0.02) * size + i * size * 0.06 + dx, lerp(B, T, (i + 0.5) / 5) + dy); x.closePath(); x.fill(); };
@@ -98,7 +104,7 @@ const Comic = (() => {
   function page(shots, d) {
     const W = 1500, H = 2000, c = canvas(W, H), x = c.getContext('2d'); x.fillStyle = INK; x.fillRect(0, 0, W, H); x.lineJoin = 'miter';
     const L = 48, Rr = W - 48, g = 22; x.fillStyle = PAPER; x.font = '168px Anton'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.save(); x.transform(1, 0, -0.14, 1, 28, 0); x.fillText('HEUSI FLOW', L, 206, 960); x.restore();
-    x.textAlign = 'right'; x.fillStyle = BLOOD; x.font = '92px Anton'; x.fillText(`Nº ${d.no}`, Rr, 128); x.fillStyle = PAPER; x.font = '700 28px "Space Grotesk"'; x.fillText(d.rider, Rr, 172); x.fillText(d.date, Rr, 208);
+    x.textAlign = 'right'; x.fillStyle = BLOOD; x.font = '92px Anton'; x.fillText(`Nº ${d.no}`, Rr, 128); x.fillStyle = PAPER; x.font = '700 28px "Space Grotesk"'; x.fillText(d.rider, Rr, 172, 420); x.fillText(d.date, Rr, 208);
     const P = [
       [[L, 262], [Rr, 236], [Rr, 742], [L, 790]],
       [[L, 790 + g], [700, 768 + g], [628, 1246], [L, 1268]],

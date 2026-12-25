@@ -8,8 +8,10 @@
   // ---- Preferences and local memory ---------------------------------------------------------------
   const PRE = 'heusi-flow-', load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(PRE + k)); return v === null ? d : v; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(PRE + k, JSON.stringify(v)); } catch { /* private mode: play on without memory */ } };
   const LOOKS = ['feierabend', 'regen', 'flutlicht'];
-  const prefs = Object.assign({ music: 0.6, sfx: 0.8, mute: false, look: 'feierabend', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, cam: 0, cast: 'kalle', name: '' }, load('prefs', {})); if (!Rider.CAST[prefs.cast]) prefs.cast = 'kalle'; if (!LOOKS.includes(prefs.look)) prefs.look = 'feierabend';
-  const memory = Object.assign({ runs: 0, hints: 0, lessons: [], kern: false }, load('memory', {})); if (memory.hints !== 2) { memory.hints = 2; memory.lessons = []; } let hall = load('hall', []); if (!Array.isArray(hall)) hall = [];
+  const prefs = Object.assign({ music: 0.6, sfx: 0.8, mute: false, look: 'feierabend', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, cam: 0, cast: 'kalle', riderName: '', name: '' }, load('prefs', {})); if (!Rider.CAST[prefs.cast]) prefs.cast = 'kalle'; if (!LOOKS.includes(prefs.look)) prefs.look = 'feierabend';
+  const memory = Object.assign({ runs: 0, hints: 0, lessons: [], kern: false }, load('memory', {})); if (memory.hints !== 2) { memory.hints = 2; memory.lessons = []; }
+  const api = document.querySelector('meta[name="hall-of-fame-api"]').content;
+  let runToken, hall = api ? [] : load('hall', []); if (!Array.isArray(hall)) hall = [];
   const keep = () => save('prefs', prefs);
 
   // ---- Stage ----------------------------------------------------------------------------------------
@@ -85,7 +87,9 @@
   function coach(dt) { nag -= dt; if (nag > 0 || S.ending) return; const i = lesson(); if (i < 0) return; lastHint = i; comic.caption(LESSON[i].t(), 3.4); nag = 6; }
 
   // ---- The fan block ------------------------------------------------------------------------------------
-  let staged = false; const riderName = () => Rider.CAST[prefs.cast].name.split(',')[0].toUpperCase();
+  let staged = false;
+  const riderName = () => prefs.riderName || Rider.CAST[prefs.cast].name;
+  const flagName = () => (prefs.riderName || riderName().split(',')[0]).toUpperCase();
   const cardShow = () => { if (staged) choreo.clear(); staged = false; if (choreo.cards({ calm: prefs.calm, tall: H > W })) { carded = true; audio.fx('choreo'); } };
   function flagShow(left, right, legend) { if (staged) choreo.clear(); staged = false; if (choreo.flag(left, right, face, { calm: prefs.calm })) { flagShot = !!shots.flag && !legend; audio.fx('choreo', { big: true, rankKey: S.rank }); } }
   let flagShot = true;
@@ -101,8 +105,9 @@
 
   // Secret: typed words or five quick taps call a show. It counts for nothing, and a show the run has earned replaces it.
   const SECRET = {
+    LAOLA: () => choreo.wave({ calm: prefs.calm }),
     HEUSI: () => { if (!choreo.cards({ calm: prefs.calm, tall: H > W })) return false; audio.fx('choreo'); return true; },
-    OLEOLE: () => { if (choreo.kind && !staged) return false; choreo.clear(); if (state === 'menu') { portrait(); rider.reset(); } choreo.flag('LEGENDE', riderName(), face, { calm: prefs.calm }); audio.fx('choreo', { big: true }); return true; },
+    OLEOLE: () => { if (choreo.kind && !staged) return false; choreo.clear(); if (state === 'menu') { portrait(); rider.reset(); } choreo.flag('LEGENDE', flagName(), face, { calm: prefs.calm }); audio.fx('choreo', { big: true }); return true; },
   };
   const stage = word => { if (sheet || state !== 'menu' && state !== 'play') return; if (SECRET[word]()) staged = true; };
   let typed = '', typedAt = 0;
@@ -111,12 +116,25 @@
     if (e.repeat || !/^[a-z]$/i.test(e.key || '')) return false;
     typed = ((e.timeStamp - typedAt > 1500 ? '' : typed) + e.key.toUpperCase()).slice(-6); typedAt = e.timeStamp;
     const word = Object.keys(SECRET).find(w => typed.endsWith(w)); if (word) { typed = ''; stage(word); }
-    return !!word || typed.endsWith('HEUS');
+    return !!word || typed.endsWith('HEUS') || typed.endsWith('LA');
   }
-  for (const [sel, word] of [['#menu .logo', 'HEUSI'], ['#pip', 'OLEOLE']]) { let n = 0, at = 0; document.querySelector(sel).addEventListener('click', e => { n = e.timeStamp - at > 700 ? 1 : n + 1; at = e.timeStamp; if (n === 5) { n = 0; stage(word); } }); }
+  for (const [sel, word] of [['#menu .logo', 'HEUSI'], ['#pip', 'OLEOLE'], ['#world', 'LAOLA']]) {
+    let n = 0, at = 0;
+    document.querySelector(sel).addEventListener('click', e => {
+      if (state !== 'menu' || sheet) return;
+      if (word === 'LAOLA') {
+        const { rows, height, radius, z } = world.stand, back = rows - 1;
+        if (e.clientX < project(-Sim.WALL, Sim.H, World.Z0)[0] || e.clientX > project(Sim.WALL, Sim.H, World.Z0)[0]) return;
+        if (e.clientY < project(0, height(back) + 2.5, z - radius(back))[1] || e.clientY > project(0, height(0) + 0.8, z - radius(0))[1]) return;
+      }
+      n = e.timeStamp - at > 700 ? 1 : n + 1; at = e.timeStamp;
+      if (n === 5) { n = 0; stage(word); }
+    });
+  }
 
   // ---- Simulation events ------------------------------------------------------------------------------------
   let unlocked = false, airShot = false;
+  const LONG_GRIND = 4;
   function stamp(word, style, size, life = 0.72) {
     comic.word(word, H > W ? 0.5 : 0.5 - S.p.side * (prefs.cam ? 0.24 : 0.08), H > W ? 0.27 : 0.35,
       { screen: true, style, size, life });
@@ -142,7 +160,10 @@
       hit(0.03, 0.14); buzz(14);
     },
     exit(e) {
-      if (e.grade === 'perfekt') { comic.word('SAUBER!', S.p.side * (Sim.WALL - 2.2), Sim.H + 2.2, { wz: e.z, style: 'good', size: 50, life: 0.45 }); props.ring(e.x, e.y + 0.2, 1.4, false, e.z); }
+      if (e.grade === 'perfekt') {
+        if (e.grindM < LONG_GRIND) comic.word('SAUBER!', S.p.side * (Sim.WALL - 2.2), Sim.H + 2.2, { wz: e.z, style: 'good', size: 50, life: 0.45 });
+        props.ring(e.x, e.y + 0.2, 1.4, false, e.z);
+      }
     },
     popout(e) { comic.word('POP!', S.p.side * (Sim.WALL - 2), Sim.H + 2, { wz: e.z, style: 'good', size: 56, life: 0.4 }); props.dust(e.x, e.y, 5, Math.PI / 2, e.z); },
     plant() { delete shots.cand; hit(0.03, 0.1); },
@@ -158,7 +179,7 @@
       comic.shout(Sim.RANKS[e.rank].name.toUpperCase() + '!', 1.5, 'Neuer Rang');
       nag = 2.2;
       hype = 1;
-      if (!Sim.RANKS[e.rank].count) flagShow('LEGENDE', riderName(), true);
+      if (!Sim.RANKS[e.rank].count) flagShow('LEGENDE', flagName(), true);
     },
     land(e) {
       audio.mood({ level: S.rank + 1, frenzy: S.mult >= 5 });
@@ -168,7 +189,9 @@
       const word = !e.combo ? 'WACKLIG' : stale ? 'KENNEN WIR!' : e.spot ? 'ZUGABE!' : line ? e.combo + ' IN FOLGE!' : big ? 'KRAWUMM!' :
         e.mix === 2 ? (e.names.includes('360er') ? 'BOOM!' : e.names.some(n => n in Sim.GRINDS) ? 'RATSCH!' : 'BANG!') : 'SITZT!';
       const style = !e.combo || stale ? 'bad' : e.spot ? 'gold' : big || line ? 'wucht' : 'good';
-      stamp(word, style, stale ? 48 : big || line || e.spot ? 86 : 64);
+      if (e.grindM >= LONG_GRIND && e.combo && !stale && !e.spot && !line) {
+        stamp(`Sauber die Haar'${W < 600 ? '\n' : ' '}geschnidde!`, 'good', 52, 1.35);
+      } else stamp(word, style, stale ? 48 : big || line || e.spot ? 86 : 64);
       if (e.spot) { props.ring(e.x, e.y, 3, false, e.z); hype = 1; }
       if (e.combo && !stale && (e.mix >= 2 || line)) {
         props.pow(e.x - S.p.side * 0.65, e.y, big ? 2.6 : 1.8, big ? 0xff693b : 0x34e6bd, COL.white, e.z - 1.2);
@@ -276,20 +299,36 @@
   // ---- Screens ------------------------------------------------------------------------------------------------------
   const SHEETS = ['pause', 'help', 'settings', 'hall', 'results']; let from = '';
   function show(name) { audio.pauseShow(!!name && name !== 'results'); sheet = name; for (const s of SHEETS) $(s).hidden = s !== name; document.body.classList.toggle('sheet', !!name); $('menu').hidden = state !== 'menu' || !!name; $('pip').hidden = state !== 'menu' || !!name; $('hud').hidden = !(state === 'play' || state === 'over') || name === 'results'; $('touch').hidden = !(state === 'play' && !name && touch); if (name) { const f = $(name).querySelector('[data-first]') || $(name).querySelector('button'); if (f && !(name === 'results' && !$('entry').hidden)) f.focus({ preventScroll: true }); } else if (document.activeElement) document.activeElement.blur(); }
-  function open(name) { if (name === 'pause') { release(); audio.muffle(true); $('pauseNote').textContent = nf(S.score) + ' Punkte · ' + Sim.RANKS[S.rank].name + ' · ' + S.combo + ' in Folge'; } else from = sheet; if (name === 'hall') renderHall(-1); if (name === 'settings') syncSettings(); audio.fx('ui'); show(name); }
+  function open(name) { if (name === 'pause') { release(); audio.muffle(true); $('pauseNote').textContent = nf(S.score) + ' Punkte · ' + Sim.RANKS[S.rank].name + ' · ' + S.combo + ' in Folge'; } else from = sheet; if (name === 'hall') refreshHall(); if (name === 'settings') syncSettings(); audio.fx('ui'); show(name); }
   function back() { audio.fx('ui'); if (sheet === 'pause') { audio.muffle(false); show(''); return; } if (sheet === 'results') return menu(); const f = from; from = ''; show(f); }
-  function menu() { audio.stopShow(); state = 'menu'; S = null; choreo.clear(); comic.clear(); props.clear(); rider.reset(); acc = freeze = slow = 0; world.setLook(prefs.look); world.board(hall.length ? nf(hall[0].score) : '1:30', hall.length ? 'REKORD: ' + hall[0].name.toUpperCase() : 'HEUSI FLOW', 5, 5); audio.muffle(false); audio.play('strut'); boardKey = ''; syncCast(); show(''); }
+  function menuBoard() { world.board(hall.length ? nf(hall[0].score) : '1:30', hall.length ? 'REKORD: ' + hall[0].name.toUpperCase() : 'HEUSI FLOW', 5, 5); }
+  function menu() { audio.stopShow(); state = 'menu'; S = null; choreo.clear(); comic.clear(); props.clear(); rider.reset(); acc = freeze = slow = 0; world.setLook(prefs.look); menuBoard(); audio.muffle(false); audio.play('strut'); boardKey = ''; syncCast(); show(''); }
   function start(mode) {
+    runToken = api && mode === 'run' ? request('/run', {}).then(data => data.token).catch(() => null) : null;
     audio.stopShow(); audio.unlock(); S = Sim.create({ mode }); state = 'play'; acc = freeze = slow = impactT = shake = punch = 0; shownScore = 0; el.fly.classList.remove('go'); boardKey = hudKey = ''; hype = 0.3; shots = {}; pending = null; airShot = grindShot = rhythm = unlocked = false; autos = 0; lastHint = -1; nag = 0.7; release(); comic.clear(); props.clear(); rider.setCast(prefs.cast); world.setLook(prefs.look); choreo.clear(); carded = false; flagShot = true; portrait(); rider.reset(); copy(prev); audio.muffle(false); audio.play('punk'); audio.mood({ level: 1 }); audio.fx('go'); comic.word('LOS', 0.5, 0.36, { screen: true, style: 'wucht', size: 150, life: 0.7 }); from = ''; show(''); interpolate(); aim(0, true); hud(0);
   }
   const castList = () => Object.keys(Rider.CAST).filter(k => k !== 'kern' || memory.kern);
   function cast(d) { const l = castList(), i = (l.indexOf(prefs.cast) + d + l.length) % l.length; prefs.cast = l[i]; keep(); audio.fx('ui'); syncCast(); }
-  function syncCast() { if (prefs.cast === 'kern' && !memory.kern) prefs.cast = 'kalle'; rider.setCast(prefs.cast); $('castName').textContent = Rider.CAST[prefs.cast].name; $('castLine').textContent = Rider.CAST[prefs.cast].line; }
+  const castName = $('castName');
+  function syncCast() {
+    if (prefs.cast === 'kern' && !memory.kern) prefs.cast = 'kalle';
+    rider.setCast(prefs.cast); castName.value = riderName(); $('castLine').textContent = rider.cast.line;
+    if (choreo.kind === 'flag') { portrait(); rider.reset(); choreo.repaintFlag('LEGENDE', flagName(), face); }
+  }
+  castName.addEventListener('focus', () => { if (!prefs.riderName) castName.select(); });
+  castName.addEventListener('input', () => {
+    prefs.riderName = castName.value.trim().slice(0, 14); keep();
+    if (choreo.kind === 'flag') choreo.repaintFlag('LEGENDE', flagName(), face);
+  });
+  castName.addEventListener('blur', () => { castName.value = riderName(); });
+  castName.addEventListener('keydown', e => {
+    if (!e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.stopPropagation(); castName.blur(); }
+  });
   function mute(m) { prefs.mute = m; keep(); audio.mute(m); for (const b of document.querySelectorAll('[data-do=mute]')) { b.setAttribute('aria-pressed', m); b.textContent = m ? 'Ton an' : 'Ton aus'; } }
   function syncSettings() { $('setMusic').value = prefs.music * 100; $('setSfx').value = prefs.sfx * 100; $('setCalm').checked = prefs.calm; $('setCam').checked = prefs.cam === 1; for (const b of document.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', b.dataset.look === prefs.look); }
   $('setMusic').addEventListener('input', e => { prefs.music = e.target.value / 100; audio.volume({ music: prefs.music }); keep(); }); $('setSfx').addEventListener('input', e => { prefs.sfx = e.target.value / 100; audio.volume({ sfx: prefs.sfx }); keep(); }); $('setSfx').addEventListener('change', () => audio.fx('land', { n: 2 })); $('setCalm').addEventListener('change', e => { prefs.calm = e.target.checked; keep(); }); $('setCam').addEventListener('change', e => { prefs.cam = e.target.checked ? 1 : 0; keep(); });
   for (const b of document.querySelectorAll('[data-look]')) b.addEventListener('click', () => { prefs.look = b.dataset.look; keep(); if (state === 'menu') { world.setLook(prefs.look); } syncSettings(); });
-  const DO = { play: () => start('run'), free: () => start('free'), again: () => start(S ? S.mode : 'run'), menu, back, help: () => open('help'), settings: () => open('settings'), hall: () => open('hall'), pause: () => open('pause'), prev: () => cast(-1), next: () => cast(1), mute: () => mute(!prefs.mute), quit: () => { audio.muffle(false); if (S.stats.airs > 1 || S.score > 0) { state = 'over'; results(); } else menu(); }, save: savePage, clear: () => { if (hall.length && $('clearHall').dataset.sure) { hall = []; save('hall', hall); renderHall(-1); $('clearHall').textContent = 'Liste leeren'; delete $('clearHall').dataset.sure; } else { $('clearHall').dataset.sure = 1; $('clearHall').textContent = 'Wirklich leeren?'; } } };
+  const DO = { play: () => start('run'), free: () => start('free'), again: () => start(S ? S.mode : 'run'), menu, back, help: () => open('help'), settings: () => open('settings'), hall: () => open('hall'), pause: () => open('pause'), prev: () => cast(-1), next: () => cast(1), mute: () => mute(!prefs.mute), quit: () => { audio.muffle(false); if (S.stats.airs > 1 || S.score > 0) { state = 'over'; results(); } else menu(); }, save: savePage, clear: () => { if (api) return; if (hall.length && $('clearHall').dataset.sure) { hall = []; save('hall', hall); renderHall(); $('clearHall').textContent = 'Liste leeren'; delete $('clearHall').dataset.sure; } else { $('clearHall').dataset.sure = 1; $('clearHall').textContent = 'Wirklich leeren?'; } } };
   document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && DO[b.dataset.do]) { audio.unlock(); DO[b.dataset.do](); } });
 
   // ---- Results --------------------------------------------------------------------------------------------------------
@@ -298,12 +337,106 @@
     const st = S.stats, run = S.mode === 'run'; memory.runs++; save('memory', memory); comic.clear(); const order = ['trick', 'flag', 'line', 'bail', 'end', 'start', 'cand'];
     const list = order.filter(k => k !== 'cand' || !shots.trick).map(k => shots[k]).filter(Boolean).slice(0, 4).sort((a, b) => a.at - b.at);
     const rank = Sim.RANKS[S.rank].name;
-    pageCanvas = Comic.page(list, { no: memory.runs, date: new Date().toLocaleDateString('de-DE'), rider: Rider.CAST[prefs.cast].name, score: S.score, lines: [rank, `Längste Serie: ${st.bestCombo}`, `Höchster Flug ${metres(Math.max(0, st.bestAir))}`, `${st.landed} Tricks, ${st.bails} Stürze`] }); const old = $('page'); pageCanvas.id = 'page'; pageCanvas.setAttribute('role', 'img'); pageCanvas.setAttribute('aria-label', `Comicseite dieses Laufs: ${nf(S.score)} Punkte, ${rank}.`); old.replaceWith(pageCanvas);
+    pageCanvas = Comic.page(list, { no: memory.runs, date: new Date().toLocaleDateString('de-DE'), rider: riderName(), score: S.score, lines: [rank, `Längste Serie: ${st.bestCombo}`, `Höchster Flug ${metres(Math.max(0, st.bestAir))}`, `${st.landed} Tricks, ${st.bails} Stürze`] }); const old = $('page'); pageCanvas.id = 'page'; pageCanvas.setAttribute('role', 'img'); pageCanvas.setAttribute('aria-label', `Comicseite dieses Laufs: ${nf(S.score)} Punkte, ${rank}.`); old.replaceWith(pageCanvas);
     $('resTitle').textContent = run ? 'Dein Run' : 'Frei gefahren'; $('resScore').textContent = nf(S.score); $('resStats').replaceChildren(...[['Rang', rank], ['Längste Serie', st.bestCombo], ['Größte Kombi', st.bestMix], ['Höchster Flug', metres(Math.max(0, st.bestAir))], ['Perfekte Pumps', st.perfekt], ['Längster Grind', metres(st.bestGrind)], ['Zugaben', st.spots], ['Beste Landung', st.biggest ? `${st.biggest.split(' + ').slice(0, 4).join(' + ')} · ${nf(st.bestPot)}` : '–']].flatMap(([a, b]) => { const d = document.createElement('dt'), v = document.createElement('dd'); d.textContent = a; v.textContent = b; return [d, v]; }));
-    const r = rankOf(S.score), ok = run && S.score > 0 && r < 10; $('entry').hidden = !ok; $('entryDone').hidden = true; if (ok) { $('entryRank').textContent = `Platz ${r + 1}`; $('entryName').value = prefs.name; } $('unlock').hidden = !unlocked; audio.play('strut'); show('results'); if (ok && !touch) $('entryName').focus({ preventScroll: true });
+    const r = rankOf(S.score), ok = run && S.ended && S.score > 0 && r < 10;
+    $('entry').hidden = !ok; $('entryDone').hidden = true;
+    if (ok) {
+      $('entryRank').textContent = api ? 'Top Ten' : `Platz ${r + 1}`;
+      $('entryName').value = prefs.riderName || prefs.name;
+      $('entryName').disabled = $('entry').querySelector('button').disabled = false;
+      if (api) runToken.then(token => {
+        if (!token && S?.stats === st) {
+          $('entry').hidden = true; $('againBtn').focus({ preventScroll: true });
+          entryNote('Nicht gespeichert. Beim Start war die Online-Liste nicht erreichbar.');
+        }
+      });
+    }
+    $('unlock').hidden = !unlocked; audio.play('strut'); show('results'); if (ok && !touch) $('entryName').focus({ preventScroll: true });
   }
-  $('entry').addEventListener('submit', e => { e.preventDefault(); const name = $('entryName').value.trim().slice(0, 14) || Rider.CAST[prefs.cast].name, r = rankOf(S.score); prefs.name = $('entryName').value.trim().slice(0, 14); keep(); hall.splice(r, 0, { name, score: S.score, rank: S.rank, cast: prefs.cast, date: new Date().toISOString().slice(0, 10) }); hall = hall.slice(0, 10); save('hall', hall); $('entry').hidden = true; $('entryDone').hidden = false; $('entryDone').textContent = `${name} steht auf Platz ${r + 1}.`; $('againBtn').focus({ preventScroll: true }); });
-  function renderHall(mark) { $('hallList').replaceChildren(...(hall.length ? hall.map((h, i) => { const l = document.createElement('li'), a = document.createElement('b'), n = document.createElement('span'), s = document.createElement('strong'); a.textContent = i + 1; n.textContent = h.name + ' · ' + Sim.RANKS[h.rank].name; s.textContent = nf(h.score); l.append(a, n, s); if (i === mark) l.className = 'me'; return l; }) : [Object.assign(document.createElement('li'), { className: 'none', textContent: 'Noch steht hier niemand. Ein Run reicht.' })])); $('clearHall').hidden = !hall.length; }
+
+  // The shared list never reads or writes scores in browser storage.
+  async function request(path, data) {
+    const response = await fetch(api + path, {
+      method: data ? 'POST' : 'GET', signal: AbortSignal.timeout(10000),
+      headers: data ? { 'Content-Type': 'application/json' } : {}, body: JSON.stringify(data)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    return result;
+  }
+  let hallRequest = 0;
+  async function refreshHall() {
+    if (!api) return renderHall();
+    $('hallList').replaceChildren();
+    $('clearHall').hidden = true;
+    const id = ++hallRequest;
+    $('hallNote').textContent = 'Online-Liste wird geladen …';
+    try {
+      const { entries } = await request('');
+      if (id !== hallRequest) return;
+      if (!Array.isArray(entries)) throw new Error();
+      hall = entries;
+      $('hallNote').textContent = 'Online · Top Ten aller Spieler';
+      renderHall(); if (state === 'menu') menuBoard();
+    } catch {
+      if (id === hallRequest) $('hallNote').textContent = 'Online-Liste gerade nicht erreichbar.';
+    }
+  }
+  function entryNote(message) { $('entryDone').hidden = false; $('entryDone').textContent = message; }
+  $('entry').addEventListener('submit', async e => {
+    e.preventDefault();
+    const input = $('entryName'), button = $('entry').querySelector('button');
+    if (sheet !== 'results' || $('entry').hidden || button.disabled) return;
+    const run = S, nickname = input.value.trim().slice(0, 14), name = nickname || riderName();
+    let place = rankOf(run.score) + 1;
+    if (api) {
+      input.disabled = button.disabled = true; entryNote('Wird eingetragen …');
+      try {
+        const token = await runToken;
+        if (!token || S !== run) return;
+        const { bestAir, bestCombo, landed, bails } = run.stats;
+        const data = await request('', { token, name, score: run.score, riderRank: run.rank,
+          bestAir, bestCombo, landed, bails, client: crypto.randomUUID() });
+        if (S !== run) return;
+        if (!Array.isArray(data.entries) || !Number.isInteger(data.rank)) throw new Error();
+        hallRequest++; hall = data.entries; place = data.rank;
+      } catch (error) {
+        if (S !== run) return;
+        input.disabled = button.disabled = false;
+        const reason = {
+          name: 'Nicht gespeichert. Bitte prüfe die Zeichen im Namen.',
+          invalid: 'Nicht gespeichert. Bitte prüfe deinen Namen.',
+          token_expired: 'Nicht gespeichert. Die Zeit zum Eintragen ist abgelaufen.',
+          token_too_young: 'Nicht gespeichert. Bitte versuche es gleich noch einmal.',
+          rate_limited: 'Nicht gespeichert. Bitte warte etwas und versuche es erneut.'
+        }[error.message];
+        entryNote(reason || 'Eintrag nicht bestätigt. Bitte prüfe die Bestenliste oder versuche es erneut.');
+        return;
+      }
+    } else {
+      hall.splice(place - 1, 0, { name, score: run.score, rank: run.rank, cast: prefs.cast, date: new Date().toISOString().slice(0, 10) });
+      hall = hall.slice(0, 10); save('hall', hall);
+    }
+    prefs.name = nickname; keep(); $('entry').hidden = true;
+    entryNote(place <= 10 ? `${name} steht auf Platz ${place}.` : `Platz ${place}. Für die Top Ten hat es nicht gereicht.`);
+    $('againBtn').focus({ preventScroll: true });
+  });
+  function renderHall() {
+    const rows = hall.map((h, i) => {
+      const row = document.createElement('li'), pos = document.createElement('b');
+      const name = document.createElement('span'), score = document.createElement('strong');
+      pos.textContent = i + 1;
+      const rank = Sim.RANKS[h.riderRank ?? h.rank];
+      name.textContent = rank ? h.name + ' · ' + rank.name : h.name;
+      score.textContent = nf(h.score);
+      row.append(pos, name, score);
+      return row;
+    });
+    if (!rows.length) rows.push(Object.assign(document.createElement('li'), { className: 'none', textContent: 'Noch steht hier niemand. Ein Run reicht.' }));
+    $('hallList').replaceChildren(...rows);
+    $('clearHall').hidden = !!api || !hall.length;
+  }
   function savePage() { if (!pageCanvas) return; pageCanvas.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `heusi-flow-${memory.runs}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); }
 
   // ---- Frame ------------------------------------------------------------------------------------------------------------
@@ -356,7 +489,15 @@
   async function boot() {
     try { await Promise.all([document.fonts.load('40px Anton', 'FLOW'), document.fonts.load('700 20px "Space Grotesk"', 'FLOW')]); } catch { /* fallback font */ }
     try { ink = Ink.create($('world')); } catch (err) { $('fatal').hidden = false; $('boot').hidden = true; console.warn('WebGL 2:', err.message); return; }
-    world = World.build(scene); choreo = Choreo.create(scene, world.stand); rider = Rider.create(scene, world); props = Props.create(scene); comic = Comic.create($('comic')); addEventListener('resize', resize); resize(); audio.volume(prefs); mute(prefs.mute); syncSettings(); menu(); aim(0, true); frame(1 / 60); draw(1 / 60); $('boot').hidden = true; document.body.classList.add('ready'); requestAnimationFrame(t => { before = t; loop(t); });
+    world = World.build(scene); choreo = Choreo.create(scene, world.stand); rider = Rider.create(scene, world); props = Props.create(scene); comic = Comic.create($('comic')); addEventListener('resize', resize); resize(); audio.volume(prefs); mute(prefs.mute); syncSettings(); menu();
+    if (api) {
+      $('entryScope').textContent = '· Name und Punkte öffentlich';
+      $('entry').querySelector('button').textContent = 'Veröffentlichen';
+      $('entryName').required = true;
+      $('entryName').pattern = '.*\\S.*';
+      refreshHall();
+    }
+    aim(0, true); frame(1 / 60); draw(1 / 60); $('boot').hidden = true; document.body.classList.add('ready'); requestAnimationFrame(t => { before = t; loop(t); });
   }
   if (TEST) window.__flow = { get S() { return S; }, get state() { return state; }, get sheet() { return sheet; }, prefs, memory, audio, get hall() { return hall; }, get shots() { return shots; }, get comic() { return comic; }, get rider() { return rider; }, get choreo() { return choreo; }, get face() { return face; }, view, cam, camera, start, menu, open, back, press, results, frame, draw, project, get page() { return pageCanvas; }, set manual(v) { manual = v; }, get manual() { return manual; },
     /** Plays on by itself: seconds of real frames with the pilot (skill 0..1) or a script on the controls. */

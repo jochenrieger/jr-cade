@@ -4,14 +4,34 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import threading
 
 from browser_harness import QuietHandler
-from build import ROOT, build
+from build import ROOT, build, load_catalog, render_game, resolve_site_config
 
 GAME = 'heusi-flow'
+
+
+class FlowHandler(QuietHandler):
+    def do_GET(self):
+        if self.path == '/online?test=1':
+            catalog = load_catalog()
+            game = next(g for g in catalog['games'] if g['id'] == GAME)
+            data = render_game(game, resolve_site_config(catalog, hall_of_fame_api='/scores'))
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.end_headers()
+            self.wfile.write(data)
+        elif self.path == '/scores':
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(b'{"entries":[{"name":"Mira","score":750,"riderRank":1}]}')
+        else:
+            super().do_GET()
 
 
 def run_node_sim():
@@ -25,9 +45,11 @@ def run_browser_checks():
     browser = shutil.which('agent-browser')
     if not browser:
         raise SystemExit('Install/configure agent-browser and its Chromium before browser checks.')
-    build(GAME)
+    # Keep both test pages on the local server even in a campaign build shell.
+    os.environ.pop('HALL_OF_FAME_API_HEUSI_FLOW', None)
+    build(GAME, hall_of_fame_api='')
     dist = ROOT / 'dist'
-    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(dist)))
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(FlowHandler, directory=str(dist)))
     server.error_requests = []
     session = f'{GAME}-check-{server.server_port}'
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -67,6 +89,13 @@ def run_browser_checks():
             errors = call('errors')
             if errors:
                 raise AssertionError('Browser errors: ' + errors)
+        call('eval', '''localStorage.setItem("heusi-flow-hall", '[{"name":"Alt","score":1,"rank":0}]')''')
+        call('open', f'http://127.0.0.1:{server.server_port}/online?test=1')
+        call('wait', '--fn', "window.__flow?.hall[0]?.name === 'Mira'")
+        online = (ROOT / 'games' / GAME / 'tests' / 'check-online.js').read_text(encoding='utf-8')
+        checks = json.loads(call('eval', '--stdin', input=online))
+        assert all(value is True for value in checks.values()), checks
+        print(f'PASS shared leaderboard ({len(checks)} checks)')
         if server.error_requests:
             raise AssertionError(f'Unexpected HTTP errors: {server.error_requests}')
     finally:

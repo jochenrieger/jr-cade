@@ -58,6 +58,7 @@ const Ink = (() => {
 
   // ---- Shared look: one set of uniforms for the light and palette ---------------------------------
   const look = {
+    uOla: { value: new T.Vector3() }, // screen x, strength, travelling (0 for a single salute)
     uSun: { value: new T.Vector3(-0.45, 0.75, 0.5).normalize() }, uTint: { value: new T.Color(0x7d6bd6) }, uDeep: { value: new T.Color(0x3a2f86) }, uBlack: { value: new T.Color(0x0e0a1c) }, uRim: { value: new T.Color(0x9fd8ff) },
     uShadeA: { value: new T.Color(0x2b2a66) }, uShadeB: { value: new T.Color(0x9a8fd6) }, uHaze: { value: new T.Color(0xf3c08d) }, uHazeR: { value: new T.Vector2(45, 150) },
     uTime: { value: 0 }, uHype: { value: 0 }, uDuck: { value: new T.Vector4(0, 0, 0, 14) }, uLine: { value: 6.5 }, uKey: { value: new T.Color(0xffffff) },
@@ -66,6 +67,9 @@ const Ink = (() => {
 #include <common>
 #include <shadowmap_pars_vertex>
 attribute float aH; attribute vec3 aCol; attribute vec3 aFx;
+#ifdef STAND
+  attribute vec3 aSalute; uniform vec3 uOla;
+#endif
 uniform float uTime,uHype,uCrowd,uId; uniform vec3 uColor; uniform vec4 uDuck; // half angle, inner and outer radius, centre z
 varying vec3 vCol,vNw,vNv,vPw; varying vec2 vUvI; varying float vH,vShade,vZ; flat varying float vId;
 void main(){
@@ -88,6 +92,21 @@ void main(){
     id+=float(gl_InstanceID%90)*9.;
     if(uCrowd>.5){ float ph=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*43758.5); float beat=uTime*(5.2+ph*1.6)+ph*6.28;
       transformed.y+=max(0.,sin(beat))*(.05+uHype*.55); transformed.x+=sin(beat*.5)*.05*position.y;
+      #ifdef STAND
+        if(uOla.y>0.){
+          // Project each seat, so the crest crosses the entire view even as the camera follows the rider.
+          vec4 seat=projectionMatrix*modelViewMatrix*instanceMatrix[3];
+          float up=1.-smoothstep(.06,.38,abs(seat.x/max(.1,seat.w)-uOla.x)*uOla.z);
+          vec3 pose=aSalute;
+          if(aFx.x==2.||aFx.x==3.){ // swing sleeves and fists forward from the shoulder
+            float angle=(1.-up)*2.5, c=cos(angle), s=sin(angle);
+            pose.yz=mat2(c,s,-s,c)*(pose.yz-vec2(.72,0.))+vec2(.72,0.);
+            pose.z*=.4; // keep the first row behind the wall
+          }
+          pose.y+=(up*1.04-.36)*smoothstep(0.,.42,pose.y)*uOla.z;
+          transformed=mix(transformed,pose,uOla.y);
+        }
+      #endif
       vec2 st=vec2(instanceMatrix[3].x,uDuck.w-instanceMatrix[3].z); float sr=length(st); if(abs(atan(st.x,st.y))<uDuck.x&&sr>uDuck.y&&sr<uDuck.z) transformed.y-=.95; }
   #endif
   vH=aH; vUvI=uv; vId=id;

@@ -125,8 +125,12 @@ const World = (() => {
     out.front = mesh(front.geometry(), Ink.material({ batch: true })); out.back = mesh(back.geometry(), Ink.material({ batch: true, double: true }), { cast: false, receive: false }); out.front.frustumCulled = out.back.frustumCulled = false;
 
     // ---- Crowd: grown people in jackets, hoods up, fists up ---------------------------------------------
-    const person = (kind, standing = false) => { const b = new Batch(), skin = 0xd09a78, torso = P.lathe([[0.02, 0], [0.3, 0.02], [0.33, 0.35], [0.37, 0.62], [0.33, 0.78], [0.15, 0.9], [0.02, 0.92]], 14); torso.scale(1, 1, 0.62); b.add(torso, 0xffffff, { id: 0, tint: 1 }); b.add(P.tube(0.09, 0.1, 0.16, 8), skin, { id: 1, at: [0, 0.94, 0.02] }); b.add(P.ball(0.185, 0.86, 1.16, 1, 12), skin, { id: 1, at: [0, 1.14, 0.04] }); b.add(P.ball(0.1, 1, 0.8, 1, 8), skin, { id: 1, at: [0, 1.0, 0.1] });
-      const armUp = (s, x2, y2, z2) => { beam(b, [s * 0.35, 0.72, 0], [s * 0.52, 0.98, 0.12], 0.1, 0.11, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 }); beam(b, [s * 0.52, 0.98, 0.12], [s * x2, y2, z2], 0.075, 0.095, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 }); b.add(P.ball(0.085, 1, 1.1, 0.9, 8), skin, { id: 3, at: [s * x2, y2 + 0.06, z2] }); }, armDown = s => { beam(b, [s * 0.35, 0.74, 0], [s * 0.46, 0.4, 0.1], 0.1, 0.095, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 }); beam(b, [s * 0.46, 0.4, 0.1], [s * 0.14, 0.36, 0.3], 0.09, 0.08, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 }); };
+    const person = (kind, standing = false, salute = false) => { const b = new Batch(), skin = 0xd09a78, torso = P.lathe([[0.02, 0], [0.3, 0.02], [0.33, 0.35], [0.37, 0.62], [0.33, 0.78], [0.15, 0.9], [0.02, 0.92]], 14); torso.scale(1, 1, 0.62); b.add(torso, 0xffffff, { id: 0, tint: 1 }); b.add(P.tube(0.09, 0.1, 0.16, 8), skin, { id: 1, at: [0, 0.94, 0.02] }); b.add(P.ball(0.185, 0.86, 1.16, 1, 12), skin, { id: 1, at: [0, 1.14, 0.04] }); b.add(P.ball(0.1, 1, 0.8, 1, 8), skin, { id: 1, at: [0, 1.0, 0.1] });
+      const armUp = (s, x2, y2, z2) => { beam(b, [s * 0.35, 0.72, 0], [s * 0.52, 0.98, 0.12], 0.1, 0.11, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 }); beam(b, [s * 0.52, 0.98, 0.12], [s * x2, y2, z2], 0.075, 0.095, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 }); b.add(P.ball(0.085, 1, 1.1, 0.9, 8), skin, { id: 3, at: [s * x2, y2 + 0.06, z2] }); }, armDown = s => {
+        if (salute) return armUp(s, 0.48, 1.52, 0.12);
+        beam(b, [s * 0.35, 0.74, 0], [s * 0.46, 0.4, 0.1], 0.1, 0.095, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 }); beam(b, [s * 0.46, 0.4, 0.1], [s * 0.14, 0.36, 0.3], 0.09, 0.08, 0xffffff, { round: true, seg: 8, id: 2, tint: 1 });
+        b.add(P.ball(0.085, 1, 1.1, 0.9, 8), skin, { id: 3, at: [s * 0.1, 0.36, 0.3] });
+      };
       if (standing) for (const side of [-1, 1]) {
         beam(b, [side * 0.145, 0.06, 0], [side * 0.21, -0.75, 0], 0.123, 0.15, 0x39314d, { round: true, id: 6 });
         b.add(P.box(0.245, 0.14, 0.41), 0xede0c0, { at: [side * 0.21, -0.78, 0.07], id: 7 });
@@ -135,9 +139,12 @@ const World = (() => {
       if (kind === 1) { armDown(-1); armDown(1); b.add(P.dome(0.25, 0.92, 1.12, 1.0, 14, 0.62), 0xffffff, { id: 0, tint: 1, at: [0, 1.12, -0.03], rot: [-0.42, 0, 0] }); } // hood up, arms crossed
       if (kind === 2) { armDown(-1); armUp(1, 0.42, 1.52, 0.12); b.add(P.dome(0.2, 0.93, 0.98, 1.04, 12, 0.42), 0xffffff, { id: 4, tint: 0.6, at: [0, 1.18, 0.0] }); b.add(P.box(0.3, 0.03, 0.2), 0x2a2140, { id: 4, at: [0, 1.24, 0.24], rot: [0.16, 0, 0] }); } // cap, one fist
       b.add(P.box(0.27, 0.065, 0.06), 0x0e0a1c, { id: 5, at: [0, 1.165, 0.2] }); return b.geometry(); };
-    const cols = [0xc2182f, 0x3f4a86, 0x319c93, 0xff9432, 0x515bb7, 0xd8cbb0, 0x2f2a4a, 0x7a3a56].map(c => new T.Color(c)), dummy = new T.Object3D(), geos = [0, 1, 2].map(k => person(k));
+    const cols = [0xc2182f, 0x3f4a86, 0x319c93, 0xff9432, 0x515bb7, 0xd8cbb0, 0x2f2a4a, 0x7a3a56].map(c => new T.Color(c)), dummy = new T.Object3D(), geos = [0, 1, 2].map(k => {
+      // Both arm poses have the same vertices so the stand can lift its fists in one pass.
+      const geo = person(k); geo.setAttribute('aSalute', person(k, false, true).attributes.position); return geo;
+    });
     const place = (k, list, mat, scale) => { const m = new T.InstancedMesh(geos[k], mat, list.length); list.forEach((s, i) => { dummy.position.set(s[0], s[1], s[2]); dummy.rotation.set(0, -(s[3] || 0), 0); const q = scale * (0.9 + rnd() * 0.22); dummy.scale.set(q, q * (0.95 + rnd() * 0.14), q); if (k >= 3) dummy.position.y += dummy.scale.y * 0.85; dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, cols[Math.floor(rnd() * cols.length)]); }); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; scene.add(m); return m; };
-    const crowdM = Ink.material({ batch: true, crowd: true, shade: 0.74, id: 1100 }); for (const k of [0, 1, 2]) place(k, seats.filter((_, i) => (i * 7 + (i >> 3)) % 3 === k), crowdM, 1.42);
+    const crowdM = Ink.material({ batch: true, crowd: true, shade: 0.74, id: 1100 }); crowdM.defines.STAND = ''; for (const k of [0, 1, 2]) place(k, seats.filter((_, i) => (i * 7 + (i >> 3)) % 3 === k), crowdM, 1.42);
     const deckM = Ink.material({ batch: true, crowd: true, shade: 0.16, id: 1500 });
     geos.push(person(0, true), person(2, true));
     place(3, [[-8.3, H, -3.8, -0.6], [8.4, H, -3.6, 0.6]], deckM, 1.02);

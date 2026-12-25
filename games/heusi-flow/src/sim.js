@@ -270,7 +270,7 @@
       if (green) p.pot += 250;
       p.carry *= green ? 0.94 : 0.92 - 0.2 * p.grindK;
       p.dropT = DT;
-      emit(S, 'exit', { grade: green ? 'perfekt' : 'gut', x: p.x, y: p.y, z: p.z });
+      emit(S, 'exit', { grade: green ? 'perfekt' : 'gut', grindM: way, x: p.x, y: p.y, z: p.z });
     } else if (p.over > COPING.grace) {
       // Both trucks on the coping simply run dry. On one truck or on the deck the balance goes with the speed.
       p.slip = p.move !== '50-50'; p.dry = true; p.carry *= 0.7; p.dropT = DT;
@@ -397,6 +397,7 @@
   }
   function land(S, speed) {
     const p = S.p, st = S.stats, names = trickNames(p), mix = variety(p);
+    const grindM = p.mode === 'grind' ? Math.abs(p.z - p.fromZ) : 0;
     p.s = p.side * L; p.u = -p.side * speed;
     onSurface(p);
     if (trickLeft(p) > 0.08) return bail(S);
@@ -431,7 +432,7 @@
     if (p.vz > 0) p.lane = p.dirZ;
     p.mode = 'ramp'; p.landGrade = grade; p.landT = 0; p.region = ''; p.cue = null; p.auto = false; p.c = S.prev.pump ? 1 : 0; p.stroke = 0;
     if (grade === 'wacklig') { p.u *= 0.72; onSurface(p); }
-    emit(S, 'land', { x: p.x, y: p.y, z: p.z, pts, mix, names, grade, combo: S.combo, mult: S.mult, repeat: S.repeat, spot, did: mix > 0 });
+    emit(S, 'land', { x: p.x, y: p.y, z: p.z, pts, mix, names, grade, grindM, combo: S.combo, mult: S.mult, repeat: S.repeat, spot, did: mix > 0 });
     resetTricks(p);
   }
   function stepAir(S, inp, hit) {

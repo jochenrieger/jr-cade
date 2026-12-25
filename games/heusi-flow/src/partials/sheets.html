@@ -38,13 +38,13 @@
   <button class="row main" data-first data-do="back">Fertig</button>
 </section>
 <section id="hall" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="hallT">
-  <h2 id="hallT">Bestenliste</h2><ol id="hallList"></ol><p class="small">Nur auf diesem Gerät gespeichert.</p>
+  <h2 id="hallT">Bestenliste</h2><ol id="hallList"></ol><p id="hallNote" class="small" role="status">Nur auf diesem Gerät gespeichert.</p>
   <button class="row main" data-first data-do="back">Zurück</button><button class="row" id="clearHall" data-do="clear">Liste leeren</button>
 </section>
 <section id="results" class="sheet results" hidden role="dialog" aria-modal="true" aria-labelledby="resTitle">
   <div class="sum">
     <h2 id="resTitle"></h2><output id="resScore">0</output><p id="unlock" class="unlock" hidden>Neuer Fahrer: Der Kern. Er wartet im Menü.</p><dl id="resStats"></dl>
-    <form id="entry" hidden autocomplete="off"><label for="entryName"><b id="entryRank"></b> in deiner Bestenliste</label><div><input id="entryName" maxlength="14" placeholder="Dein Name" spellcheck="false" enterkeyhint="done"><button type="submit">Eintragen</button></div></form><p id="entryDone" class="small" role="status" hidden></p>
+    <form id="entry" hidden autocomplete="off"><label for="entryName"><b id="entryRank"></b> <span id="entryScope">in deiner Bestenliste</span></label><div><input id="entryName" maxlength="14" placeholder="Dein Name" spellcheck="false" enterkeyhint="done"><button type="submit">Eintragen</button></div></form><p id="entryDone" class="small" role="status" hidden></p>
     <button class="row main" id="againBtn" data-first data-do="again">Nochmal <kbd>Enter</kbd></button><button class="row" data-do="save">Comicseite speichern</button><button class="row" data-do="menu">Menü</button>
   </div>
   <div class="sheetpage"><canvas id="page"></canvas></div>

@@ -49,6 +49,8 @@ The grind key works from below at the end of the ramp and from above at the end 
 
 In a grind the arrows choose the variant and the last one stays. Up or down held for more than 0.3 s before contact belongs to the carve and must be pressed again. A change costs 0.25 m/s and is possible every 0.2 s.
 
+The landing event reports the distance of the finishing grind in metres (`grindM`), zero for other landings. Switching variants keeps the same starting point. A hop ends the measurement and the next grind starts from zero.
+
 | Grind | Key | Points | Friction |
 | --- | --- | --- | --- |
 | 50-50 | none | 200 | 3.2 m/s² |

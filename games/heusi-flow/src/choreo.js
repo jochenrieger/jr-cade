@@ -1,4 +1,4 @@
-/* The show of the fan block: cards that spell HEUSI and the big flag that rolls down over the whole stand.
+/* The fan block: HEUSI cards, the big flag and La Ola.
    Decoration only. game.js says when, World hands over the shape of the stand. */
 const Choreo = (() => {
   'use strict';
@@ -53,29 +53,37 @@ const Choreo = (() => {
       // Whoever stands under the cloth keeps the head and fists below it
       const [r, y] = path(hi); duck.x = span / 2 + 0.024; duck.y = r - 0.5; duck.z = path(lo)[0] + (lo > 0 ? 0 : 1); roll.visible = hi < 0.995; roll.position.set(0, y + 0.1, CZ); roll.scale.set(r / 31, 1 - hi * 0.6, r / 31);
     }
-    /** Portrait in the middle, one word on each side. picture: square canvas on ink. */
+    /** Keep the name with the portrait: a phone crops the sides of the flag. */
     function paint(left, right, picture) {
+      const name = left === 'LEGENDE' ? right : '';
       tex.redraw((x, w, h) => {
         const cx = w / 2, cy = h / 2, R = h * 0.47; x.fillStyle = BLOOD; x.fillRect(0, 0, w, h); x.fillStyle = INK;
         for (let i = 0; i < 28; i += 2) { const a = i / 28 * TAU, b = (i + 1) / 28 * TAU; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * w, cy + Math.sin(a) * w); x.lineTo(cx + Math.cos(b) * w, cy + Math.sin(b) * w); x.fill(); }
         x.fillStyle = LIME; x.fillRect(0, 0, w, 22); x.fillRect(0, h - 22, w, 22);
-        World.blockText(x, left, cx - R - 345, cy + 14, 330, BONE, INK, 46, 610); World.blockText(x, right, cx + R + 345, cy + 14, 330, BONE, INK, 46, 610);
+        World.blockText(x, name ? 'HEUSI' : left, cx - R - 345, cy + 14, 330, BONE, INK, 46, 610); World.blockText(x, name ? 'LEGENDE' : right, cx + R + 345, cy + 14, 330, BONE, INK, 46, 610);
         for (const [r, c] of [[R + 18, INK], [R, LIME], [R - 20, INK]]) { x.fillStyle = c; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); }
         if (picture) { x.save(); x.beginPath(); x.arc(cx, cy, R - 20, 0, TAU); x.clip(); x.drawImage(picture, cx - R, cy - R, R * 2, R * 2); x.restore(); }
+        if (name) World.blockText(x, name, cx, cy + 182, 170, LIME, INK, 32, 650);
       });
     }
 
-    const duck = Ink.look.uDuck.value.set(0, 0, 0, CZ);
-    const stop = () => { kind = ''; duck.x = 0; cards.visible = flag.visible = roll.visible = false; };
+    const duck = Ink.look.uDuck.value.set(0, 0, 0, CZ), ola = Ink.look.uOla.value;
+    const end = () => kind === 'wave' ? (calm ? 2 : 4) : (kind === 'flag' ? FLAG : CARDS).end;
+    const stop = () => { kind = ''; duck.x = ola.y = 0; cards.visible = flag.visible = roll.visible = false; };
     return {
       /** tall: narrower cards, so the word fits an upright screen. Cards wait for the flag, the flag never waits. Returns whether the block takes part. */
       cards(o = {}) { if (kind) return false; kind = 'cards'; t = 0; calm = !!o.calm; step = o.tall ? 0.019 : 0.0262; cards.visible = true; drawCards(); return true; },
+      wave(o = {}) { if (kind) return false; kind = 'wave'; t = 0; calm = !!o.calm; return true; },
       flag(left, right, picture, o = {}) { if (kind === 'flag') return false; stop(); kind = 'flag'; t = 0; calm = !!o.calm; paint(left, right, picture); flag.visible = true; drawFlag(); return true; },
-      clear: stop,
-      update(dt) { if (!kind) return; t += dt; if (t >= (kind === 'flag' ? FLAG : CARDS).end) return stop(); if (kind === 'flag') drawFlag(); else drawCards(); },
+      repaintFlag: paint, clear: stop,
+      update(dt) {
+        if (!kind) return; t += dt; if (t >= end()) return stop();
+        if (kind === 'wave') ola.set(calm ? 0 : 1.36 * (1 - 2 * t / end()), this.busy, calm ? 0 : 1);
+        else if (kind === 'flag') drawFlag(); else drawCards();
+      },
       get kind() { return kind; }, get full() { return kind === 'flag' && t > FLAG.roll + 0.5 && t < FLAG.off; },
       /** 0..1: how busy the block is. Signs go down and nobody jumps with both hands on the cloth. */
-      get busy() { return !kind ? 0 : ease(t / 0.4) * ease(((kind === 'flag' ? FLAG : CARDS).end - t) / 0.5); },
+      get busy() { return !kind ? 0 : ease(t / 0.4) * ease((end() - t) / 0.5); },
     };
   }
   return { create };

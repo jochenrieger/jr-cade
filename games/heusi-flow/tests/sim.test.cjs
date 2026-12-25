@@ -152,6 +152,7 @@ assert(drop.land.names.includes('Disaster') && drop.land.mix === 2);
 const chain = coping((p, s) => ({ grind: p.mode === 'air' ? M.airLeft(s) < 0.1 || !p.pops && p.vy < 0 : until68(p) && !(p.pops && p.grindT > 9),
   down: p.pops > 0 && p.mode === 'grind', pump: p.mode === 'grind' && p.grindT > 0.4 && !p.pops, spin: p.mode === 'air' && p.pops === 1 && p.flight < 0.1 }), true);
 assert.equal(chain.land.grade, 'sauber');
+assert.equal(chain.land.grindM, Math.abs(chain.land.z - chain.s.p.fromZ), 'only the grind after the hop counts');
 assert(chain.land.mix === 3 && chain.land.names.includes('360er') && chain.land.names.includes('Smith'), 'air, grind, spin out, grind again: ' + chain.land.names);
 const arrowFirst = coping((p, s) => ({ down: true, grind: p.mode === 'grind' ? until68(p) : M.airLeft(s) < 0.04 }), true);
 assert.deepEqual([arrowFirst.land.names, arrowFirst.land.grade], [['Kickflip', 'Smith'], 'sauber'], 'arrow just before the grind key starts no flip');
