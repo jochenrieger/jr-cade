@@ -31,4 +31,4 @@ Browser suites need `agent-browser` with Chromium. They run muted, serve `dist/`
 
 ## Git
 
-A push to `main` deploys the arcade to GitHub Pages. Work on a branch, and commit, push or open a pull request only when asked.
+A push to `main` deploys the arcade to GitHub Pages. Work on a branch and commit verified changes there; push, merge to `main`, or open a pull request only when asked.
