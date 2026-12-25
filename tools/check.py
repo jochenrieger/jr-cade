@@ -301,7 +301,7 @@ def check_markdown_links():
 
 def check_hygiene():
     text_exts = {'.html', '.css', '.js', '.cjs', '.json', '.md', '.py', '.yml', '.yaml', '.svg', '.txt'}
-    skip_dirs = {'.git', '__pycache__', 'artifacts'}
+    skip_dirs = {'.git', '__pycache__', 'artifacts', 'private'}
     self_path = Path(__file__).resolve()
     violations = []
 

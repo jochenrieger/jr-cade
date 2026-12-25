@@ -6,7 +6,8 @@ A public arcade of independent single-file HTML5 games. [README.md](README.md) c
 
 1. `games/<id>/README.md`: what the game is and which contract doc covers which area.
 2. `games/<id>/docs/PHYSICS.md` before any gameplay change; the other docs in that folder only for the area you touch.
-3. Nothing else is required reading. Do not load another game's docs for context.
+3. Optional local-only project docs (`private/STATUS.md` and `private/README.md`, gitignored in the primary checkout): read when asked about project status, backlog, future plans or release strategy. Follow `private/README.md` for private notes; never commit or leak anything from `private/` into tracked files, and never delete `private/`.
+4. Nothing else is required reading. Do not load another game's docs for context.
 
 ## Rules
 

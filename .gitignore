@@ -3,4 +3,5 @@ __pycache__/
 *.pyc
 dist/
 artifacts/
+private/
 node_modules/
