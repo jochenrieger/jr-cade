@@ -63,7 +63,9 @@
     GRIND_GREEN: [0.45, 0.9], GRIND_GREEN_PURE: [0.55, 0.85],
     SWITCH: 150,         // bonus for each new variant in a grind
     LOCK_HOLD: 0.04,     // a grind or slide sits this long before it moves
-    ROLL_IN: 0.2, ROLL_FROM: 0.35, // a released exit rolls in at this share of the pace and is back at full speed after ROLL_IN
+    // Drop-in off the coping: the share of the banked energy that comes back, over this much way of the body (m, lip to flat with
+    // straight legs), the most acceleration on the way (m/s²), and the speed a Death Drop pushes off with
+    REPAY: 0.95, REPAY_WAY: 5.29, DROP_MAX: 13, DROP_PUSH: 0.25,
     SWITCH_GAP: 0.2,     // least time between two variants; a faster press waits
     HOP_V: [3.4, 2.6], // lip speed of the hops off a grind, one per entry and visit
     STALL_T: 0.55, HANDPLANT_T: 0.65, DROP_T: 0.55,
@@ -159,7 +161,7 @@
       spin: { dir: 0, done: 0, rate: 0, stop: 0, err: 0, grade: 'clean', target: 0, aligned: true },
       flip: { dir: 0, done: 0, rate: 0, stop: 0, err: 0, grade: 'clean' }, flipTarget: 0,
       grab: false, grabTime: 0, grabTrick: null, legTrick: null,
-      lip: { pending: null, kind: null, trick: null, name: '', t: 0, progress: 0, green: null, inGreen: false, dir: 1, fakie: false, fromAir: false, variants: [], hop: false, hand: null },
+      lip: { pending: null, kind: null, trick: null, name: '', t: 0, progress: 0, green: null, inGreen: false, dir: 1, fakie: false, fromAir: false, variants: [], hop: false, hand: null, exit: null },
       grind: { active: false, balance: 0, length: 0 },
       bail: { t: 0, kind: '' },
       pivot: { active: false, t: 0, dir: 1, kind: 'hop' },
@@ -185,7 +187,7 @@
     let clashAt = -9;           // last time Up and Down contradicted each other
     let vy = 0, cy = H, v0 = 0, apexDone = false, airPeak = 0;
     let flight = [0];           // real seconds from the takeoff to each tick of this air, the last one is the touchdown
-    let rollAt = -9;            // when the last coping trick was left by a release (real s)
+    let roll = null;            // the drop-in after a released coping trick { t: real s, x: share of REPAY_WAY behind, energy: m²/s² to repay, push: m/s left of a push-off }
     let spinN = 0, flipN = 0, usedTuck = false, rotated = false;
     // One axis of rotation. held: direction of the key, since / tap: when it was pressed, and the 180 a tap would finish (only from a straight stand),
     // rel: what happens after the release: { goal, dir } turns on to an angle, with a T it settles there; null at rest.
@@ -246,9 +248,7 @@
     const airLeft = tick => flight[flight.length - 1] - flight[tick]; // real seconds from a tick to the touchdown
     // Pace of the next tick.
     function setPace() {
-      const roll = S.time - rollAt;
-      pace = S.pace = S.mode === 'air' ? airPace(S.airTime + DT / 2)
-        : S.mode === 'ground' && roll < T.ROLL_IN ? T.PACE * (T.ROLL_FROM + (1 - T.ROLL_FROM) * smooth(roll / T.ROLL_IN)) : T.PACE;
+      pace = S.pace = S.mode === 'air' ? airPace(S.airTime + DT / 2) : T.PACE;
       RT = DT / pace;
     }
 
@@ -286,6 +286,18 @@
         smooth((legFor(s, v) * G - base) / (0.6 * G)) * smooth((cent / G - 0.3) / 0.5);
     }
 
+    // ---- drop-in off the coping ----------------------------------------------
+    // A rider lets go at rest and gravity pulls. The banked energy comes back along the way through the curve, eased in and out.
+    // Returns what that adds to gravity (m/s², along the way down) in one tick; d is the running drop-in.
+    function dropAcc(d, s, v, dt) {
+      const pull = G * Math.sin(clamp((Math.abs(s) - FLAT) / R, 0, PI / 2)), room = Math.max(0, T.DROP_MAX - pull);
+      const back = Math.min(room, d.energy / T.REPAY_WAY * smooth(d.x / 0.75) * (1 - smooth((d.x - 0.9) / 0.1)) / 0.575); // the weight's integral
+      const push = Math.min(room - back, d.push / dt), way = (v + 0.5 * (pull + back + push) * dt) * dt;
+      d.push -= push * dt; d.energy = Math.max(0, d.energy - push * way); // the push is part of the budget
+      d.t += dt / T.PACE; d.x = Math.min(1, d.x + way / T.REPAY_WAY);
+      return back + push;
+    }
+
     // ---- transition pass bookkeeping ----------------------------------------
     // One tick of a rider q on the same equations as stepGround; false once the transition is over.
     function ride(q, target) {
@@ -296,6 +308,7 @@
       const k = !arc || (flow && r > r0) ? 0 : v * (r0 / r - 1);
       const g = arc ? G * sgn(s) * Math.sin((a - FLAT) / R) : a >= S_VERT ? G * sgn(s) : 0;
       q.gain += k * q.dir;
+      if (q.roll) q.v += q.dir * dropAcc(q.roll, s, Math.abs(v), DT) * DT;
       q.v += k - g * DT - q.dir * (T.ROLL * N + T.DRAG * v * v) * DT;
       q.s += q.v * (arc ? R / r : 1) * DT;
       const b = Math.abs(q.s);
@@ -306,13 +319,14 @@
     function plan(s0, vIn) {
       const leg = S.leg, rate = hv, rides = [];
       S.leg = 0; hv = 0;
-      const q = { s: s0, v: vIn, dir: sgn(vIn), gain: 0 };
+      const q = { s: s0, v: vIn, dir: sgn(vIn), gain: 0, roll: roll && Object.assign({}, roll) };
+      if (roll) while (Math.abs(q.s) > S_VERT && ride(q, 0)); // nothing to pump against before the curve
       for (let i = 0; i < 400; i++) {
-        const s = q.s, v = q.v, l = S.leg, e = hv;
+        const s = q.s, v = q.v, l = S.leg, e = hv, d = q.roll && Object.assign({}, q.roll);
         q.gain = 0;
         for (let j = 0; j < 400 && ride(q, 1); j++);
         rides.push({ a: Math.abs(s), gain: q.gain });
-        q.s = s; q.v = v; S.leg = l; hv = e;
+        q.s = s; q.v = v; S.leg = l; hv = e; q.roll = d;
         if (!ride(q, 0)) break;
       }
       S.leg = leg; hv = rate;
@@ -390,7 +404,12 @@
         if (sliding) loss += slide.mu * N;
         else if (inp.brake) loss += T.BRAKE * Math.min(1, N / G);
       }
-      if (flow && !sliding && !inp.brake) { strokeFloor(dt); floorPush(dt); }
+      if (roll && (roll.x >= 1 || vc * S.s > 0)) roll = null;
+      if (roll) {
+        if (inp.brake) roll.energy = roll.push = 0; // a braking rider gives it away
+        vc -= sgn(S.s) * dropAcc(roll, S.s, Math.abs(vc), dt) * dt;
+      }
+      if (flow && !sliding && !inp.brake) { strokeFloor(dt); if (!roll) floorPush(dt); }
       else if (pass) pass.slow = true;
 
       let left = dt;
@@ -458,7 +477,7 @@
       if (pass.share) return pass.share;
       if (pass.auto) return pass.share = shaken ? T.BAIL_AUTO : 1;
       if (inp.crouch) return 1; // not released yet
-      const q = { s: S.s, v: vc, dir: pass.dir, gain: 0 }, leg = S.leg, rate = hv;
+      const q = { s: S.s, v: vc, dir: pass.dir, gain: 0, roll: roll && Object.assign({}, roll) }, leg = S.leg, rate = hv;
       for (let i = 0; i < 400 && ride(q, 1); i++);
       S.leg = leg; hv = rate;
       const rel = (pass.gain + q.gain) / Math.max(0.05, pass.best);
@@ -581,7 +600,7 @@
     }
     // Into the air from the lip. back: speed the landing returns at least, for a hop off a grind.
     function launch(v, back) {
-      S.mode = 'air'; prep = false; carry = back;
+      S.mode = 'air'; prep = false; carry = back; roll = null;
       vy = v0 = v; cy = H; airPeak = 0; apexDone = false;
       S.airTime = 0; S.airHeight = 0; S.apex = v * v / (2 * G);
       flight = [0];
@@ -1007,8 +1026,10 @@
         const v = T.HOP_V[hops++];
         face = w; launch(v, back); // chest to the deck like any other takeoff
         emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop: null, bonus: 0, hop: true });
-      } else { S.mode = 'ground'; vc = -w * back; S.u = vc; S.fakie = vc * face < 0; rollAt = S.time; resolved = true; }
-      setCue(plan(w * S_LIP, -w * back), false);
+      } else { S.mode = 'ground'; vc = S.u = 0; S.fakie = face === w; resolved = true;
+        roll = { t: 0, x: 0, energy: T.REPAY * 0.5 * back * back, push: end.trick === 'deathdrop' ? T.DROP_PUSH : 0 };
+      }
+      setCue(plan(w * S_LIP, -w * (roll ? 1e-9 : back)), false);
     }
 
     // ---- bail ---------------------------------------------------------------
@@ -1017,7 +1038,7 @@
       S.mode = 'bail'; S.bail.t = 0; S.bail.kind = reason;
       S.s = S.wall * S_LIP; vc = -S.wall * speed; S.u = vc; face = -S.wall; S.fakie = false;
       S.yawRate = S.pitchRate = 0; S.tuck = 0; dropGrip(); S.pending = 0; S.pumpWindow = 0;
-      hv = -1.5; pass = null; lastKey = null; lastGrabOnly = false;
+      hv = -1.5; pass = roll = null; lastKey = null; lastGrabOnly = false;
       S.line = 0; S.hype *= 0.35; stat.bails++; shaken = true; upAt = Infinity;
       emit('bail', { reason, impact });
       setMult(1);
@@ -1103,6 +1124,7 @@
       S.phase = 'outro'; S.outro = { t: 0, stage: 'roll' };
       home = { bailed: S.mode === 'bail', ease: null, still: false };
       setCue(null); S.pumpWindow = 0; S.lip.pending = null; pass = null; knees = false;
+      if (roll) roll.energy = roll.push = 0; // no speed to bring home
     }
     function skipOutro() {
       if (S.phase !== 'outro') return;
@@ -1111,7 +1133,8 @@
     // From here to the centre in `time`: the cubic of a settling turn.
     function ease(time) { home.ease = { from: S.s, v: S.u, t: 0, T: time }; S.outro.stage = 'stop'; }
     function stepHome(dt) {
-      const a = Math.abs(S.s), w = sgn(S.s), h = legH(), r = R - h, p = rampPoint(S.s), v = Math.abs(vc), inward = vc * w < 0;
+      const a = Math.abs(S.s), w = sgn(S.s), h = legH(), r = R - h, p = rampPoint(S.s), v = Math.abs(vc), inward = vc * w <= 0; // at rest on the coping counts as on the way down
+      if (roll) { dropAcc(roll, S.s, v, dt); if (roll.x >= 1 || a <= FLAT) roll = null; } // only the clock of the drop-in
       const arc = a > FLAT && a < S_VERT, along = b => Math.min(b, FLAT) + clamp(b - FLAT, 0, S_VERT - FLAT) * r / R + Math.max(0, b - S_VERT); // way of the centre of mass
       const E = 0.5 * v * v + G * (p.y + p.ny * h - h), need = E / Math.max(0.01, along(a)); // the brake that stops at the centre
       const drag = inward && (S.outro.stage === 'stop' || (need >= T.HOME_BRAKE && need <= T.HOME_HARD));
@@ -1220,12 +1243,13 @@
       if (S.mode === 'air') { S.vel.x = 0; S.vel.y = vy; } else { S.vel.x = p.tx * S.u; S.vel.y = p.ty * S.u; }
       S.vel.z = S.vz;
       S.speed = Math.hypot(S.vel.x, S.vel.y, S.vel.z);
+      S.lip.exit = roll && { t: roll.t, x: roll.x };
     }
 
     // ---- fixed tick ---------------------------------------------------------
     function dropIn() {
       S.mode = 'ground'; S.wall = S.s < 0 ? -1 : 1; S.s = S.wall * S_LIP;
-      vc = -S.wall * T.DROP_V; S.u = vc; hv = 0; face = -S.wall; S.fakie = false; pass = null; restT = 0;
+      vc = -S.wall * T.DROP_V; S.u = vc; hv = 0; face = -S.wall; S.fakie = false; pass = roll = null; restT = 0;
       emit('dropin', {});
     }
     // The one place that decides what a fresh arrow press means. Each press is used once and keeps its meaning while it is held.
@@ -1327,7 +1351,7 @@
       skipOutro,
       // Test-only access: place the rider on the ramp, read the CoM energy per unit mass.
       _place(s, v, leg) {
-        S.phase = 'run'; S.mode = 'ground'; S.s = s; vc = v; hv = 0; pass = null;
+        S.phase = 'run'; S.mode = 'ground'; S.s = s; vc = v; hv = 0; pass = roll = null;
         if (leg !== undefined) S.leg = leg;
         face = sgn(v); S.fakie = false; S.wall = sgn(s); writePose(DT); keepPose();
       },

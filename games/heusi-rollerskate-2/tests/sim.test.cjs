@@ -582,6 +582,7 @@ function turnTo(height, key, target, tuck, opts) {
     rock: tapAt('grind', -0.05, 0.05), rocknroll: (S, t) => ({ grind: t >= -0.05 && t < 0.05, left: t > 0.15 }),
     handplant: tapAt('plant', -0.05, 0.05), invert: hold('plant', 0.5), deathdrop: drop
   };
+  const drops = [];
   const missed = [];
   for (const id in recipes) for (const assist of [true, false]) for (const v of TRICKS[id].family === 'plant' ? [3, 7.5] : [0.6, 3, 9.5]) {
     const q = visit(v, recipes[id], { assist, vz: TRICKS[id].family === 'plant' ? 0 : 2 }), e = q.end;
@@ -610,14 +611,62 @@ function turnTo(height, key, target, tuck, opts) {
   check('coping: a held key locks once per press', kept.get('lipStart').length === 1 && kept.end.exit === 'auto' && kept.get('takeoff').length >= 1);
 
   // exits and the speed they return
-  const back = (v, share, assist) => { const q = visit(v, share > 1 ? (S, t) => ({ grind: t > -0.05 }) : hold('grind', share), { assist, after: 6, vz: 2 }); return { exit: q.end.exit, share: Math.abs(q.end.u) / v }; };
+  // The drop-in after a released exit, no keys pressed: speed of the body at every tick, and the energy it was given on top of gravity.
+  const speedOf = sim => { const p = Sim.rampPoint(sim.state.s); return Math.sqrt(Math.max(0, 2 * (sim._energy() - G * (p.y + p.ny * (Sim.TUNING.H_MIN + Sim.TUNING.H_RANGE * sim.state.leg))))); };
+  const down = q => {
+    const { S, sim } = q, T = Sim.TUNING, wall = S.wall, d = { q, u: S.u, vz: S.vz, start: S.lip.exit, pace: true, even: true, peak: 0, step: 0, given: 0, flat: null };
+    let v = d.from = speedOf(sim), t = 0, x = 0, e = sim._energy();
+    for (let i = 0; i < 400 && S.mode === 'ground' && S.s * wall > 0; i++) {
+      const was = Math.abs(S.s), leg = S.leg;
+      t += step1(sim, {});
+      const now = speedOf(sim), exit = S.lip.exit;
+      if (d.flat === null) {
+        d.peak = Math.max(d.peak, (now - v) / TICK * PACE * PACE / G); d.step = Math.max(d.step, Math.abs(now - v));
+        d.given += (T.ROLL * S.load * G + T.DRAG * now * now + T.BEARING * Math.max(0, 1 - now / 3)) * now * TICK;
+        d.pace = d.pace && S.pace === PACE;
+        if (exit) { d.even = d.even && exit.x >= x && exit.x <= 1 && Math.abs(exit.t - t) < 1e-6; x = exit.x; }
+      }
+      if (d.flat === null && Math.abs(S.s) <= FLAT) { d.flat = t; d.given += sim._energy() - e; }
+      v = now;
+    }
+    d.share = Math.sqrt(Math.max(0, 2 * d.given)); d.over = S.lip.exit;
+    return d;
+  };
+  const back = (v, share, assist) => { const q = visit(v, share > 1 ? (S, t) => ({ grind: t > -0.05 }) : hold('grind', share), { assist, after: 6, vz: 0 }); return { exit: q.end.exit, share: down(q).share / v / Math.sqrt(Sim.TUNING.REPAY) }; };
   const exits = [true, false].map(assist => [0.3, 0.7, 2, 0.95].map(share => back(6, share, assist)));
   const near = (a, b) => Math.abs(a - b) < 0.02;
-  check('coping: exits return 94, 80 and 70 %', exits.every(e => e[0].exit === 'early' && near(e[0].share, 0.8) && e[1].exit === 'perfekt' && near(e[1].share, 0.94)) &&
+  check('coping: exits return 94, 80 and 70 % on the way down', exits.every(e => e[0].exit === 'early' && near(e[0].share, 0.8) && e[1].exit === 'perfekt' && near(e[1].share, 0.94)) &&
     [2, 3].every(i => exits[0][i].exit === 'auto' && near(exits[0][i].share, 0.8) && exits[1][i].exit === 'sketchy' && near(exits[1][i].share, 0.7)), exits.flat().map(e => `${e.exit} ${(e.share * 100).toFixed(0)} %`).join(', '));
   const upside = [[0.15, 'early'], [0.55, 'perfekt'], [0.95, 'sketchy']].map(([share, exit]) => visit(5, hold('plant', share)).end.exit === exit);
   const slam = visit(5, (S, t) => ({ plant: t > -0.05 }));
   check('plant: Invert let go early, in green, late, never', upside.every(Boolean) && slam.get('bail')[0].reason === 'lip' && !slam.end && slam.S.score === 0 && slam.S.lip.kind === null);
+
+  // every released exit is a drop-in under gravity: each trick, both walls, both stances, slow to fast
+  const mirrored = (v, input, o) => { // the same visit from the other side: the first wall, then across
+    const q = { sim: Sim.create({ mode: 'frei', assist: o.assist }) }, S = q.S = q.sim.state, w = o.wall, p0 = Sim.rampPoint(S_VERT - 0.5);
+    q.sim._place(w * (S_VERT - 0.5), w * Math.sqrt(v * v + 2 * G * (H - p0.y - p0.ny * 0.95)) + w * 0.02, 1); S.vz = o.vz;
+    if (o.fakie) { q.sim._place(w * 0.2, w * Math.sqrt(v * v + 2 * G * H) + w * 0.4, 1); S.vz = 0; step1(q.sim, { left: true }); }
+    let at = null;
+    for (let i = 0; i < 900 && !q.end && S.mode !== 'bail'; i++) {
+      step1(q.sim, input(S, at !== null ? S.time - at : S.s * S.u > 0 && S.mode === 'ground' ? -toLip(S) : -9));
+      for (const e of q.sim.drainEvents()) { if (e.type === 'lipStart') { at = S.time; q.vz = S.vz; q.fakieIn = e.fakie === undefined ? S.lip.fakie : e.fakie; } if (e.type === 'lipEnd') q.end = e; }
+    }
+    return q;
+  };
+  for (const id in recipes) for (const assist of [true, false]) for (const wall of [1, -1]) for (const fakie of [false, true]) for (const v of [4, 6, 8]) {
+    const q = mirrored(v, recipes[id], { assist, wall, fakie, vz: TRICKS[id].family === 'plant' || fakie ? 0 : 2 });
+    if (!q.end) { drops.push({ id, v, none: true }); continue; }
+    const rolls = q.S.fakie; drops.push(Object.assign(down(q), { id, v, fakie: q.fakieIn, rolls, wall }));
+  }
+  const flown = drops.filter(d => !d.none), span2 = f => [Math.min(...flown.map(f)), Math.max(...flown.map(f))];
+  check('drop-in: every trick, both walls and stances', drops.length === flown.length && [1, -1].every(w => [true, false].every(f => flown.some(d => d.wall === w && d.fakie === f))), `${flown.length} exits, ${drops.length - flown.length} missing`);
+  check('drop-in: from rest, at the pace of the ramp', flown.every(d => d.u === 0 && d.from < 1e-3 && d.pace && d.start && d.start.t === 0 && d.start.x === 0 && d.even && d.over === null && d.rolls === (d.id === 'rock')));
+  check('drop-in: at most 2.25 g, no step in speed', flown.every(d => d.peak <= 2.25 && d.step <= 0.3), `${span2(d => d.peak).map(v => v.toFixed(2)).join(' to ')} g, step ${span2(d => d.step)[1].toFixed(2)} m/s`);
+  check('drop-in: 0.75 to 0.85 s to the flat', flown.every(d => d.flat >= 0.75 && d.flat <= 0.85), span2(d => d.flat).map(v => v.toFixed(2)).join(' to ') + ' s');
+  const side = visit(6, hold('grind', 0.6), { vz: 2 }), sideways = side.S.vz, held = visit(6, hold('grind', 0.6), { vz: 0 });
+  for (let i = 0; i < 12; i++) step1(held.sim, { brake: true });
+  const braked = down(held);
+  check('drop-in: a grind keeps its drift, a brake gives the banked speed away', Math.abs(sideways) > 0.3 && braked.share < 0.35 * 6, `${sideways.toFixed(2)} m/s, ${braked.share.toFixed(2)} m/s back`);
 
   // the state the HUD and the renderer read
   const g1 = visit(4, hold('grind', 0.8, ['up', 'up', 'down']), { vz: 1 }), rising = g1.log.every((q, i) => !i || q.progress >= g1.log[i - 1].progress);
@@ -1146,9 +1195,9 @@ function noisyPlayers() {
     }
     return { end, log, z };
   };
-  const out = leave(false), hopped = leave(true), full = out.log.find(q => q.pace === PACE), sits = Math.max(...out.z.filter(q => !q.len).map(q => q.t));
-  check('roll-in: back at the full pace within 0.2 s, gently and without a loss, a hop skips it', out.end.exit === 'perfekt' && full.t > 0.1 && full.t <= Sim.TUNING.ROLL_IN + DT * 2 && Sim.TUNING.ROLL_IN <= 0.2 && out.log[0].pace < 0.5 * PACE &&
-    out.log.every((q, i) => !i || q.pace >= out.log[i - 1].pace) && out.log[0].u > 0.93 * out.end.mult * 6.4 && hopped.end.exit === 'hop' && hopped.log.every(q => q.mode === 'air' && q.pace >= AIR_PACE), `${full.t.toFixed(2)} s, from ${out.log[0].v.toFixed(1)} to ${full.v.toFixed(1)} m/s`);
+  const out = leave(false), hopped = leave(true), sits = Math.max(...out.z.filter(q => !q.len).map(q => q.t));
+  check('drop-in: starts at once, a hop has none', out.end.exit === 'perfekt' && out.log[0].u < 0.2 && out.log[out.log.length - 1].u > 2 && out.log.every((q, i) => q.pace === PACE && (!i || q.u > out.log[i - 1].u)) &&
+    hopped.end.exit === 'hop' && hopped.log.every(q => q.mode === 'air' && q.pace >= AIR_PACE), `${out.log[out.log.length - 1].u.toFixed(1)} m/s after 0.25 s`);
   check('grind: sits 20 to 50 ms before it moves', sits >= 0.02 && sits <= 0.05, (sits * 1000).toFixed(0) + ' ms');
 
   // frame rates: the same keys on the same 1/30 s give the same ticks
@@ -1266,7 +1315,7 @@ function noisyPlayers() {
   const stops = wild.map(q => q.stop === null ? 99 : q.stop).sort((p, q) => p - q);
   const kinds = [q => q.from.mode === 'bail', q => q.from.fakie, q => Math.abs(q.from.u) < 0.05, q => Math.abs(q.from.s) < FLAT, q => q.from.s < -S_VERT, q => q.from.s > S_VERT, q => q.from.s * q.from.u > 1];
   check('outro: at rest at the centre of the flat within 3 s from 200 states', stops[199] <= 3 && wild.every(q => q.S.s === 0 && q.S.u === 0 && q.S.vz === 0 && q.S.leg > 0.99) && kinds.every(f => wild.some(f)), `median ${stops[100].toFixed(2)} s, 90 % ${stops[180].toFixed(2)} s, longest ${stops[199].toFixed(2)} s`);
-  check('outro: no launch, no jump, on the ramp pace', wild.every(q => [...q.modes].every(v => v === 'ground' || v === 'bail') && q.top <= S_LIP && q.step < 0.2 && q.paces.every(([t, v]) => v === PACE || t <= T.ROLL_IN)));
+  check('outro: no launch, no jump, on the ramp pace', wild.every(q => [...q.modes].every(v => v === 'ground' || v === 'bail') && q.top <= S_LIP && q.step < 0.2 && q.paces.every(([, v]) => v === PACE)));
   check('outro: lastTrick, finish, pose, outroEnd, each once; pose from 2.0 s, end 2.4 s later', wild.every(q => q.order === 'lastTrick,finish,pose,outroEnd' && q.at('finish') === 0 && Math.abs(q.at('pose') - Math.max(2, q.stop)) < 0.02 && Math.abs(q.at('outroEnd') - q.at('pose') - 2.4) < 0.02 && /^(roll,)?stop,pose$/.test(q.stages.join())));
   check('outro: the result is final at the lock', wild.every(q => JSON.stringify(q.S.result) === q.from.result && q.S.score === q.S.result.score && !q.from.pending && !q.S.pending && !q.ev.some(e => e.at > q.from.t && ['land', 'pump', 'bail', 'takeoff', 'lipStart', 'coach', 'record', 'mult', 'trick'].includes(e.type))));
 
@@ -1279,12 +1328,16 @@ function noisyPlayers() {
   // the last trick: one in progress is never cut, the ground has time for one more, air or coping
   const zero = q => q.ev.find(e => e.type === 'lastTrick').at, index = (q, type) => q.ev.findIndex(e => e.type === type);
   const nextLip = act => typical({ time: 3.2, play: S => Object.assign(rider(S), act(S)), after: passive });
-  const grind = nextLip(S => S.phase !== 'ending' ? {} : S.lip.kind ? { grind: S.lip.progress < 0.6 } : { grind: S.s * S.u > 0 && S.mode === 'ground' && toLip(S) < 0.08 });
+  const lastGrind = S => S.phase !== 'ending' ? {} : S.lip.kind ? { grind: S.lip.progress < 0.6 } : { grind: S.s * S.u > 0 && S.mode === 'ground' && toLip(S) < 0.08 };
+  const grindLast = S => Object.assign(rider(S), lastGrind(S)), grind = nextLip(lastGrind);
   const fall = nextLip(S => ({ grind: S.phase === 'ending' && S.mode === 'air' && airLeft(S) < 0.08 }));
   const hop = nextLip(S => S.phase !== 'ending' ? {} : S.lip.kind ? { grind: true, crouch: S.lip.inGreen && S.lip.progress > 0.6 } : { grind: S.s * S.u > 0 && S.mode === 'ground' && toLip(S) < 0.08 });
   const done = q => q.ev.slice(0, index(q, 'finish')).filter(e => ['land', 'lipEnd', 'bail'].includes(e.type) && e.at >= zero(q)).map(e => e.type + (e.exit ? ' ' + e.exit : ''));
   check('last trick: the next air, a grind with its exit, a hop with its landing', done(calm).join() === 'land' && done(grind).join() === 'lipEnd perfekt' && done(hop).join() === 'lipEnd hop,land' && done(fall).join() === 'land' && !fall.ev.some(e => e.type === 'lipStart') &&
     [calm, grind, hop, fall].every(q => q.S.result.score === Math.round(q.S.score) && q.from.t - zero(q) < 5.2), [calm, grind, hop, fall].map(q => done(q).join(' + ')).join(', '));
+  // locked at rest on the coping, on either wall: the ride home is the same drop-in without the banked speed
+  const homes = [3.2, 6].map(time => typical({ time, play: grindLast, after: passive }));
+  check('last trick: home from rest on the coping of both walls', homes.every(q => Math.abs(q.from.s) === S_LIP && q.from.u === 0 && q.stop < 3) && homes[0].from.s === -homes[1].from.s, homes.map(q => `${q.from.s > 0 ? 'right' : 'left'} ${(q.stop || 99).toFixed(2)} s`).join(', '));
   const slam = typical({ play: S => Object.assign(rider(S), { grab: S.phase === 'ending' && S.mode === 'air' }) });
   check('last trick: a bail locks at once and slides home', slam.from.mode === 'bail' && slam.ev.find(e => e.type === 'pose').bailed && !calm.ev.find(e => e.type === 'pose').bailed && slam.stop < 2 && slam.ev.filter(e => e.type === 'recover').length === 1, `at rest after ${slam.stop.toFixed(2)} s`);
 

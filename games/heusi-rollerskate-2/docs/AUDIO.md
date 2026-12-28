@@ -45,7 +45,7 @@ Speed, multiplier and hype are sampled on the downbeat. New notes in the adaptiv
 - `lipStart` plays a metal clack for a grind, a rubber chirp for Toe Stop Stall, a wooden knock for Rock to Fakie or a palm slap for a plant. Frontside Stall stops with a dull plate scuff, including when a slide becomes a stall. A quiet contact texture lasts as long as a stall or plant. A perfect lock adds a bright chime.
 - Truck pitch follows travel speed. Axle and 5-0 sound thinner and higher than 50-50. Soul mixes in a plate scrape. Frontside, Backside and Backslide crossfade to a duller scrape. Fastslide has a lighter, higher single-plate sound. Each `lipVariant` plays a higher tick within the visit. `grindTick` marks distance. The paired `grindStart` and `grindEnd` events only supply fallback sounds when the simulation has no `lip` field.
 - While `lip.inGreen` is true, overlapping notes rise to signal the release window. The shimmer fades when the window closes or the rider starts a Death Drop.
-- `lipEnd` resolves a perfect exit with a D minor chord. Early and automatic exits get a neutral knock, a sketchy exit wobbles, and a hop pops. Death Drop ends in a bass-heavy stomp. A failed plant uses the bail sound. The wheels swell and accelerate with the 0.2 s roll-in on release. Hops skip the swell.
+- `lipEnd` marks the release. A hand lifts with a soft brush and trucks leave a short metallic ring. A perfect exit adds a quiet D minor chord, a sketchy exit wobbles and a hop pops. Death Drop ends in a bass-heavy stomp. A failed plant uses the bail sound. On release, wheel contact builds over the first 0.16 s of `lip.exit.t` and fades with `lip.exit.x` as speed and load take over during the roughly 0.8 s descent. Hops skip the swell.
 
 ## Output and lifecycle
 

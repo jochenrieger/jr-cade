@@ -70,8 +70,7 @@ function readInput(){
   for(const n of tapped.keys())input[n]=true; // a tap shorter than one frame still counts
   return input;
 }
-// A tap stays down until the sim has surely run a tick: at 120 Hz, in the slow beat and during the coping
-// roll-in (ticks of up to 18 ms) a frame can hold none.
+// A tap stays down until the sim has surely run a tick: at 120 Hz and in the slow beat a frame can hold none.
 const TICK=1/50;
 function tap(name){tapped.set(name,TICK);}
 function stepSim(time){

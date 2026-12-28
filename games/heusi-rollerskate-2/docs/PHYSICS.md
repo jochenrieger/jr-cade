@@ -14,7 +14,6 @@ The pace is the number of physics seconds per real second. `state.pace` publishe
 | --- | --- | --- |
 | Ramp, coping, bail | `PACE` | 1.3 |
 | Air | `AIR_PACE` | 1, blended from and to `PACE` over `AIR_EDGE` (0.15 s) after the takeoff and before the touchdown |
-| Roll-in after a coping trick | `ROLL_IN`, `ROLL_FROM` | from 35% of `PACE` back to all of it within 0.2 s real, see [Exit speed](#exit-speed) |
 
 The pace changes how long something lasts, never how high or how far it goes. `state.time`, the run clock, the 1 s bail penalty, the slide after a bail, cooldowns, the ending, all input windows and the time left in the air count real seconds. In this document a time is a physics time unless it says real.
 
@@ -268,6 +267,7 @@ Each trick counts for itself from 0.2 s. The letter must be released before the 
 - `t`, `progress`, `green`, `inGreen`: real seconds, release timeline from 0 to 1, the green strip on it (`null` when the exit is automatic)
 - `dir`, `fakie`, `fromAir`: travel along `z`, approach with the chest away from the wall, start out of an air
 - `hand`: planted hand on the coping, plants only
+- `exit`: `{ t, x }` during the [drop-in](#drop-in) after a trick, otherwise `null`: real seconds since the release and the share of the way down, 0 to 1
 
 `pos` stays on the coping. `n` and `fwd` carry the body axis: upright in a grind or stall, upside down in a plant.
 
@@ -308,7 +308,7 @@ A Rock to Fakie rolls away backwards, every other exit forwards.
 
 ### Exit speed
 
-The lip speed, including the pop, is banked at the contact. The exit returns a share of it, at least 1.2 m/s:
+The lip speed, including the pop, is banked at the contact. The exit returns a share of it, at least 1.2 m/s, after a hop with the landing, otherwise on the way down:
 
 | `lipEnd.exit` | When | Share |
 | --- | --- | --- |
@@ -321,7 +321,18 @@ The lip speed, including the pop, is banked at the contact. The exit returns a s
 
 With Flow assist the share never exceeds what a clean landing at that speed returns, so a line of coping tricks neither climbs nor collapses against the same line of airs.
 
-Every exit except a hop and a bail begins with a roll-in: the pace starts at `ROLL_FROM` (35%) and eases back to `PACE` within `ROLL_IN` (0.2 s real). The returned speed, the pump and the height of the next air do not change.
+### Drop-in
+
+Every exit except a hop and a bail is a drop-in: the rider starts down the wall from rest, on the pace of the ramp, and gravity does the rest. A grind keeps 40% of its speed along the coping.
+
+- `REPAY` (95%) of the energy of the returned speed `v` comes back over `REPAY_WAY` (5.29 m of body travel, from the lip to the flat). With `x` as the share of that way, the acceleration on top of gravity is `0.95 · v² / (2 · 5.29) · smooth(x / 0.75) · (1 − smooth((x − 0.9) / 0.1)) / 0.575`
+- Gravity and repayment together stay below `DROP_MAX` (13 m/s², 2.25 g in real time). What does not fit under it is lost
+- A Death Drop pushes off with `DROP_PUSH` (0.25 m/s), under the same limit and out of the same energy
+- The push of Flow assist waits until the drop-in is over
+- Braking gives the rest of the energy away
+- The pump in the falling curve works as always, and its cue knows the energy still to come
+
+From the release to the flat it takes 0.75 to 0.85 s real, however fast the rider came. When the exit locks the run, nothing is paid back.
 
 ## Bail and recovery
 
@@ -442,8 +453,10 @@ Both:
 | Sketchy landing, bail | −0.5 on the multiplier, ×1 and 1 s |
 | Coping tricks from below, 0.6 to 9.5 m/s (plants 3 and 7.5) | all reachable |
 | Grind and Toe Stop Stall out of an air | reachable, a plant is not |
-| Lock, released exit | sits 20 to 50 ms real; full pace after at most 0.2 s real, a hop skips the roll-in |
-| Early, green, overheld grind | returns 80%, 94%, 80% with assist and 70% without |
+| Lock, released exit | sits 20 to 50 ms real; from rest at the pace of the ramp, a hop has no drop-in |
+| Every trick released at 4, 6 and 8 m/s, both walls and stances, with and without assist | to the flat in 0.75 to 0.85 s real, at most 2.25 g along the ramp, no step in speed above 0.3 m/s in a tick |
+| Early, green, overheld grind | returns 80%, 94%, 80% with assist and 70% without, less the 5% of energy |
+| Last grind on either wall | home from rest on the coping within 3 s real |
 | Each arrow in each situation, each pair of letter and arrow | exactly the meaning in [Letters and arrows](#letters-and-arrows) |
 | Grind and Legs in one visit | family switch both ways, back on release, each bonus once |
 | Legs 230 ms and an arrow 160 ms before the contact, from the air and from below | the slide of that arrow, no turn |

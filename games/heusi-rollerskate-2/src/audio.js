@@ -602,12 +602,12 @@
       pace += (speed - pace) * (1 - Math.exp(-Math.min(dt || 0, .1)));
       const ground = state?.mode === 'ground', air = state?.mode === 'air', grind = state?.mode === 'grind';
       const vy = unit(Math.abs(state?.vel?.y) / 9);
-      // Ground pace ramps up only on a released coping exit. Hops skip this swell.
-      const tuning = RS2.Sim?.TUNING;
-      const roll = ground && tuning ? unit((1 - state.pace / tuning.PACE) / (1 - tuning.ROLL_FROM)) : 0;
-      glide(wheel.rate, (.35 + 1.15 * k) * (1 - .5 * roll));
+      // Ease the wheels into contact, then let speed and ramp load take over.
+      const exit = ground && state.lip?.exit;
+      const contact = exit ? unit(exit.t / .16) * (1 - unit(exit.x)) : 0;
+      glide(wheel.rate, .35 + 1.15 * k);
       glide(wheel.freq, 450 + 950 * k + 660 * load);
-      glide(wheel.level, ground ? k * (.165 + .125 * load) + .17 * roll : 0, .023);
+      glide(wheel.level, ground ? k * (.165 + .125 * load) + .083 * contact : 0, .023);
       glide(wind.freq, 460 + 980 * vy);
       glide(wind.level, air ? .065 + .095 * vy : 0);
       coping(grind, ground ? .09 * k * Math.abs(state.lean || 0) : 0);
@@ -662,13 +662,14 @@
       } else if (e.exit === 'hop') {
         pop(t, .32, 736);
       } else {
-        knock(t, e.exit === 'perfekt' ? .77 : .49, 1.48);
+        const hand = e.kind === 'plant';
+        noise(fx, t, hand ? .21 : .26, .19, hand ? 1380 : 2320, 620, { a: .014, q: .62 });
+        if (!hand) play(fx, t, 'sine', 731, .084, .24, { a: .006, send: ambience });
       }
       if (e.exit === 'perfekt') {
-        [62, 69, 74, 77].forEach((m) => play(fx, t + .014, reed, hz(m), .15, .33, { cut: 2950, end: 980, hold: .28, send: ambience }));
-        glint(t + .037, 10, .121, .5);
+        [62, 69, 77].forEach(m => play(fx, t + .014, tine, hz(m), .079, .4, { a: .039, send: ambience }));
       } else if (e.exit === 'sketchy') {
-        for (let i = 0; i < 3; i++) play(fx, t + i * .071, 'triangle', 410 - 85 * i, .20, .14, { to: 195 - 36 * i, slide: .05 });
+        for (let i = 0; i < 3; i++) play(fx, t + i * .071, 'triangle', 410 - 85 * i, .12, .14, { to: 195 - 36 * i, slide: .05 });
       }
     }
     function event(t, e, s) {
@@ -785,7 +786,7 @@
           if (!s?.lip) release(t, e);
           break;
         case 'mult':
-          if (e.value > mult) shine(t + .196, [3, 4 + Math.floor(e.value)], .168, .064);
+          if (e.value > mult) shine(t + .196, [3, 4 + Math.floor(e.value)], s?.lip?.exit ? .083 : .168, .064);
           else if (e.value < mult) glint(t + .13, 0, .097);
           mult = e.value;
           break;
