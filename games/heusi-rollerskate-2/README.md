@@ -65,6 +65,13 @@ In-game art direction:
 
 The three.js and font licenses are embedded in the HTML template, `src/index.html`. Keep them there.
 
-The two skaters are cool adults, not toys: sculpted heads with a wedge nose and a narrow jaw, loose clothes that hide the joints, jointed hands (open, fist and grab states) and real quads with trucks, toe stops and laces. The male skater is the shop host: black cap with a white skate mark, amber aviators, short grey hair, at most light stubble, an open blue rink shirt over a bone tee, khaki shorts, striped tube socks, black boots on orange wheels. The female skater wears a pink helmet, an oxblood ponytail, hoops, a black vest with a back patch over a cropped tank, wide teal trousers, bone boots on teal wheels, and has her own ready and air poses. The crowd shares the language in one merged draw, with calmer colours and no contour.
+The two skaters are cool adults with a daredevil streak, never toys and never grim: loose clothes that hide the joints, jointed hands (open, fist and grab states) and real quads with trucks, toe stops and laces.
+
+- He is the shop host: black cap (crown and brim only, ears free) over cropped grey hair, amber aviators, at most light stubble, half a grin with a chipped tooth, an open blue rink shirt over a bone tee, torn khaki shorts with a sewn-on patch, striped tube socks, dark striped boots on orange wheels.
+- She is a beauty who picks fights with ramps: pink helmet with stickers, a crack and road rash, oxblood ponytail, open amber eyes with a winged lash line, a small upturned nose, a plaster on the cheek, freckles, hoops, a black vest with a back patch over a cropped tank, ripped teal trousers, bone boots on teal wheels.
+- Both wear the marks of their slams: taped fingers, one taped and one ground-down knee cap, a graze, mismatched laces, scuffed toes. A clean landing with a 360, a flip or two tricks earns a fist pump.
+- Eyes stay clear of shadow and engraving: thin alpha in the face texture marks them for `src/ink.js`. A small figure swaps to a bolder face drawing.
+
+The crowd shares the language in one merged draw, with calmer colours and no contour.
 
 The lobby cover (`assets/share/cover.jpg`) and the share card are staged by `assets/share/cover-scene.js`: evaluate it in the built game opened with `?test=1`, wait until `window.__cover` is set, and save the frame at 1488 × 837 (cover) or 1200 × 630 (share card).

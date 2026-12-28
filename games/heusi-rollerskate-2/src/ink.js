@@ -62,7 +62,7 @@ void main(){
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
-uniform vec3 uColor, uSun, uTint, uDeep, uBlack, uRim, uShadeA, uShadeB, uHaze, uKey; uniform vec2 uHazeR; uniform float uLine, uWeight, uStroke, uLift, uFlat, uMatt;
+uniform vec3 uColor, uSun, uTint, uDeep, uBlack, uRim, uShadeA, uShadeB, uHaze, uKey; uniform vec2 uHazeR; uniform float uLine, uWeight, uStroke, uLift, uFlat, uMatt, uEyes;
 uniform sampler2D uMap;
 varying vec3 vCol, vNw, vNv; varying vec2 vUvI; varying float vH, vShade, vZ; flat varying float vId;
 float engrave(float h, float w){   // constant stroke distance on the page, whatever the distance in the world
@@ -71,9 +71,9 @@ float engrave(float h, float w){   // constant stroke distance on the page, what
   return max(1. - smoothstep(w - .55, w + .55, a), 1. - smoothstep(wb - .55, wb + .55, b));
 }
 void main(){
-  vec3 base = vCol * uColor;
+  vec3 base = vCol * uColor; float keep = 0.;
   #ifdef INK_MAP
-    if (vUvI.x > -.5) { vec4 tx = texture2D(uMap, vUvI); if (tx.a < .5) discard; base *= tx.rgb; }
+    if (vUvI.x > -.5) { vec4 tx = texture2D(uMap, vUvI); if (tx.a < .5) discard; base *= tx.rgb; keep = smoothstep(.96, .80, tx.a) * uEyes; }
   #endif
   vec3 N = normalize(vNw), Nv = normalize(vNv); if (!gl_FrontFacing) { N = -N; Nv = -Nv; }
   float shade = max(0., vShade), polish = step(vShade, -.5), lum = dot(base, vec3(.3, .55, .15));
@@ -84,7 +84,8 @@ void main(){
   float w = uLine * .5;
   // Lit: fine strokes swell towards the edge of the light. Shadow: they close into solid black.
   float lw = mix(-.9, w * .8, smoothstep(.62, 0., ndl)), dw = mix(w * .30, w * 1.2, smoothstep(.12, -.66, ndl)); if (sm < .5 && ndl > 0.) dw = w * .42;
-  float e = engrave(vH, mix(dw, lw, lit)) * uStroke;
+  c = mix(c, base * mix(vec3(.86, .80, .94), uKey, lit), keep);   // eyes stay clear of shadow and strokes
+  float e = engrave(vH, mix(dw, lw, lit)) * uStroke * (1. - keep);
   c = mix(c, mix(mix(dark, uBlack, .84), mix(dark, uBlack, .22), lit), e * mix(.94, .78, lit) * mix(1., .55, shade));
   float fr = 1. - max(0., Nv.z), rim = smoothstep(.70, .76, fr) * (1. - smoothstep(-.05, .3, ndl)) * (1. - shade) * (1. - uMatt);
   c = mix(c, mix(base, uRim, .66), rim * .9);
@@ -98,7 +99,7 @@ void main(){
         glslVersion: T.GLSL3, lights: true, vertexColors: !!o.vc, side: o.double ? T.DoubleSide : T.FrontSide, vertexShader: VERT, fragmentShader: FRAG, defines: {},
         uniforms: Object.assign(T.UniformsUtils.clone(T.UniformsLib.lights), look, {
           uColor: val(col(o.color === undefined ? 0xffffff : o.color)), uId: val(o.id || 0), uWeight: val(o.weight || 0), uStroke: val(o.stroke === undefined ? 1 : o.stroke),
-          uFlat: val(o.flat ? 1 : 0), uMatt: val(o.matt ? 1 : 0), uLift: val(o.lift || 0), uMap: val(o.map || null),
+          uFlat: val(o.flat ? 1 : 0), uMatt: val(o.matt ? 1 : 0), uLift: val(o.lift || 0), uMap: val(o.map || null), uEyes: val(o.eyes ? 1 : 0),
         }),
       });
       if (o.map) m.defines.INK_MAP = ''; if (o.crowd) m.defines.CROWD = '';
