@@ -84,8 +84,8 @@ void main(){
   float w = uLine * .5;
   // Lit: fine strokes swell towards the edge of the light. Shadow: they close into solid black.
   float lw = mix(-.9, w * .8, smoothstep(.62, 0., ndl)), dw = mix(w * .30, w * 1.2, smoothstep(.12, -.66, ndl)); if (sm < .5 && ndl > 0.) dw = w * .42;
-  c = mix(c, base * mix(vec3(.86, .80, .94), uKey, lit), keep);   // eyes stay clear of shadow and strokes
-  float e = engrave(vH, mix(dw, lw, lit)) * uStroke * (1. - keep);
+  c = mix(c, base * mix(vec3(.86, .80, .94), uKey, lit), keep);   // eyes stay clear of shadow and strokes, her nose and mouth nearly so
+  float e = engrave(vH, mix(dw, lw, lit)) * uStroke * (1. - min(1., keep * 1.3));
   c = mix(c, mix(mix(dark, uBlack, .84), mix(dark, uBlack, .22), lit), e * mix(.94, .78, lit) * mix(1., .55, shade));
   float fr = 1. - max(0., Nv.z), rim = smoothstep(.70, .76, fr) * (1. - smoothstep(-.05, .3, ndl)) * (1. - shade) * (1. - uMatt);
   c = mix(c, mix(base, uRim, .66), rim * .9);

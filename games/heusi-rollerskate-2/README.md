@@ -70,7 +70,7 @@ The two skaters are cool adults with a daredevil streak, never toys and never gr
 - He is the shop host: black cap (crown and brim only, ears free) over cropped grey hair, amber aviators, at most light stubble, half a grin with a chipped tooth, an open blue rink shirt over a bone tee, torn khaki shorts with a sewn-on patch, striped tube socks, dark striped boots on orange wheels.
 - She is a beauty who picks fights with ramps: pink helmet with stickers, a crack and road rash, oxblood ponytail, open amber eyes with a winged lash line, a small upturned nose, a plaster on the cheek, freckles, hoops, a black vest with a back patch over a cropped tank, ripped teal trousers, bone boots on teal wheels.
 - Both wear the marks of their slams: taped fingers, one taped and one ground-down knee cap, a graze, mismatched laces, scuffed toes. A clean landing with a 360, a flip or two tricks earns a fist pump.
-- Eyes stay clear of shadow and engraving: thin alpha in the face texture marks them for `src/ink.js`. A small figure swaps to a bolder face drawing.
+- Eyes stay clear of shadow and engraving, her nose and mouth nearly so: thin alpha in the face texture marks them for `src/ink.js`. A small figure swaps to a bolder face drawing.
 
 The crowd shares the language in one merged draw, with calmer colours and no contour.
 

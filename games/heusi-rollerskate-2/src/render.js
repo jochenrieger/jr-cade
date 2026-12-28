@@ -408,7 +408,7 @@
       const [w, zf, zb, n] = along(rows, y), sx = Math.sin(a), cz = Math.cos(a), z = Math.max(.001, cz > 0 ? zf : zb), W = Math.max(.001, w), b = Math.abs(Math.atan2(sx, cz));
       let r = Math.pow(Math.pow(Math.abs(sx) / W, n) + Math.pow(Math.abs(cz) / z, n), -1 / n);
       r += .036 * (f ? .5 : 1) * bump(y, .20, .07) * (1 - sstep(.5, .85, b)) - .060 * bump(b, .42, .20) * bump(y, .04, .10) + .034 * bump(b, .78, .22) * bump(y, -.20, .12)
-        - (f ? .030 : .042) * bump(b, .82, .25) * bump(y, -.50, .15) + .030 * bump(b, 0, .28) * bump(y, -.50, .14) + .046 * (f ? .6 : 1) * bump(b, 0, f ? .16 : .24) * bump(y, -.84, .10) + (f ? 0 : .030 * bump(b, 1.25, .3) * bump(y, -.62, .12));
+        - (f ? .030 : .042) * bump(b, .82, .25) * bump(y, -.50, .15) + (f ? bump(b, 0, .20) * (.058 * bump(y, -.518, .036) + .060 * bump(y, -.604, .042) - .018 * bump(y, -.70, .040)) : .030 * bump(b, 0, .28) * bump(y, -.50, .14)) + .046 * (f ? .6 : 1) * bump(b, 0, f ? .16 : .24) * bump(y, -.84, .10) + (f ? 0 : .030 * bump(b, 1.25, .3) * bump(y, -.62, .12));
       if (f && b < .4) { const [h, k] = along(NOSE, y); r += h * bump(b, 0, k); }
       r = Math.max(0, r + (push || 0) * Math.min(1, r * 3)); return [r * sx, y, r * cz];
     }
@@ -519,10 +519,10 @@
         // cheekbone strokes and the fold beside the mouth
         if (!far) for (let i = 0; i < (f ? 3 : 5); i++) line(.013, INK, .60 + i * .035, -.24 - i * .045, .54, -.32 - i * .05, .45 + i * .035, -.36 - i * .06);
         if (!f || mood === 'grin') line(.016, INK, .185, -.355, .29, -.44, mood === 'grin' ? .325 : .285, -.56);
-        if (f) line(.017, INK, .020, -.296, .042, -.312, .066, -.290); else line(.018, INK, .07, -.365, .10, -.385, .13, -.375);
+        if (f) line(.013, '#8a4630', .024, -.300, .044, -.314, .064, -.294); else line(.018, INK, .07, -.365, .10, -.385, .13, -.375);
         x.restore();
       }
-      if (f) { shape('rgba(110,44,48,.42)', -.044, -.318, 0, -.308, .050, -.318, .012, -.340, -.044, -.318); if (!far) { line(.012, 'rgba(70,22,42,.75)', .072, -.205, .092, -.240, .082, -.272); x.fillStyle = 'rgba(255,232,204,.75)'; x.beginPath(); x.arc(-.014, -.205, .015, 0, 7); x.fill(); } }   // the nose in four strokes
+      if (f) { if (!far) { line(.012, 'rgba(138,70,48,.85)', .072, -.205, .092, -.240, .082, -.272); x.fillStyle = 'rgba(255,232,204,.75)'; x.beginPath(); x.arc(-.014, -.205, .015, 0, 7); x.fill(); } }   // the nose: a wing, a light and two nostrils
       if (!f && !far) { x.fillStyle = 'rgba(46,34,58,.50)'; for (let i = 0; i < 150; i++) { const a = (i * .618) % 1, b = (i * .7549) % 1, u = (a - .5) * 1.5, y = -.47 - b * .5 + Math.abs(u) * .22; if (Math.hypot(u / .25, (y + .60) / .10) > 1) x.fillRect(u, y, .010, .020); } line(.014, INK, 0, -.80, .012, -.84, 0, -.875); }
       if (f) {   // a plaster from the last slam, a few freckles
         x.save(); x.translate(-.46, -.17); x.rotate(.35); x.fillStyle = '#f0dcb4'; x.fillRect(-.115, -.042, .23, .084); x.fillStyle = '#d9a878'; x.fillRect(-.04, -.042, .08, .084); x.lineWidth = .012; x.strokeStyle = INK; x.strokeRect(-.115, -.042, .23, .084); x.restore();
@@ -535,6 +535,11 @@
       else { if (M === 'smirk') {   // half a grin, one tooth chipped
           const q = [-.10, y - .030, .06, y - .020, .235, y + .085, .20, y - .075, .06, y - .080, -.04, y - .078, -.10, y - .030]; shape(WHITE, ...q); x.save(); path(q); x.clip(); poly(INK, .078, y - .10, .142, y - .10, .142, y - .040, .104, y - .018, .078, y - .050); if (!far) for (const k of [.010, .078, .142, .196]) line(.007, 'rgba(14,10,28,.6)', k, y - .1, k, y, k + .004, y + .08); x.restore();
           line(.026, INK, ...q); line(.034, INK, -.175, y - .012, .04, y - .040, .240, y + .088); line(.024, INK, .262, y + .128, .288, y + .08, .258, y + .040); } else line(.034, INK, -.16, y, 0, y + .012, .17, y - .004); line(.017, INK, -.065, y - .110, .0, y - .128, .075, y - .108); }
+      if (f) {   // the same thin alpha, feathered: about 70 % calm under the nose, 60 % around the mouth, gone at the outer cheeks
+        x.globalCompositeOperation = 'destination-out';
+        for (const [cy, rx, ry, k, core] of [[-.29, .15, .12, .125, .55], [-.55, 1.12, .44, .134, .50]]) { x.save(); x.translate(0, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(0,0,0,${k})`); g.addColorStop(core, `rgba(0,0,0,${k})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }
+        x.globalCompositeOperation = 'source-over';
+      }
     }
     function buildHead(f, skin, hair) {
       const K = f ? .196 : .205, hy = .012 + K, zo = .028, rows = skullRows(f), at = (a, y, d) => skullAt(rows, f, a, y, d), P = (g, c, x, y, z, rx, ry, rz) => part(g, c, (x || 0) * K, hy + (y || 0) * K, zo + (z || 0) * K, rx, ry, rz, K), hd = [];
@@ -556,7 +561,7 @@
         const mark = printed(P(loft(8, 8, (u, v) => { const a = lerp(-.36, .36, u), y = lerp(1.0, .52, v), [w, zf] = along(H, y); return [w * 1.012 * Math.sin(a), y, zf * 1.012 * Math.cos(a)]; }), 0), ...PRINTS.cap); put(32, mark);
         for (const [a0, a1, y0, y1, p] of [[.72, 1.62, .98, .30, PRINTS.stickL], [-1.62, -.72, .98, .30, PRINTS.stickR]]) put(32, printed(P(loft(12, 10, (u, v) => { const a = lerp(a0, a1, u), y = lerp(y0, y1, v), [w, zf, zb] = along(H, y); return [w * 1.012 * Math.sin(a), y, (Math.cos(a) > 0 ? zf : zb) * 1.012 * Math.cos(a)]; }), 0), ...p));
         for (const s of [-1, 1]) { const q = [[1.42, .22], [1.36, -.25], [1.18, -.62], [.70, -.92], [0, -1.0]].map(([a, y]) => at(s * a, Math.max(y, -.965), .035)), r = [[1.95, .1], [1.55, -.42], [1.18, -.62]].map(([a, y]) => at(s * a, y, .055)); for (const l of [q, r]) for (let i = 1; i < l.length; i++) put(38, bar(l[i - 1], l[i], .026, C.ink)); }
-        for (const [a, b, r] of [[-.62, -.98, .05], [-.42, -.86, .042], [.72, 1.02, .05]]) put(31, P(loft(6, 8, (u, v) => { const p = at(lerp(a, b, v * v), lerp(.46, -.02 - Math.abs(b) * .22, v), .055 + .03 * Math.sin(v * 3)), q = u * Math.PI * 2, k = r * (1 - v * .85); return [p[0] + k * Math.cos(q), p[1], p[2] - k * .6 * Math.sin(q)]; }), hair));
+        for (const [a, b, r] of [[-.72, -1.10, .05], [-.54, -.98, .042], [.76, 1.06, .05]]) put(31, P(loft(6, 8, (u, v) => { const p = at(lerp(a, b, v * v), lerp(.46, -.02 - Math.abs(b) * .22, v), .055 + .03 * Math.sin(v * 3)), q = u * Math.PI * 2, k = r * (1 - v * .85); return [p[0] + k * Math.cos(q), p[1], p[2] - k * .6 * Math.sin(q)]; }), hair));
       } else {   // black cap with the white skate, a curved peak and amber aviators below it
         const CAP = 0x1b152e, H = [[1.17, 0, 0, 0], [1.145, .32, .36, .40], [1.04, .60, .68, .72], [.84, .765, .875, .92], [.62, .815, .925, 1.0], [.30, .825, .92, 1.03], [0, .82, .91, 1.01]], rim = b => lerp(.36, .08, sstep(.7, 2.7, b)), S = shell(H, rim, 0, (a, y) => .020 * bump(Math.abs(Math.sin(a * 3)), 0, .10) * sstep(1.16, 1.0, y));
         put(32, P(loft(low ? 48 : 72, 14, S), CAP), P(ball(.06, 1.2, .6, 1.2, 8), CAP, 0, 1.18, 0)); put(43, P(loft(36, 4, (u, v) => { const p = S(u, 1), q = v * Math.PI; return [p[0] * (1.01 + .02 * Math.sin(q)), p[1] + .05 - .10 * v, p[2] * (1.01 + .02 * Math.sin(q))]; }), 0x120c22));
@@ -572,7 +577,7 @@
         }
         put(34, bar([-.10, .135, .955], [.10, .135, .955], .022, 0xd9a441), bar([-.09, .06, .965], [.09, .06, .965], .018, 0xd9a441));
       }
-      const face = as(30, P(loft(low ? 44 : f ? 72 : 48, low ? 44 : f ? 64 : 44, (u, v) => at(lerp(-FACE_A, FACE_A, u), FACE_T - FACE_H * v, .006)), 0xffffff))[0]; face.print = [0, 0, 1, 1];
+      const face = as(30, P(loft(low ? 44 : f ? 72 : 48, low ? 44 : f ? 88 : 44, (u, v) => at(lerp(-FACE_A, FACE_A, u), FACE_T - FACE_H * v, .006)), 0xffffff))[0]; face.print = [0, 0, 1, 1];
       return { hd, face };
     }
     function buildRider(ch) {
