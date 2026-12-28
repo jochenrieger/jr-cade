@@ -86,7 +86,8 @@
     let white, bassWave, reed, tine, shimmer;
     let music = .45, effects = .7, muted = false, kind = 'off', timer = null, step = 0, next = 0;
     let layers = {}, previous = {}, state = null, lastUpdate = 0, pace = 0, mult = 1, tricks = 0;
-    let rush = -1, paused = false;
+    let rush = -1, paused = false, dragging = false, pose = null, poseAt = 0, tickAt = 0;
+    let effectsBus, wet, impulse, tailGate;
     let switches = 0, greenAt = null, sparkle = 0;
     const notes = new Set(), hits = new Set();
     function glide(param, v, tau = .035) {
@@ -151,8 +152,9 @@
     }
     function plate(out) {
       // A short stereo tail for the snare and keys, generated once at the device rate.
-      const reverb = ctx.createConvolver(), b = ctx.createBuffer(2, Math.floor(ctx.sampleRate * .82), ctx.sampleRate);
-      for (let ch = 0; ch < 2; ch++) {
+      const reverb = ctx.createConvolver();
+      const b = impulse || ctx.createBuffer(2, Math.floor(ctx.sampleRate * .82), ctx.sampleRate);
+      if (!impulse) for (let ch = 0; ch < 2; ch++) {
         const data = b.getChannelData(ch);
         let lp = 0;
         for (let i = 0; i < data.length; i++) {
@@ -160,7 +162,7 @@
           data[i] = lp * (1 - i / data.length) ** 4;
         }
       }
-      reverb.buffer = b;
+      reverb.buffer = impulse = b;
       reverb.connect(gain(out, .39));
       return reverb;
     }
@@ -176,12 +178,7 @@
       const low = filter(musicVol, 'lowpass', 15000, -.7);
       const high = filter(low, 'highpass', 26, -.7);
       bus = gain(high);
-      room = plate(bus);
-      echo = filter(reflection(bus, RUN * 3, .32, .5), 'lowpass', 2550, 0);
-      echo.connect(reflection(bus, RUN * 5, .16, -.55));
-      ambience = filter(reflection(fx, .076, .17, -.5), 'lowpass', 3600, 0);
-      ambience.connect(reflection(fx, .134, .10, .45));
-      echo.connect(room);
+      returns();
       white = texture();
       wheel = bed(texture('wood'), 'lowpass', 850, 2);
       rail = bed(texture('metal'), 'bandpass', 1200, .7);
@@ -191,6 +188,17 @@
       reed = wave([1, .51, .63, .24, .31, .13, .16, .08, .08, .03]);
       tine = wave([1, .18, .08, .02, .065]);
       levels();
+    }
+    // A restart needs fresh delay lines so queued echoes cannot leak into bar one.
+    function returns() {
+      wet = gain(bus);
+      effectsBus = gain(fx);
+      room = plate(wet);
+      echo = filter(reflection(wet, RUN * 3, .32, .5), 'lowpass', 2550, 0);
+      echo.connect(reflection(wet, RUN * 5, .16, -.55));
+      ambience = filter(reflection(effectsBus, .076, .17, -.5), 'lowpass', 3600, 0);
+      ambience.connect(reflection(effectsBus, .134, .10, .45));
+      echo.connect(room);
     }
     function levels() {
       glide(master.gain, muted ? 0 : 1, .012);
@@ -237,7 +245,7 @@
         tail.connect(side);
         tail = side;
       }
-      tail.connect(out);
+      tail.connect(out === fx ? effectsBus : out);
       if (opt.send) tail.connect(opt.send);
       pool.add(source);
       source.onended = () => {
@@ -258,7 +266,7 @@
       play(gate, t, 'sine', 178, amp, .39, { to: 49, slide: .049, a: .001 });
       play(gate, t, 'triangle', 410, amp * .54, .118, { to: 102, slide: .025, a: .001 });
       noise(gate, t, amp * .67, .061, 2590, 730, { a: .001, q: .69 });
-      duck.gain.setTargetAtTime(kind === 'run' ? .78 : .32, t, .005);
+      duck.gain.setTargetAtTime(kind === 'menu' ? .32 : .78, t, .005);
       duck.gain.setTargetAtTime(1, t + .047, .054);
     }
     function snare(t, amp) {
@@ -316,7 +324,7 @@
     function runStep(t, bar, q) {
       // Change the countdown phrase on a bar line even after time penalties or slow motion.
       if (!q && rush < 0 && state?.timeLeft != null && state.timeLeft <= 10) {
-        rush = bar - Math.max(0, bar % 44 - 38);
+        rush = bar;
       }
       const final = rush >= 0, index = final ? 38 + (bar - rush) % 6 : bar % 44;
       let section = 0, i = index;
@@ -354,6 +362,12 @@
       if (fill && !q) noise(gate, t, .103, RUN * 15, 550, 5100, { a: RUN * 12, pan: -.26 });
       if (final && i >= 3 && q % 4 === 3) snare(t, .11 + .045 * (i - 3));
 
+      if (final && q % 4 === 0) {
+        // Accent the closest beat, even when it falls just before the HUD tick.
+        const left = state?.timeLeft - (t - ctx.currentTime), count = Math.round(left);
+        const accentTick = count >= 1 && count <= 5 && Math.abs(left - count) <= RUN * 2;
+        clap(t, accentTick ? .39 : q % 8 ? .21 : .12);
+      }
       const root = chord[0];
       if (half) {
         if (q === 0 || q === 10) bass(t, root, q === 0 ? .85 : .44, .31, true);
@@ -394,14 +408,49 @@
       }
     }
 
+    function clap(t, amp) {
+      noise(gate, t, amp, .097, 1850, 980, { q: .52, a: .001, pan: -.36 });
+      noise(gate, t + .018, amp, .19, 2400, 1170, { q: .62, a: .002, pan: .36, send: room });
+    }
+    function crowd(t, amp, length) {
+      for (const pan of [-.57, .57]) {
+        noise(fx, t, amp, length, 510, 1380, { a: length * .35, hold: .62, pan, q: .72 });
+      }
+    }
+    function lastStep(t, q) {
+      if (q % 4 === 0) {
+        kick(t, .39);
+        clap(t, .26);
+      }
+      if (q % 2 === 0) bass(t, q % 8 === 6 ? 45 : 38, RUN * 1.65, .34, false);
+    }
     function cadence(t, i) {
-      // Schedule one chord at a time so a busy last air leaves room for the resolving hit.
       const chord = [CHORDS.b, CHORDS.c, [38, 57, 62, 66, 74]][i], last = i === 2;
-      kick(t, .54);
-      keys(t, chord, last ? 1.09 : .2, .141, false);
-      play(gate, t, bassWave, hz(chord[0]), .34, last ? 1.12 : .17, { hold: last ? .28 : .65, cut: 1300, end: 390 });
-      play(gate, t, reed, hz([77, 79, 81][i]), .163, last ? 1.61 : .19, { hold: last ? .18 : .48, cut: 3600, end: 870, send: room });
-      if (last) noise(gate, t, .21, 1.24, 4800, 7900, { type: 'highpass' });
+      const soft = !pose.medal || pose.bailed;
+      kick(t, soft ? .29 : .51);
+      keys(t, chord, last ? 2.8 : .2, soft ? .093 : .13, soft);
+      play(gate, t, bassWave, hz(chord[0]), soft ? .22 : .32, last ? 1.6 : .17, { hold: last ? .28 : .65, cut: 1300, end: 390 });
+      play(gate, t, soft ? tine : reed, hz([77, 79, 81][i]), soft ? .12 : .16, last ? 2 : .19, { hold: last ? .18 : .48, cut: 3600, end: 870, send: room });
+      if (!last) return;
+      // A quiet open fifth carries the resolution into the shop crossfade.
+      for (const m of [62, 69]) play(gate, t, tine, hz(m), .073, 5.3, { a: .09, hold: .48, send: room });
+      if (pose.bailed) {
+        play(gate, t + .12, reed, hz(62), .19, .55, { to: hz(50), slide: .39, hold: .57, cut: 1450, end: 420 });
+        for (let n = 0; n < 6; n++) clap(t + .57 + n * .153, .19 - n * .014);
+      } else if (pose.medal === 'gold') {
+        for (const m of [62, 66, 69, 74]) play(gate, t, 'sawtooth', hz(m) * .98, .075, .58,
+          { to: hz(m), slide: .042, cut: 3200, end: 650, a: .032, hold: .42, send: room });
+        crowd(t, .28, 2.3);
+        for (const pan of [-.6, .48]) {
+          play(fx, t, tine, 360 + pan * 72, .042, 1.4, { to: 680 + pan * 120, a: .26, hold: .36, pan });
+          noise(fx, t, .19, 1.85, 780, 1630, { a: .27, hold: .45, q: 4, pan });
+        }
+      }
+      if (pose.best) shine(t + .17, [6, 8, 10, 13], .13, .065);
+    }
+    function resolve(e) {
+      pose = e;
+      track('ending');
     }
 
     function tick() {
@@ -430,14 +479,18 @@
       }
       while (next < now + .125) {
         const bar = Math.floor(step / 16), q = step % 16;
-        if (menu) shopStep(next + (q % 2 ? .023 : 0), bar % 8, q);
+        if (kind === 'last') lastStep(next, q);
+        else if (kind === 'roll') {
+          lastStep(next, q);
+          for (const [at, n, d] of CALL) if (at === q) lead(next, n, d * RUN * .91, .16, false);
+        } else if (menu) shopStep(next + (q % 2 ? .023 : 0), bar % 8, q);
         else runStep(next + (q % 2 ? .006 : 0), bar, q);
         step++;
         next += spacing;
       }
     }
     function syncTimer() {
-      const on = (kind === 'menu' || kind === 'run' || kind === 'ending') && !paused && !doc?.hidden;
+      const on = kind !== 'off' && kind !== 'ended' && !paused && !doc?.hidden;
       if (!on && timer) {
         clearInterval(timer);
         timer = null;
@@ -448,10 +501,26 @@
         tick();
       }
     }
-    function track(name) {
-      if (gate) glide(gate.gain, 0, .025);
+    function track(name, blend = false) {
+      const leaving = pose || kind === 'roll' || kind === 'last' || rush >= 0 || tailGate;
+      if (!blend && leaving && (name === 'run' || name === 'menu')) {
+        // A restart can also interrupt the shop crossfade. Override its slower decay.
+        if (tailGate) tailGate.gain.setTargetAtTime(0, ctx.currentTime, .009);
+        glide(wet.gain, 0, .009);
+        glide(effectsBus.gain, 0, .009);
+        for (const pool of [notes, hits]) for (const source of pool) source.stop(ctx.currentTime + .07);
+        returns();
+      }
+      tailGate = blend ? gate : null;
+      if (gate) glide(gate.gain, 0, blend ? SHOP * 5 : .009);
+      if (name === 'run' || name === 'menu') {
+        pose = null;
+        tickAt = 0;
+      }
+      dragging = false;
       kind = name;
       step = 0;
+      if (name === 'ending') step = pose.bailed || !pose.medal ? 2 : pose.medal === 'bronze' ? 1 : 0;
       rush = -1;
       paused = false;
       layers = previous = {};
@@ -463,7 +532,7 @@
       gate = gain(bus, 0);
       duck = gain(gate);
       for (const bed of [wheel, wind, scrape, rail]) glide(bed.level, 0, .023);
-      glide(gate.gain, 1, .018);
+      glide(gate.gain, 1, blend ? SHOP * 5 : .018);
       next = ctx.currentTime + .033;
       mix();
       syncTimer();
@@ -518,10 +587,16 @@
     function update(s, dt) {
       lastUpdate = ctx.currentTime;
       state = s?.phase === 'done' ? null : s;
-      if (kind === 'run' && paused !== !state) {
+      if ((kind === 'run' || kind === 'last' || kind === 'roll') && paused !== !state) {
         paused = !state;
         mix();
         syncTimer();
+      }
+      if (kind === 'roll' && !dragging && state?.outro?.stage === 'stop') {
+        dragging = true;
+        const t = ctx.currentTime + .004;
+        play(fx, t, reed, 875, .104, .18, { to: 355, slide: .14, hold: .44 });
+        noise(fx, t, .31, .56, 2150, 510, { a: .039, hold: .32 });
       }
       const speed = state?.speed || 0, k = unit(speed / 13), load = unit((state?.load - 1) / 3);
       pace += (speed - pace) * (1 - Math.exp(-Math.min(dt || 0, .1)));
@@ -719,31 +794,55 @@
           break;
         case 'time':
           if (e.left === 10) shine(t, [5, 8], .155, .097);
-          else pop(t, .19, 620 + 55 * (5 - e.left));
+          if (e.left > 0) crowd(t, .055 + .009 * (10 - e.left), e.left === 10 ? 5.6 : 1.32);
+          break;
+        case 'lastTrick':
+          if (kind !== 'run') break;
+          track('last');
+          for (const m of [50, 57]) play(fx, t, reed, hz(m), .22, .45, { a: .012, hold: .58, cut: 2200, end: 740 });
           break;
         case 'finish':
-          if (kind === 'run') track('ending');
+          if (s?.phase === 'outro' || s?.outro) {
+            track('roll');
+            next = t + .12;
+            crowd(t + .15, .18, 1.95);
+          } else resolve(e.result || {});
+          break;
+        case 'pose':
+          poseAt = s?.outro?.t || 0;
+          resolve(e);
+          break;
+        case 'outroEnd':
+          track('menu', !!pose && s?.outro?.t - poseAt >= (RS2.Sim?.TUNING?.POSE_HOLD || 2.4) - .05);
           break;
       }
     }
-    function ui(t, kind) {
-      switch (kind) {
+    function ui(t, action) {
+      switch (action) {
         case 'click':
           pop(t, .193, 680);
           break;
         case 'tick':
-          shine(t, [5, 8], .123, .042);
+          if (t < tickAt) break;
+          tickAt = t + RUN * 2;
+          glint(t, pose ? 5 : 8, pose ? .045 : .105, .11);
           break;
         case 'start':
           noise(fx, t, .21, .33, 550, 3400, { a: .14 });
           shine(t, [0, 3, 5], .184, .067);
           break;
         case 'stamp':
+          if (pose || kind === 'roll') {
+            knock(t, .56, 1.31);
+            glint(t + .03, 8, .087, .27);
+            break;
+          }
           knock(t, 1.07);
           [62, 69, 74].forEach((m) => play(fx, t + .011, reed, hz(m), .146, .26, { cut: 2400, end: 860, hold: .29, send: ambience }));
           glint(t + .093, 10, .158, .48);
           break;
         case 'medal':
+          if (pose) { shine(t, [5, 8, 10], .105, .079); break; }
           shine(t, [0, 3, 5, 8, 10, 13], .19, .082);
           [62, 69, 74].forEach((m) => play(fx, t + .41, tine, hz(m), .146, 1.22, { send: ambience }));
           break;

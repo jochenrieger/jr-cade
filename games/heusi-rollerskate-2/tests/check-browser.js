@@ -1,4 +1,5 @@
-// Runs inside the built page opened with ?test=1. Pilots one short run through the real loop and reports checks as JSON.
+// Runs inside the built page opened with ?test=1. agent-browser allows one call 30 s: keep the whole script below 26 s.
+// Pilots one short run through the real loop and reports checks as JSON.
 (async () => {
   const g = window.__rs2;
   const $ = (id) => document.getElementById(id);
@@ -123,27 +124,84 @@
         I.crouch = Math.abs(st.yawRate) > 0.5 && st.airTime < 0.45;
       } else { I.crouch = false; I.left = false; }
       lastTime = st.time;
-      if (st.time > 10 || performance.now() - t0 > 40000) { I.crouch = false; I.left = false; done(); } else requestAnimationFrame(tick);
+      if (st.time > 5 || performance.now() - t0 > 40000) { I.crouch = false; I.left = false; done(); } else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   const mid = g.state();
-  allPass.loopAdvancesSim = lastTime > 8;
+  allPass.loopAdvancesSim = lastTime > 4;
   allPass.noNaN = !nan;
   allPass.pumpWindowSeen = sawPumpWindow;
   allPass.gotAir = sawAir && mid.maxHeight > 0.3;
   allPass.scored = mid.score > 0;
   allPass.hudScore = Number($('gScore').textContent.replace(/\D/g, '')) > 0;
-  allPass.timerCounts = Number($('gTimer').textContent) < 75;
+  allPass.timerCounts = Number($('gTimer').textContent) < 90;
   const p = g.render.project(mid.pos);
   allPass.projectOnScreen = Number.isFinite(p.x) && Number.isFinite(p.y);
 
-  // Finish: fast-forward the sim outside the frame loop, then let the loop show the results
-  for (let i = 0; i < 60 * 80 && g.state().phase !== 'done'; i += 1) g.sim.step(1 / 60, { crouch: false, left: false, right: false, up: false, down: false, legs: false, grab: false, plant: false, grind: false, brake: false });
-  await sleep(2600);
+  // Last trick, outro, results: the clock runs down outside the frame loop, the rest plays at normal speed
+  const until = async (test, ms) => { const end = performance.now() + ms; while (performance.now() < end) { if (test()) return true; await new Promise(requestAnimationFrame); } return false; };
+  const key = (type, code, repeat = false) => window.dispatchEvent(new KeyboardEvent(type, { code, repeat, bubbles: true, cancelable: true }));
+  const stored = () => JSON.parse(localStorage.getItem('heusi-rollerskate-2:v1'));
+  allPass.ninetySeconds = RS2.Sim.TUNING.RUN_TIME === 90 && !/\b75\b/.test($('cabinet').textContent.replace($('results').textContent, ''))
+    && document.querySelector('#menu [data-mode=ruhm]').textContent.trim() === '90 Seconds of Fame';
+  for (let i = 0; i < 60 * 100 && g.state().timeLeft > 0.4; i += 1) { g.sim.step(1 / 60, {}); g.sim.drainEvents(); }
+  g.state().score = Math.round(stored().score.ruhm) + 1000; // a new best, also on the second page load
+  const story = [], drainRun = g.sim.drainEvents;
+  g.sim.drainEvents = () => { const list = drainRun(); for (const e of list) story.push(e.type); return list; };
+  const tellRender = g.render.outro, issues = [];
+  g.render.outro = (o) => { if (o) issues.push(o.issue); return tellRender(o); };
+  allPass.lastTrick = await until(() => $('gTimer').textContent === 'LAST TRICK', 3000);
+  key('keydown', 'Space'); // held into the outro
+  allPass.outroStarts = await until(() => g.state().phase === 'outro', 12000);
+  await sleep(50);
+  allPass.savedAtLock = stored().score.ruhm === g.state().result.score && !visible($('results'));
+  const locked = JSON.stringify(g.state().result);
+  for (let i = 0; i < 5; i += 1) { key('keydown', 'Space', true); await sleep(60); }
+  allPass.heldKeyKeepsOutro = g.state().phase === 'outro';
+  key('keyup', 'Space');
+  let tooSoon = false;
+  await until(() => { if (visible($('results')) && !story.includes('pose')) tooSoon = true; return visible($('results')); }, 8000);
+  allPass.resultsAfterPose = !tooSoon && story.indexOf('lastTrick') < story.indexOf('finish') && story.indexOf('finish') < story.indexOf('pose') && story.includes('outroEnd');
+  await sleep(900);
   const end = g.state();
-  allPass.finished = end.phase === 'done' && Boolean(end.result) && Number.isFinite(end.result.score);
-  allPass.resultsShown = visible($('results')) && $('resTitle').textContent.includes(nickname);
+  allPass.finished = end.phase === 'done' && Boolean(end.result) && Number.isFinite(end.result.score) && JSON.stringify(end.result) === locked;
+  allPass.resultsShown = visible($('results')) && $('resTitle').textContent.includes(nickname) && $('resScore').textContent === end.result.score.toLocaleString('en-US');
+  const coverOnPage = () => visible($('resCover')) && document.querySelectorAll('#coverSlot canvas').length === 1 && visible($('saveCover')) && $('outro').hidden;
+  allPass.coverOnPage = coverOnPage();
+  g.render.outro = tellRender;
+  const run = stored().runs;
+  allPass.issueNumber = run >= 1 && issues.length >= 2 && issues.every((n) => n === run) && $('resIssue').textContent === String(run)
+    && document.querySelector('#coverSlot canvas').getAttribute('aria-label').startsWith(`Cover of issue ${run}:`);
+
+  // Bests survive a restart in the outro, a fresh key skips it, Free Skate has none
+  const toLock = async (score) => {
+    g.start('ruhm');
+    for (let i = 0; i < 300 && g.state().phase === 'ready'; i += 1) g.sim.step(1 / 60, { crouch: i % 2 === 0 });
+    g.state().score = score;
+    g.state().timeLeft = 0.05;
+    for (let i = 0; i < 900 && g.state().phase !== 'outro'; i += 1) g.sim.step(1 / 60, {});
+    return until(() => document.body.classList.contains('outro'), 500); // the page has heard of the lock
+  };
+  const high = end.result.score + 5000;
+  allPass.restartInOutro = await toLock(high);
+  key('keydown', 'Backspace');
+  allPass.restartInOutro &&= g.state().phase === 'ready' && $('outro').hidden && !document.body.classList.contains('outro') && stored().score.ruhm >= high;
+  allPass.freshKeySkips = await toLock(0);
+  await sleep(200);
+  key('keydown', 'Space'); key('keyup', 'Space');
+  await sleep(600);
+  allPass.earlyKeyKeepsOutro = g.state().phase === 'outro' && !visible($('results'));
+  key('keydown', 'Space'); key('keyup', 'Space');
+  allPass.freshKeySkips &&= await until(() => visible($('results')), 400) && g.state().outro.stage !== 'pose';
+  await sleep(700);
+  allPass.skippedCover = coverOnPage();
+  g.start('frei');
+  for (let i = 0; i < 300 && g.state().phase === 'ready'; i += 1) g.sim.step(1 / 60, { crouch: i % 2 === 0 });
+  $('pauseBtn').click();
+  $('quitBtn').click();
+  allPass.freeSkateHasNoOutro = visible($('results')) && $('outro').hidden && !visible($('resCover')) && !visible($('saveCover'));
+  await sleep(400);
   $('menuBtn').click();
   await sleep(300);
   allPass.backToSplash = visible($('menu')) && title().mix === 1 && g.state().phase === 'ready';
@@ -152,8 +210,6 @@
   $('closeBests').click();
 
   // Pump help: a rider who only drops in still gets an air. Then a real tap on the arrow key turns the rider around.
-  const until = async (test, ms) => { const end = performance.now() + ms; while (performance.now() < end) { if (test()) return true; await new Promise(requestAnimationFrame); } return false; };
-  const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
   g.start('frei');
   await sleep(100);
   key('keydown', 'Space'); key('keyup', 'Space'); // shorter than a frame

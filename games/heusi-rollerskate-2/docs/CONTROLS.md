@@ -103,6 +103,19 @@ The page reads the inputs in the same frame in which it steps the simulation. A 
 
 After every fifth clean landing in a row `src/main.js` slows the time it feeds to the simulation to 0.6 for 0.22 s of real time, eased over 50 ms at both ends. It runs only on the ramp, after the landing is judged, and ends with the ground contact. Airs and coping tricks always run at normal speed. `prefers-reduced-motion` turns it off. A bail, a sketchy landing or a new run restarts the count; airs below 0.25 m do not count.
 
+## Last trick and outro
+
+- At zero the timer reads LAST TRICK until the score locks. The trick in progress, or the next one, has full control and full scoring
+- At the lock (`finish`, phase `outro`) bests are saved and play input ends. The touch buttons, coach, legs panel and line card fade
+- A fresh Enter, Space, click or tap opens the results from 0.6 s after the lock. Earlier presses are ignored, because players pump right after a landing. A key or finger still down from the landing never does
+- Backspace restarts at any point, Escape pauses the outro
+- The cover is drawn from the frame at the apex of the last air, from the crash if the run ends in a bail, else from the pose, 0.45 s in, when the fists are up. Its issue number is the number of the run, the same on the results page and the crowd's placard. It is lettered once, shown in the corner and moved to the results page, where SAVE COVER downloads it as a PNG
+- 0.4 s after the pose the score counts up once in 1.2 s. Medals stamp over each other at their thresholds, records follow. Height Hunt counts metres. Zero reads ONE MORE?
+- `prefers-reduced-motion`: static cover, score and stamps from the lock, results after 2 s
+- Free Skate has no outro
+
+The page calls `render.outro({ stage, medal, best, bailed, mode, issue })` with stage `lock` and `pose`, and `render.outro(null)` when the results close or a run restarts.
+
 ## Changing a control
 
 Change these together: the key map in `src/main.js`, the buttons in `src/partials/touch.html`, the HUD labels, the help modal in `src/partials/help.html`, the tests and this file.

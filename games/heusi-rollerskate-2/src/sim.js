@@ -69,9 +69,16 @@
     STALL_T: 0.55, HANDPLANT_T: 0.65, DROP_T: 0.55,
     PLANT_V: [1.8, 9], PLANT_V_PURE: [2.5, 8], PLANT_VZ: 1.5,
     INVERT_GREEN: [0.5, 1.4], INVERT_GREEN_PURE: [0.6, 1.2], INVERT_MAX: 1.6, INVERT_RATE: 300,
-    BAIL_T: 1.1, BAIL_MU: 0.06, BAIL_KEEP: 0.6,
+    BAIL_T: 1.3, BAIL_MU: 0.15, BAIL_KEEP: 0.5, // slide after a bail (real s), its friction, and the share of the speed it starts with
+    BAIL_T_PURE: 1.1, BAIL_MU_PURE: 0.06, BAIL_KEEP_PURE: 0.6,
+    BAIL_AIR: 1.1, BAIL_AUTO: 0.7, // until the next lip contact: the most air (m) a released stroke is lifted to, and the gain of the automatic one
     RECORD_STEP: 0.05,
-    RUN_TIME: 75, LIVES: 3, END_T: 3
+    RUN_TIME: 90, LIVES: 3, END_T: 3, // END_T: time to leave the ground once the clock is at zero (real s)
+    // Outro: the way home after the last trick
+    HOME_BRAKE: 7, HOME_HARD: 14, // the toe stop drags from where it takes this much (m/s²) to stop at the centre; if it takes more than the second, roll on and up the other wall
+    HOME_TOP: 1.2,       // a rider still climbing turns around at least this far below vert (m of arc)
+    HOME_LOW: 5.5, HOME_TURN: 5, // glide home instead of rolling: below this energy (m²/s²), and up to this speed away from the centre on the flat
+    POSE_T: 2, POSE_HOLD: 2.4 // earliest pose after the lock, and from the pose to the end (real s)
   };
 
   // points: per metre for grinds and slides, per second for grabs and leg tricks, otherwise fixed. mu: friction factor
@@ -106,7 +113,7 @@
   }
   for (const id in TRICKS) Object.freeze(TRICKS[id]);
   Object.freeze(TRICKS);
-  const MEDALS = Object.freeze({ bronze: 8000, silber: 40000, gold: 130000 });
+  const MEDALS = Object.freeze({ bronze: 10000, silber: 50000, gold: 160000 });
   const COACH = {
     crouch: 'Get low',
     extend: 'Extend now!',
@@ -162,7 +169,7 @@
       maxHeight: 0, bestHeight: best.height || 0,
       timeLeft: modeId === 'ruhm' ? T.RUN_TIME : null,
       lives: modeId === 'hoehe' ? T.LIVES : null,
-      hype: 0, tricks: [], lastAir: null, coach: null, result: null
+      hype: 0, tricks: [], lastAir: null, coach: null, result: null, outro: null
     };
 
     let events = [];
@@ -202,10 +209,13 @@
     let changeAt = -9, queue = []; // last grind variant (real s) and arrow presses waiting for the next
     let grip = null, gripTime = 0; // letter of the running grab or leg trick, and how long one has been held, over all poses
     let taps = 0;               // crouch presses since the flat; hammering the key earns no pop
+    let shaken = false, bailAt = -9; // since a bail without a lip contact, when Flow assist lifts less; time of the bail (real s)
     let popFloor = 0;           // lip speed the stroke would have given, kept when the player crouches again
     let knees = false;          // legs still settling after a touchdown
     let tickAt = 0;
-    let restT = 0, endT = 0, landed = false, scoreRec = false;
+    let home = null, posed = 0;  // the way home in the outro
+    let resolved = false;       // a landing, an exit from the coping or a last bail in this tick
+    let restT = 0, endT = 0, scoreRec = false;
     let recH = best.height || 0;
     let mix = 0, mixT = 0.18, mixNew = false; const from = { pos: v3(), n: v3(), fwd: v3() };
     let climb = null, misses = 0, tooSoon = 0, rescue = null; // timing help after climbs that miss the coping
@@ -215,6 +225,7 @@
     const stat = { longestLine: 0, airs: 0, cleanLandings: 0, bails: 0, grinds: 0,
       bestAir: { height: 0, tricks: [], points: 0 } };
 
+    const slide = flow ? { t: T.BAIL_T, mu: T.BAIL_MU, keep: T.BAIL_KEEP } : { t: T.BAIL_T_PURE, mu: T.BAIL_MU_PURE, keep: T.BAIL_KEEP_PURE };
     const legH = () => T.H_MIN + T.H_RANGE * S.leg;
     const inArc = a => a > FLAT && a < S_VERT;
 
@@ -376,7 +387,7 @@
       let loss = 0;
       if (!lossless) {
         loss = T.BEARING * Math.max(0, 1 - Math.abs(vc) / 3) + T.ROLL * N + T.DRAG * vc * vc + 0.35 * Math.abs(S.lean) * Math.min(1, Math.abs(vc) / 3);
-        if (sliding) loss += T.BAIL_MU * N;
+        if (sliding) loss += slide.mu * N;
         else if (inp.brake) loss += T.BRAKE * Math.min(1, N / G);
       }
       if (flow && !sliding && !inp.brake) { strokeFloor(dt); floorPush(dt); }
@@ -445,7 +456,7 @@
     // Flow assist: a stroke below perfekt earns a part of its gain. Judged once, when the legs start to push.
     function strokeShare(inp) {
       if (pass.share) return pass.share;
-      if (pass.auto) return pass.share = 1;
+      if (pass.auto) return pass.share = shaken ? T.BAIL_AUTO : 1;
       if (inp.crouch) return 1; // not released yet
       const q = { s: S.s, v: vc, dir: pass.dir, gain: 0 }, leg = S.leg, rate = hv;
       for (let i = 0; i < 400 && ride(q, 1); i++);
@@ -475,7 +486,13 @@
     }
     // Flow assist: a released stroke never pays less than holding the key. The missing energy comes in evenly
     // over the upper half of the rising curve. Hammering gets next to nothing, braking gets none.
-    const floorAir = () => pass && pass.dir * S.s > 0 && !pass.auto && !pass.slow && pass.goal ? (taps < 2 ? pass.goal : T.HAMMER_AIR) : 0;
+    // After a bail it lifts less, a rider who has not touched the crouch key since not at all, and the held key as far as the push would.
+    function floorAir() {
+      if (!pass || pass.dir * S.s <= 0 || pass.slow || (shaken && releaseAt < bailAt && !pass.auto)) return 0;
+      if (pass.auto) return shaken ? T.FLOOR_AIR : 0;
+      const goal = taps < 2 ? pass.goal : T.HAMMER_AIR;
+      return pass.goal && (shaken ? Math.min(goal, T.BAIL_AIR) : goal);
+    }
     function strokeFloor(dt) {
       const goal = floorAir(), a = Math.abs(S.s), left = S_VERT - a;
       if (!goal || !inArc(a) || left > (S_VERT - FLAT) / 2 || vc * S.s <= 0) return;
@@ -535,7 +552,7 @@
       climb = null; misses = tooSoon = 0;
       S.s = w * S_LIP;
       if (sliding) { vc = -w * out * 0.5; S.u = vc; return; }
-      lips++;
+      lips++; shaken = false;
       let extra = lossless ? 0 : T.POP * Math.max(0, hv), pop = null;
       const ago = S.time - releaseAt;
       if (flow && !inp.crouch && ago <= T.TIMED && releaseLeg < 0.85 && taps < 2) {
@@ -733,7 +750,7 @@
       if (grade === 'bail') reason = 'rotation';
       else if (grip && gripTime >= 0.1) { if (height > 1 || S.tuck > 0.6) reason = 'grab'; else sketchy = true; }
       else if (tuckGrade(S.tuck, still)) { if (tuckGrade(S.tuck, still) > 1) reason = 'tuck'; else sketchy = true; }
-      if (reason) { bail(reason, clamp(impact + 0.25, 0.4, 1), Math.max(v0, carry) * T.BAIL_KEEP); return; }
+      if (reason) { bail(reason, clamp(impact + 0.25, 0.4, 1), Math.max(v0, carry) * slide.keep); return; }
 
       // the landing decides: a turn a few degrees short counts, one turned back does not
       const drop = family => { S.tricks = S.tricks.filter(t => TRICKS[t.id].family !== family); };
@@ -749,7 +766,7 @@
         if (flow) ret -= hardLoss(height) * (absorb === 'perfekt' ? T.HARD_PERFEKT : absorb ? T.HARD_GUT : 1);
         if (S.leg > 0.5 && !lockLegs) { hv = -Math.min(2.4, 0.35 * v0); knees = flow && !inp.crouch; } // knees absorb the touchdown
       }
-      landed = true;
+      resolved = true;
       S.mode = 'ground'; S.s = w * S_LIP; vc = -w * Math.max(v0, carry) * ret; S.u = vc;
       S.fakie = vc * face < 0;
       S.yawRate = S.pitchRate = 0; S.tuck = 0; dropGrip();
@@ -810,7 +827,7 @@
     }
     // The letter that locks on at a contact at time `at`.
     function lockKey(inp, at, rise) {
-      if (S.phase !== 'run' || lossless) return null;
+      if (lossless || !(S.phase === 'run' || (S.phase === 'ending' && rise > 0))) return null; // after zero only as the last trick, from below
       const legs = wants('legs', inp, at), grind = wants('grind', inp, at), range = flow ? T.PLANT_V : T.PLANT_V_PURE;
       const plant = rise > 0 && wants('plant', inp, at) && rise >= range[0] && rise <= range[1] && Math.abs(S.vz) < T.PLANT_VZ;
       return [grind && 'grind', legs && 'legs', plant && 'plant'].filter(Boolean).sort((a, b) => keyAt[b] - keyAt[a])[0]; // the last press wins
@@ -949,7 +966,7 @@
         else if (L.progress >= 1) endLip(flow ? 'auto' : 'sketchy');
       } else if (invert) {
         if (released) endLip(L.inGreen ? 'perfekt' : L.progress < L.green[0] ? 'early' : 'sketchy');
-        else if (L.t >= T.INVERT_MAX) bail('lip', 0.55, bank * T.BAIL_KEEP);
+        else if (L.t >= T.INVERT_MAX) bail('lip', 0.55, bank * slide.keep);
       } else if (L.progress >= 1 - 1e-9) endLip('auto');
     }
     function clearLip() {
@@ -990,7 +1007,7 @@
         const v = T.HOP_V[hops++];
         face = w; launch(v, back); // chest to the deck like any other takeoff
         emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop: null, bonus: 0, hop: true });
-      } else { S.mode = 'ground'; vc = -w * back; S.u = vc; S.fakie = vc * face < 0; rollAt = S.time; }
+      } else { S.mode = 'ground'; vc = -w * back; S.u = vc; S.fakie = vc * face < 0; rollAt = S.time; resolved = true; }
       setCue(plan(w * S_LIP, -w * back), false);
     }
 
@@ -1001,18 +1018,19 @@
       S.s = S.wall * S_LIP; vc = -S.wall * speed; S.u = vc; face = -S.wall; S.fakie = false;
       S.yawRate = S.pitchRate = 0; S.tuck = 0; dropGrip(); S.pending = 0; S.pumpWindow = 0;
       hv = -1.5; pass = null; lastKey = null; lastGrabOnly = false;
-      S.line = 0; S.hype *= 0.35; stat.bails++;
+      S.line = 0; S.hype *= 0.35; stat.bails++; shaken = true; bailAt = S.time;
       emit('bail', { reason, impact });
       setMult(1);
       if (S.phase === 'run') {
         if (S.timeLeft !== null) tickClock(1);
         if (S.lives !== null) { S.lives = Math.max(0, S.lives - 1); if (!S.lives) S.phase = 'ending'; }
       }
+      if (S.phase === 'ending') resolved = true; // a bail with the clock at zero, or the last one of three, is the last trick
     }
     function stepBail(inp, dt) {
       S.bail.t += RT;
       stepGround(inp, dt, true);
-      if (S.bail.t >= T.BAIL_T) {
+      if (S.bail.t >= slide.t) {
         startMix();
         S.mode = 'ground'; pass = null;
         if (Math.abs(vc) > 0.1) face = sgn(vc);
@@ -1027,7 +1045,7 @@
       let hit = 0;
       for (const m of [10, 5, 4, 3, 2, 1]) if (before > m && S.timeLeft <= m && S.timeLeft > 0) hit = m;
       if (hit) emit('time', { left: hit });
-      if (S.timeLeft <= 0) S.phase = 'ending';
+      if (S.timeLeft <= 0) { S.phase = 'ending'; emit('lastTrick', {}); }
     }
     function setCoach(id) {
       if (id && (taught[id] >= 3 || (shown[id] >= 3 && !(S.coach && S.coach.id === id)))) id = null;
@@ -1058,8 +1076,13 @@
       else if (!outward || S.leg > 0.7 || (S.coach && S.coach.id !== 'extend')) setCoach(S.leg > 0.7 && rampPoint(S.s).y > 1 ? tip : null);
     }
     function finish() {
+      if (S.phase === 'outro') { skipOutro(); return; }
       if (S.phase === 'done') return;
-      S.phase = 'done'; S.coach = null; S.pending = 0;
+      freeze(); S.phase = 'done';
+    }
+    // The result is final here, also for the outro.
+    function freeze() {
+      S.coach = null; S.pending = 0;
       S.score = Math.round(S.score);
       const goldBlocked = modeId === 'ruhm' && S.score >= MEDALS.gold && !rotated; // gold needs a landed spin or flip
       const medal = modeId !== 'ruhm' ? null : S.score >= MEDALS.gold && rotated ? 'gold'
@@ -1067,10 +1090,73 @@
       const newBestScore = S.score > (best.score || 0);
       S.result = {
         score: S.score, maxHeight: S.maxHeight, longestLine: stat.longestLine, airs: stat.airs,
-        cleanLandings: stat.cleanLandings, bails: stat.bails, bestAir: stat.bestAir, medal, goldBlocked,
+        cleanLandings: stat.cleanLandings, bails: stat.bails, bestAir: Object.assign({}, stat.bestAir), medal, goldBlocked,
         newBestHeight: S.maxHeight > (best.height || 0), newBestScore
       };
       emit('finish', { result: S.result });
+    }
+
+    // ---- outro --------------------------------------------------------------
+    // The run is over and the result frozen: an autopilot brings the skater to a stop at the centre of the flat, whatever the keys do.
+    function lock() {
+      freeze();
+      S.phase = 'outro'; S.outro = { t: 0, stage: 'roll' };
+      home = { bailed: S.mode === 'bail', ease: null, still: false };
+      setCue(null); S.pumpWindow = 0; S.lip.pending = null; pass = null; knees = false;
+    }
+    function skipOutro() {
+      if (S.phase !== 'outro') return;
+      S.phase = 'done'; S.alpha = 1; emit('outroEnd', {});
+    }
+    // From here to the centre in `time`: the cubic of a settling turn.
+    function ease(time) { home.ease = { from: S.s, v: S.u, t: 0, T: time }; S.outro.stage = 'stop'; }
+    function stepHome(dt) {
+      const a = Math.abs(S.s), w = sgn(S.s), h = legH(), r = R - h, p = rampPoint(S.s), v = Math.abs(vc), inward = vc * w < 0;
+      const arc = a > FLAT && a < S_VERT, along = b => Math.min(b, FLAT) + clamp(b - FLAT, 0, S_VERT - FLAT) * r / R + Math.max(0, b - S_VERT); // way of the centre of mass
+      const E = 0.5 * v * v + G * (p.y + p.ny * h - h), need = E / Math.max(0.01, along(a)); // the brake that stops at the centre
+      const drag = inward && (S.outro.stage === 'stop' || (need >= T.HOME_BRAKE && need <= T.HOME_HARD));
+      if (!home.ease) {
+        const glide = Math.max(1.4, Math.sqrt(1.2 * a));
+        if (a <= FLAT && drag) ease(2.4 * a / v); // linear would stop with a jerk
+        else if (S.outro.stage === 'roll' && (E < T.HOME_LOW || (a <= FLAT && !inward && v <= T.HOME_TURN && a + 0.15 * v * glide < FLAT + 0.5))) ease(glide);
+      }
+      if (home.ease) {
+        const e = home.ease, u = Math.min(1, (e.t += dt) / e.T);
+        S.s = e.from * (1 - u * u * (3 - 2 * u)) + e.v * e.T * u * (1 - u) * (1 - u);
+        S.u = (1 - u) * (e.v * (1 - 3 * u) - 6 * e.from / e.T * u);
+        if (u >= 1 - 1e-9) { S.s = S.u = S.vz = 0; home.still = true; }
+        vc = S.u * (inArc(Math.abs(S.s)) ? r / R : 1);
+      } else {
+        const top = S_VERT - T.HOME_TOP, th = (top - FLAT) / R;
+        let f = 0;
+        if (drag) { f = need; S.outro.stage = 'stop'; }
+        else if (!inward) f = clamp((E - G * (R - r * Math.cos(th) - h)) / Math.max(0.05, along(top) - along(a)), 0, T.HOME_HARD);
+        const was = vc;
+        vc -= (G * p.ty + sgn(vc) * f) * dt;
+        S.s = clamp(S.s + (was + vc) / 2 * (arc ? R / r : 1) * dt, -S_LIP, S_LIP);
+        if (Math.abs(S.s) >= S_LIP && vc * w > 0) vc = 0; // never over the lip
+        S.u = vc * (arc ? R / r : 1);
+      }
+      if (Math.abs(S.s) > FLAT) S.wall = sgn(S.s);
+      if (Math.abs(vc) > 0.15) S.fakie = vc * face < 0;
+    }
+    function stepOutro() {
+      const o = S.outro, bail = S.mode === 'bail', rt = RT;
+      S.time += rt; o.t += rt;
+      if (bail) S.bail.t += rt; else stepPivot();
+      if (!home.still) stepHome(DT);
+      if (home.still && bail) { startMix(); S.mode = 'ground'; S.fakie = false; emit('recover', {}); }
+      legMax = T.LEG_G;
+      const N = stepLeg(home.still ? 1 : bail ? 0.15 : o.stage === 'stop' ? 0.2 : 0.6, baseLoad(S.s, vc), DT);
+      S.load += (N / G - S.load) * 0.35;
+      S.lean -= S.lean * Math.min(1, DT * T.LEAN_W);
+      S.vz *= Math.exp(-3 * DT); stepLateral(DT);
+      S.hype = Math.max(0, S.hype - 0.012 * rt);
+      setPace(); writePose(DT);
+      if (o.stage !== 'pose' && home.still && o.t >= T.POSE_T - 1e-9) {
+        o.stage = 'pose'; posed = o.t;
+        emit('pose', { medal: S.result.medal, best: modeId === 'hoehe' ? S.result.newBestHeight : S.result.newBestScore, bailed: home.bailed });
+      } else if (o.stage === 'pose' && o.t - posed >= T.POSE_HOLD - 1e-9) skipOutro();
     }
 
     // ---- pose ---------------------------------------------------------------
@@ -1174,6 +1260,7 @@
       const pressed = inp.crouch && !prev.crouch, rt = RT;
       let moved = false; // set down elsewhere, nothing to blend
       keepPose();
+      if (S.phase === 'outro') { stepOutro(); return; }
       if (S.phase === 'ready') {
         if (pressed) { S.phase = 'run'; dropIn(); }
         prev = inp; writePose(DT); return;
@@ -1214,13 +1301,13 @@
       prev = inp;
       if (!scoreRec && best.score > 0 && S.score > best.score) { scoreRec = true; emit('record', { kind: 'score', value: S.score }); }
       if (S.phase === 'ending') {
-        // Out of lives: over once the slide ends. Out of time: ride on to the next landing or for END_T,
-        // but never cut off an air or a coping trick.
+        // The last trick is the one in progress or the next one. A rider who does not leave the ground within END_T is brought
+        // home, but not on the way up to an air.
         endT += rt;
-        const rolling = S.mode === 'ground' || S.mode === 'bail';
-        if (S.lives === 0 ? S.mode === 'ground' : landed || (endT >= T.END_T - 1e-9 && rolling)) finish();
+        const rolling = S.mode === 'bail' || (S.mode === 'ground' && contact().rise < T.MIN_AIR_V);
+        if (resolved || (endT >= T.END_T - 1e-9 && rolling)) lock();
       }
-      landed = false;
+      resolved = false;
     }
 
     writePose(DT); keepPose();
@@ -1237,6 +1324,7 @@
       },
       drainEvents() { const e = events; events = []; return e; },
       finish,
+      skipOutro,
       // Test-only access: place the rider on the ramp, read the CoM energy per unit mass.
       _place(s, v, leg) {
         S.phase = 'run'; S.mode = 'ground'; S.s = s; vc = v; hv = 0; pass = null;

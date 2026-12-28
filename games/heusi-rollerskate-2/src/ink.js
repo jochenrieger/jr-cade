@@ -19,7 +19,7 @@
     const look = {
       uSun: val(new T.Vector3(-.40, .74, .54).normalize()), uTint: val(col(0x74509c)), uDeep: val(col(0x2a1658)), uBlack: val(col(0x0e0a1c)), uRim: val(col(0xffa552)),
       uShadeA: val(col(0x1a1038)), uShadeB: val(col(0x8a5c94)), uHaze: val(col(0xd9806c)), uHazeR: val(new T.Vector2(21, 110)), uKey: val(col(0xfff3df)),
-      uTime: val(0), uHype: val(0), uJump: val(0), uBeat: val(0), uLine: val(6), uDpr: val(1), uRes: val(new T.Vector2(1, 1)),
+      uTime: val(0), uHype: val(0), uJump: val(0), uBeat: val(0), uShut: val(0), uCrowd: val(new T.Vector4()), uWave: val(new T.Vector4(0, 0, 1, 0)), uLine: val(6), uDpr: val(1), uRes: val(new T.Vector2(1, 1)),
     };
     const MRT = 'layout(location=0) out vec4 gColor; layout(location=1) out vec4 gData;\n';
     const VERT = `
@@ -29,6 +29,8 @@ attribute float aH; attribute vec2 aFx;   // hatch coordinate; outline id, dista
 uniform float uTime, uHype, uJump, uBeat, uId;
 #ifdef CROWD
   attribute vec4 life;
+  uniform float uShut;
+  uniform vec4 uCrowd, uWave;   // decks in turn, both together, phase of the jump, extra height; wave front along the path deck, yard, deck, its strength and direction, placards lifted
 #endif
 varying vec3 vCol, vNw, vNv; varying vec2 vUvI; varying float vH, vShade, vZ; flat varying float vId;
 void main(){
@@ -45,10 +47,17 @@ void main(){
   #ifdef USE_INSTANCING
     vId += float(gl_InstanceID % 97) * 3.;
   #endif
-  #ifdef CROWD   // feet stay planted: knees, shoulders and fists bounce with hype, a wave runs along the deck
+  #ifdef CROWD
+  if (life.w < 0.) transformed.y += life.x * 2.65 * uShut;   // the scoreboard folds up
+  else {   // feet stay planted: knees, shoulders and fists bounce with hype, a wave runs along the deck
     float t = uBeat + life.x * 6.28, w = max(0., sin(uTime * 1.6 + transformed.z * .8 + transformed.x * .15));
     transformed.x += sin(t) * (.010 + .02 * uHype) * life.y; transformed.z += life.z * cos(t) * .025 * uHype;
-    transformed.y += life.y * ((.5 + .5 * sin(t)) * (.012 + .035 * uHype) + w * w * w * uHype * .05) + life.z * sin(t) * (.015 + .03 * uHype) + life.w * uJump * (.10 + .16 * life.x) * (.5 - .5 * cos(uTime * 6. + life.x * 2.));
+    transformed.y += life.y * ((.5 + .5 * sin(t)) * (.012 + .035 * uHype) + w * w * w * uHype * .05) + life.z * sin(t) * (.015 + .03 * uHype) ;
+    float deck = transformed.y > 4. ? sign(transformed.x) : 0., deep = -transformed.z - 2.4, own = .5 - .5 * cos(uTime * 6. + life.x * 2.), turns = deck == 0. ? own : max(0., sin(uCrowd.z + life.x * .5) * deck);
+    transformed.y += life.w * uJump * (.10 + .16 * life.x) * (1. + uCrowd.w) * mix(mix(own, turns, uCrowd.x), .5 - .5 * cos(uCrowd.z + life.x * .7), uCrowd.y);
+    float path = deck == 0. ? 4.6 + (transformed.x * uWave.z + (uWave.z > 0. ? 12.2 : -1.7)) * .42 : deck * uWave.z < 0. ? deep : 13.5 - deep, swell = (path - uWave.x) / 1.3;
+    transformed.y += (life.w * .24 + life.z * .22 + life.y * .05) * uWave.y * exp(-swell * swell) + (1. - life.w) * life.z * uWave.w * .16;
+  }
   #endif
   vH = aH; vUvI = uv;
   #include <project_vertex>

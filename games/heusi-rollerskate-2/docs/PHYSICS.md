@@ -325,16 +325,60 @@ Every exit except a hop and a bail begins with a roll-in: the pace starts at `RO
 
 ## Bail and recovery
 
-A bailed air puts the rider at the lip with `BAIL_KEEP` (60%) of the takeoff speed; a bailed coping trick the same share of the banked speed. They slide down the ramp for `BAIL_T` (1.1 s real) with sliding friction `BAIL_MU` (0.06) and no steering, then roll on with the remaining speed, enough to ride back into the air. Penalties are in [SCORING](SCORING.md).
+A bailed air puts the rider at the lip with a share of the takeoff speed; a bailed coping trick with the same share of the banked speed. They slide down the ramp with sliding friction and no steering, then roll on with the remaining speed. Penalties are in [SCORING](SCORING.md).
+
+| | Constant | With Flow assist | `pure`, constants with `_PURE` |
+| --- | --- | --- | --- |
+| Speed kept | `BAIL_KEEP` | 50% | 60% |
+| Sliding friction | `BAIL_MU` | 0.15 | 0.06 |
+| Slide, real | `BAIL_T` | 1.3 s | 1.1 s |
+
+A bail costs momentum. Until the next lip contact Flow assist lifts less:
+
+- A released stroke is lifted to `BAIL_AIR` (1.1 m) at most instead of 1.9 m. A well timed pump adds its own gain on top
+- The automatic stroke earns `BAIL_AUTO` (70%) of its gain and is lifted to the 0.7 m of the push
+- A rider who has not let go of the crouch key since the bail gets no lift for a stroke, only the push
+
+| After a bail from 1 to 4.9 m or from the coping | Next air, real | Heights of the next three airs |
+| --- | --- | --- |
+| No input | 2.2 to 4.2 s | up to 0.7, 0.7, 0.7 m |
+| Crouch held | 2.1 to 2.2 s | 0.7, 1.4, 1.45 m |
+| One timed pump | 2.0 to 2.2 s | 1.3, 2.1, 2.6 m |
+| Timed on both curves | 2.0 to 2.2 s | 1.3, 3.0, 4.0 m |
 
 A rider who has almost stopped on the flat has nothing to pump against. After 0.8 s real below 0.4 m/s, a fresh crouch press drops them in from the lip again. With Flow assist the push gets them rolling by itself.
 
 ## State boundaries
 
-`phase` runs `ready → run → ending → done`. In `ready` the rider waits on the deck, and the first crouch press drops in at `DROP_V` (2 m/s). In `ending` the clock or the lives are used up:
+`phase` runs `ready → run → ending → outro → done`. In `ready` the rider waits on the deck, and the first crouch press drops in at `DROP_V` (2 m/s).
 
-- Out of lives: the run finishes when the last slide ends.
-- Out of time: the rider rides on until the next landing, or for `END_T` (3 s real). An air or coping trick in progress is never cut off. No coping trick starts any more.
+### Last trick and lock
+
+When the clock reaches zero, `lastTrick` is emitted and `ending` begins, with full control and full points for one last trick:
+
+- An air or coping trick in progress is never cut off. From the ground the next air or coping trick counts, a coping trick from below only
+- The run locks at the landing, at the exit from the coping (after a hop at its landing) or at the bail
+- A rider who has not left the ground after `END_T` (3 s real) is locked while rolling, but not on the way up to an air
+
+In Height Hunt the third bail locks at once. At the lock the result is frozen and `finish { result }` is emitted, once per run. Nothing after it changes score, result or records.
+
+`finish()` ends a run without an outro: the same event, then `done`. The shell uses it for Free Skate.
+
+### Outro
+
+`state.outro` is `{ t, stage }`, real seconds since the lock and the stage, and `null` before. An autopilot takes over, on the ramp pace; every input is ignored. It cannot launch or score.
+
+| Stage | What happens |
+| --- | --- |
+| `roll` | The rider rolls down, forwards or fakie. A bailed one stays in `mode` `bail` and slides home |
+| `stop` | The toe stop drags with the force that ends at the centre of the flat, from the place where that takes `HOME_BRAKE` (7 m/s²). On the flat the drag eases out on the cubic of a [settling](#settling) turn. A bailed rider gets up at the end, with `recover` |
+| `pose` | At rest, from `POSE_T` (2 s) after the lock, or once at rest if that is later. Emits `pose { medal, best, bailed }`: `best` is a new best score, in Height Hunt a new best height; `bailed` says that the last trick was a bail |
+
+- A rider too fast to stop in time (over `HOME_HARD`, 14 m/s²) crosses the flat, turns on the other wall below `HOME_TOP` and stops on the way back
+- A rider with little energy (`HOME_LOW`), or slowly on the way out on the flat (`HOME_TURN`), glides to the centre on the same cubic
+- From the lip it takes about 1.5 s, from anywhere at most 3 s
+
+`POSE_HOLD` (2.4 s) after the pose the phase becomes `done` and `outroEnd` is emitted. `skipOutro()` does that at any time of the outro without touching the result, and nothing outside of it.
 
 `mode` is `ground`, `air`, `grind`, `lip` or `bail`. The short pose blend across a mode change affects the published pose only, not the motion state.
 
@@ -375,7 +419,7 @@ Flow assist on:
 | Timed pop and absorb | pay; a mistimed pop costs at most 10 cm, a mistimed absorb nothing |
 | Pop after a perfekt pump | the pump stays `perfekt` |
 | Release inside `cue.zone` / past it | `perfekt` / not `perfekt` |
-| Players with timing errors over 75 s | bronze, silver and gold as in [SCORING](SCORING.md#modes-and-medals) |
+| Players with timing errors over 90 s | bronze, silver and gold as in [SCORING](SCORING.md#modes-and-medals) |
 | Random keys, also on a timed pump | no gold |
 
 Both:
@@ -409,6 +453,11 @@ Both:
 | Alternating open and tucked spins | above airs without rotation |
 | Release time sweep at 7 to 9 m/s | `perfekt` window 120 to 250 ms real |
 | Bail from 1.5 to 3 m, then naive riding | back in the air after 1.5 to 5.5 s real |
+| Bail from 1 to 4.9 m and from an Invert, Flow assist | next air after 1.9 to 2.4 s real when holding or pumping, first pumped air 1 to 1.5 m, second one of both pumps over 2.7 m; without input within 6 s and never higher than with it |
+| The same with `pure` | its own values, unchanged |
+| Outro from 200 states | at rest at the centre within 3 s real, no launch; `lastTrick`, `finish`, `pose`, `outroEnd` once each and in this order |
+| Random keys in the outro, `skipOutro` at every tick | the same result |
+| Clock at zero in an air, a grind, a hop, a bail; the third bail | locks at the landing, the exit, the landing, the bail |
 
 Landings of players who aim for a straight stop and let go with a normally distributed error (standard deviation 80 ms, help `real`, airs of 1 to 4 m, open where the turn fits, otherwise tucked). Every release tick is flown and weighted, so the numbers carry no noise:
 

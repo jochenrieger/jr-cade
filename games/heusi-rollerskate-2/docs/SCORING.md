@@ -68,16 +68,16 @@ Flow (`hype`, 0 to 1) also fades slowly. It drives music and visuals only, never
 
 | Mode | Id | Ends | A bail also costs |
 | --- | --- | --- | --- |
-| 75 Seconds of Fame | `ruhm` | after 75 s (`RUN_TIME`) | 1 s |
+| 90 Seconds of Fame | `ruhm` | after 90 s (`RUN_TIME`) and the last trick | 1 s |
 | Height Hunt | `hoehe` | after 3 bails (`LIVES`) | one try |
 | Free Skate | `frei` | when the player ends it from the pause panel | nothing |
 
-When time is up, the rider rides on until the next landing or for 3 s, and that landing still scores. An air or coping trick in progress is never cut off.
+When time is up, one last trick still scores in full: the one in progress or the next air or coping trick, for which the rider has 3 s to leave the ground. Its landing, exit or bail locks the run ([Last trick and lock](PHYSICS.md#last-trick-and-lock)). In Height Hunt the third bail does. Score, medal and records are final from there; the outro changes nothing.
 
-Medals exist in `ruhm` only: bronze from 8,000, silver (`silber`) from 40,000, gold from 130,000 points. The thresholds follow whole runs of players with normally distributed timing errors, help `real`:
+Medals exist in `ruhm` only: bronze from 10,000, silver (`silber`) from 50,000, gold from 160,000 points. The thresholds follow whole runs of players with normally distributed timing errors, help `real`:
 
 - A beginner (80 ms) who never lets go of the crouch key and taps 180s earns bronze, not silver
-- The same beginner letting go of it in every air mostly earns silver
+- The same beginner letting go of it in every air earns silver in a good half of the runs
 - An intermediate (80 ms) with one timed pump per crossing, 360s and some grinds mostly earns silver, never gold in the test
 - An expert (40 ms) who pumps both curves and mixes tucked spins, flips, grabs, leg tricks and coping tricks mostly earns gold
 - Keys pressed at random never earn gold
@@ -104,4 +104,4 @@ A height record needs at least 5 cm (`RECORD_STEP`) over the saved best, and aga
 
 `src/main.js` stores one object in `localStorage` under `heusi-rollerskate-2:v1`: the best score per mode, the highest air and longest line across all modes, medal counts, the run count, the cleared line card tiers, volumes, mute, landing help, character, last mode, the ids of all tricks ever landed (trick book) and the progress of the coach lessons. Blocked or damaged storage falls back to defaults.
 
-Bests other than the line card are written when the results panel opens. Landed tricks and lesson progress are saved at once. Restarting a run, or leaving `ruhm` or `hoehe` early, discards that run. Ending a `frei` run opens the results and saves it. Nothing is sent over the network.
+Bests other than the line card are written once, when the run locks (`finish`), before the outro. Skipping or leaving the outro loses nothing. Landed tricks and lesson progress are saved at once. Restarting a run, or leaving `ruhm` or `hoehe` early, discards that run. Ending a `frei` run opens the results and saves it. Nothing is sent over the network.

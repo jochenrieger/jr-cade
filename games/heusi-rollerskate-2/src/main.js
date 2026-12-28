@@ -11,7 +11,7 @@ const points=v=>Math.round(num(v)).toLocaleString('en-US');
 const multText=v=>'x'+(num(v)||1);
 
 const MODES={
-  ruhm:{name:'75 Seconds of Fame',note:'75 seconds. Every metre counts.'},
+  ruhm:{name:'90 Seconds of Fame',note:'90 seconds. Every metre counts.'},
   hoehe:{name:'Height Hunt',note:'Three bails. One goal: higher.'},
   frei:{name:'Free Skate',note:'No clock. Just your line.'},
 };
@@ -174,7 +174,7 @@ function start(value){
   persist();return true;
 }
 function toMenu(){
-  beatT=hitstop=0;resultCount=null;
+  beatT=hitstop=0;resultCount=null;clearOutro();
   sim=makeSim();call(render,'Render','reset',sim.state);
   setUi('menu');call(audio,'Audio','update',null,0);if(soundUnlocked)menuMusic();
   $('startBtn').focus({preventScroll:true});
@@ -276,7 +276,7 @@ function resetHud(){
   textCache.clear();coachId='';lifeCount=-1;lastRecord=-99;recordAir=false;coachBox=null;tags=[];crossPump=false;send=false;tucked=false;flipHint=-99;turn={};$('needles').hidden=true;showing={};runShown={};lips=0;runTricks=new Set();copingBest=null;clearTimeout(lineTimer);$('lipLine').hidden=$('lipMeter').hidden=true;$('chase').hidden=true;
   for(const id of ['trickStrip','pumpChips','words','countdown','tags'])$(id).replaceChildren();
   $('timerBox').className='badge';$('coachBubble').hidden=true;
-  resetCard();beatT=hitstop=0;timeRate=1;lastLanded=null;heldLine=null;quiet=false;$('loadHint').hidden=save.runs>=3;
+  clearOutro();resetCard();beatT=hitstop=0;timeRate=1;lastLanded=null;heldLine=null;quiet=false;$('loadHint').hidden=save.runs>=3;
   const lives=sim.state.lives;if(lives!=null)maxLives=lives;
 }
 // A quiet air: from the first turn to the landing only the needle speaks. The rest waits for one composed line.
@@ -328,7 +328,7 @@ function updateHud(dt){
     setText('gTimerLabel','LIVES');
   }else if(s.timeLeft!=null){
     const ending=s.phase==='ending'||s.timeLeft<=0;
-    setText('gTimer',ending?'LAST AIR':String(Math.ceil(s.timeLeft)));setText('gTimerLabel',ending?'BRING IT HOME':'SECONDS');
+    setText('gTimer',ending?'LAST TRICK':String(Math.ceil(s.timeLeft)));setText('gTimerLabel',ending?'BRING IT HOME':'SECONDS');
     toggle('timerBox','text',ending);toggle('timerBox','last',s.timeLeft<=10);
   }else{setText('gTimer',metres(s.maxHeight));setText('gTimerLabel','HIGHEST AIR');toggle('timerBox','text',true);}
 
@@ -673,14 +673,15 @@ function hud(ev){
   const impact=clamp(num(ev.impact),0,1),small=stageW<=700?.85:1;
   if(ev.type==='land'||ev.type==='bail')document.querySelectorAll('#words .height-tag').forEach(el=>el.remove());
   switch(ev.type){
-    case 'dropin':save.runs++;persist();word('DROP IN!','good',.95*small,{slant:-12,time:.65});break;
+    case 'dropin':countRun();persist();word('DROP IN!','good',.95*small,{slant:-12,time:.65});break;
     case 'pump':chip(ev);if(ev.quality==='perfekt')crossPump=true;break;
     case 'takeoff':
-      lips++;
+      lips++;crashed=false;
       $('trickStrip').replaceChildren();send=crossPump&&ev.pop==='perfekt';if(quiet)break;
       if(ev.pop)riderTag(ev.pop==='perfekt'?'PERFECT POP'+(ev.bonus>=.05?' '+speedText(ev.bonus):''):'POP!',ev.pop==='perfekt'?'perfect':'');
       else if(ev.predictedApex>1)word('WHOOSH!','air',.7*small,{plain:true,time:.7});break;
-    case 'apex':if(!quiet)heightTag(ev);break;
+    case 'lastTrick':if(sim.state.mode==='air'&&sim.state.vel.y<=0)coverWanted=true;break; // already past its apex
+    case 'apex':if(sim.state.phase==='ending')coverWanted=true;if(!quiet)heightTag(ev);break;
     case 'trick':{if(quiet||onCoping(sim.state))break;const el=document.createElement('div'),n=document.createElement('small');el.className='trick';el.textContent=ev.name||'';n.textContent='+'+points(ev.points);el.append(n);const strip=$('trickStrip');while(strip.children.length>5)strip.firstElementChild.remove();strip.append(el);break;}
     case 'pivot':riderTag('180','',.55);break;
     case 'flipBlocked':
@@ -701,9 +702,10 @@ function hud(ev){
       else landWord(impact>.6?'WHAM!':impact>.35?'BAM!':'NAILED IT!',impact>.6?'big':'good',(.75+impact*.6)*small);
       flyTotal(ev);break;
     }
-    case 'bail':setQuiet(false);heldLine=null;clearTags();recordAir=send=crossPump=false;lastLanded=null;$('trickStrip').replaceChildren();if(bailFault(ev))riderTag(bailFault(ev),'bail',1.5);word(pick(['OUCH!','SPLAT!']),'big',(1+impact*.4)*small,{time:1.1});break;
+    case 'bail':if(sim.state.phase!=='run')crashed=coverWanted=true;setQuiet(false); // the crash replaces a picture from the apex
+      heldLine=null;clearTags();recordAir=send=crossPump=false;lastLanded=null;$('trickStrip').replaceChildren();if(bailFault(ev))riderTag(bailFault(ev),'bail',1.5);word(pick(['OUCH!','SPLAT!']),'big',(1+impact*.4)*small,{time:1.1});break;
     case 'lipStart':
-      lips++;clearPops();show('lipLine',false);if(ev.perfect)nameFlash();break;
+      lips++;crashed=false;clearPops();show('lipLine',false);if(ev.perfect)nameFlash();break;
     case 'lipVariant':$('lipName').animate([{scale:1.18},{scale:1}],{duration:180,easing:'ease-out'});if(ev.bonus>0||ev.perfect&&sim.state.lip.kind==='stall'&&ev.trick!=='rocknroll')nameFlash();break;
     case 'lipEnd':lipLine(ev);break;
     case 'record':
@@ -713,7 +715,8 @@ function hud(ev){
       break;
     case 'mult':$('gMult').animate([{scale:1},{scale:1.6},{scale:.9},{scale:1}],{duration:150,easing:'ease-out'});break;
     case 'time':if(ev.left<=5&&ev.left>0){const b=document.createElement('b');b.textContent=ev.left;$('countdown').replaceChildren(b);setTimeout(()=>b.remove(),950);call(audio,'Audio','ui','tick');}break;
-    case 'finish':resultTimer=.7;break;
+    case 'finish':commitResult(ev.result);if(sim.state.phase==='outro')beginOutro(ev.result);else resultTimer=.7;break;
+    case 'pose':if(outro){outro.poseAt=outro.t;if(!cover)outro.shotAt=outro.t+OUTRO.SHOT;tellOutro('pose');}break;
   }
 }
 function dispatch(ev){
@@ -735,33 +738,143 @@ function retryNotes(result,previous){
   if(mode==='hoehe'&&previous.height-num(result.maxHeight)>=.05)notes.push(`${metres(previous.height-result.maxHeight)} below your best air`);
   return notes;
 }
-function showResults(result){
-  if(ui==='results')return;
-  const previous={score:save.score[mode],height:save.height};
-  const newScore=result.score>save.score[mode],newHeight=result.maxHeight>save.height,newLine=result.longestLine>save.line,stamps=[];
+// Bests are written once per run, at the moment the score locks.
+let committed=null,counted=false;
+function countRun(){if(!counted){counted=true;save.runs++;}} // the run's number is the issue number everywhere
+function commitResult(result){
+  if(committed)return committed;
+  countRun();
+  const previous={score:save.score[mode],height:save.height},stamps=[];
+  const newScore=result.score>save.score[mode],newHeight=result.maxHeight>save.height;
   if(newScore){save.score[mode]=Math.round(result.score);stamps.push('NEW SCORE RECORD');}
   if(newHeight){save.height=result.maxHeight;stamps.push('NEW HEIGHT RECORD');}
-  if(newLine)save.line=result.longestLine;
+  if(result.longestLine>save.line)save.line=result.longestLine;
   if(MEDALS.includes(result.medal))save.medals[result.medal]++;
   persist();
+  return committed={newScore,newHeight,stamps,notes:retryNotes(result,previous)};
+}
+const mainValue=result=>num(mode==='hoehe'?result.maxHeight:result.score),mainText=v=>mode==='hoehe'?metres(v):points(v);
+function showResults(result){
+  if(ui==='results')return;
+  const {newScore,newHeight,stamps,notes}=commitResult(result),told=!!(outro&&outro.count);
+  if(told)endCount();
   $('resIssue').textContent=save.runs;
   $('resMode').textContent=MODES[mode].name.toUpperCase();
   const headline=newHeight?'HIGHER THAN EVER':newScore?'NEW PERSONAL BEST':result.cleanLandings>=5?'STRONG RUN':'ONE MORE';
   $('resTitle').textContent=headline+(save.playerName?', '+save.playerName:'')+(headline==='ONE MORE'?'?':'!');
-  $('resScore').textContent='0';resultCount={t:0,to:num(result.score)};
+  $('resScore').textContent=mainText(told?mainValue(result):0);resultCount=told?null:{t:0,to:mainValue(result)};
+  $('resScoreLabel').textContent=mode==='hoehe'?'HIGHEST AIR · '+points(result.score)+' PTS':'SCORE';
   $('resMedal').hidden=!result.medal;$('resMedal').className=result.medal||'';$('resMedal').textContent=(MEDAL_NAMES[result.medal]||'').toUpperCase();
   $('resStamps').replaceChildren(...stamps.map(t=>{const s=document.createElement('span');s.textContent=t;return s;}));
   const air=result.bestAir,tricks=air&&(Array.isArray(air.tricks)?air.tricks.map(t=>typeof t==='string'?t:t&&t.name).filter(Boolean).join(' '):air.tricks);
   $('resAir').textContent=air&&air.height>0?metres(air.height)+(tricks?' · '+tricks:''):metres(result.maxHeight);
   $('resLine').textContent=points(result.longestLine);$('resClean').textContent=points(result.cleanLandings)+(result.airs!=null?' / '+points(result.airs):'');$('resBails').textContent=points(result.bails);
   $('resTricks').textContent=runTricks.size;$('resCoping').textContent=copingBest?copingBest.text:'–';$('resBook').textContent=bookCount();
-  $('resNote').replaceChildren(...retryNotes(result,previous).map(t=>{const s=document.createElement('span');s.textContent=t;return s;}));
+  $('resNote').replaceChildren(...notes.map(t=>{const s=document.createElement('span');s.textContent=t;return s;}));
   if(card.cleared)$('resStamps').prepend(Object.assign(document.createElement('span'),{className:'big',textContent:TIERS[card.tier].name.toUpperCase()+' CARD CLEARED!'}));
   const missing=card.done.filter(v=>!v).length,tierName=TIERS[card.tier].name.toUpperCase();
   $('rcTier').textContent='LINE CARD · '+tierName;fillGoals('rcGoals');
   $('rcNote').textContent=missing?`${missing} goal${missing>1?'s':''} short of ${tierName}`:card.tier<TIERS.length-1&&card.cleared?'Next up: '+TIERS[card.tier+1].name.toUpperCase():'All goals done';
-  if(result.medal)setTimeout(()=>{if(ui==='results')call(audio,'Audio','ui','medal');},950);
+  if(result.medal&&!told)setTimeout(()=>{if(ui==='results')call(audio,'Audio','ui','medal');},950);
+  $('resCover').hidden=$('saveCover').hidden=!cover;
   setUi('results');
+  if(outro)riseResults(told);
+}
+
+/* ---------- Outro: the crowd prints the cover, the score counts up, the results grow out of both ---------- */
+const OUTRO={SHOT:.45,DEAF:.6,COUNT_AT:.4,COUNT:1.2,CALM:2},COVER_W=720,COVER_H=900,COVER_TOP=214; // the title band sits above the picture
+let outro=null,cover=null,coverWanted=false,crashed=false; // cover: a 2D canvas, drawn right after a render of the same frame
+const FLIGHTS=[['tallyScore','resScore'],['tallyMedal','resMedal'],['coverPanel','coverSlot']];
+function clearOutro(){
+  if(render&&typeof render.outro==='function')call(render,'Render','outro',null);
+  outro=cover=committed=null;coverWanted=crashed=counted=false;document.body.classList.remove('outro','posed');
+  $('outro').hidden=$('tally').hidden=$('coverPanel').hidden=$('resCover').hidden=true;$('outro').className='';
+  for(const [from,to] of FLIGHTS){for(const a of $(from).getAnimations())a.cancel();$(to).style.visibility='';}
+  for(const id of ['coverPanel','coverSlot','tallyMedal','tallyStamps'])$(id).replaceChildren();
+}
+function tellOutro(stage){
+  if(render&&typeof render.outro==='function')call(render,'Render','outro',{stage,medal:outro.result.medal||null,best:outro.best,bailed:crashed,mode,issue:save.runs});
+}
+function beginOutro(result){
+  const {newScore,newHeight}=committed;
+  outro={t:0,result,best:mode==='hoehe'?newHeight:newScore,poseAt:null,count:null,slapped:false};
+  clearInput();document.body.classList.add('outro');$('outro').hidden=false;$('outro').classList.toggle('calm',calm.matches);
+  tellOutro('lock');
+  if(calm.matches){if(!cover)coverWanted=true;startCount();endCount();}
+}
+// Players press the pump right after a landing: the first moment after the lock skips nothing.
+function skipOutro(){if(outro&&outro.t>=OUTRO.DEAF&&ui==='playing'&&sim.state.phase==='outro')call(sim,'Sim','skipOutro');}
+function updateOutro(dt){
+  outro.t+=dt;
+  if(outro.shotAt&&!cover&&outro.t>=outro.shotAt){outro.shotAt=0;coverWanted=true;} // fists are up: the next rendered frame is the cover
+  if(cover&&!outro.slapped){outro.slapped=true;letterCover();$('coverPanel').replaceChildren(cover);$('coverPanel').hidden=false;if(!calm.matches)call(audio,'Audio','ui','stamp');}
+  if(outro.poseAt!=null&&!outro.count&&outro.t>=outro.poseAt+OUTRO.COUNT_AT)startCount();
+  if(outro.count&&!outro.count.done)stepCount(dt);
+  if(calm.matches&&outro.t>=OUTRO.CALM)skipOutro();
+}
+function startCount(){
+  const to=mainValue(outro.result);outro.count={t:0,to,medal:-1,done:false};
+  document.body.classList.add('posed');$('tally').hidden=false;$('tallyNote').textContent='';
+  $('tallyLabel').textContent=mode==='hoehe'?'HIGHEST AIR':'SCORE';$('tallyScore').textContent=mainText(0);
+  if(!to)endCount();
+}
+function stepCount(dt){
+  const c=outro.count,table=RS2.Sim.MEDALS||{},won=MEDALS.indexOf(outro.result.medal);c.t+=dt;
+  const k=clamp(c.t/OUTRO.COUNT,0,1),value=c.to*(1-(1-k)**2);$('tallyScore').textContent=mainText(value);
+  while(c.medal<won&&(k===1||value>=num(table[MEDALS[c.medal+1]])))stampMedal(++c.medal,won);
+  if(k===1)endCount();
+}
+function stampMedal(i,won){
+  const el=document.createElement('b');el.className=MEDALS[i];el.textContent=MEDAL_NAMES[MEDALS[i]].toUpperCase();el.style.rotate=[-14,-3,0][i-won+2]+'deg';
+  $('tallyMedal').append(el);call(audio,'Audio','ui',i===won?'medal':'stamp');
+}
+function endCount(){
+  const c=outro.count,result=outro.result,bronze=num((RS2.Sim.MEDALS||{}).bronze);if(c.done)return;c.done=true;
+  $('tallyScore').textContent=c.to?mainText(c.to):'ONE MORE?';if(!c.to)$('tallyLabel').textContent='';
+  if(result.medal&&c.medal<MEDALS.indexOf(result.medal)){$('tallyMedal').replaceChildren();const i=MEDALS.indexOf(result.medal);stampMedal(i,i);}
+  $('tallyNote').textContent=result.goldBlocked?'Gold needs a landed spin or flip':mode==='ruhm'&&!result.medal&&c.to?points(bronze-result.score)+' short of Bronze':'';
+  if(c.to)$('tallyStamps').replaceChildren(...committed.stamps.map(t=>Object.assign(document.createElement('span'),{textContent:t})));
+}
+// The page comes up from below while score, medal and cover fly to their places on it.
+function riseResults(told){
+  document.body.classList.remove('outro','posed');
+  const panel=$('results').querySelector('.comic-panel'),settle=()=>{$('outro').hidden=true;if(cover)$('coverSlot').replaceChildren(cover);for(const [,to] of FLIGHTS)$(to).style.visibility='';};
+  panel.classList.toggle('risen',told||!!cover);
+  const flights=calm.matches?[]:FLIGHTS.map(([from,to])=>[$(from),$(to)]).filter(([a,b])=>a.offsetWidth&&b.offsetWidth&&(a.id==='coverPanel'||told&&(a.id!=='tallyScore'||outro.count.to)));
+  if(!flights.length){settle();return;}
+  $('outro').classList.add('fly');
+  const mid=el=>{const q=el.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2];};
+  const moves=flights.map(([a,b])=>{const [ax,ay]=mid(a),[bx,by]=mid(b);return [a,b,`translate(${bx-ax}px,${by-ay}px) scale(${b.offsetHeight/a.offsetHeight})`];});
+  $('results').animate([{background:'#0e0a1c00'},{}],{duration:300});
+  panel.animate([{transform:'translateY(100vh)'},{transform:'none'}],{duration:480,easing:'cubic-bezier(.2,.9,.3,1)'});
+  let last;for(const [a,b,to] of moves){b.style.visibility='hidden';last=a.animate([{transform:'none'},{transform:to}],{duration:520,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});}
+  last.onfinish=settle;
+}
+function takeCover(){
+  coverWanted=false;
+  if(outro)outro.tried=true;
+  try{
+    const world=$('world'),k=world.width/stageW,at=riderPoint(0),h=outro&&!crashed?Math.min(stageH*.72,stageW*.95):Math.min(stageH*.5,stageW*.62),w=h*COVER_W/(COVER_H-COVER_TOP);
+    const x=clamp(at.x-w/2,0,Math.max(0,stageW-w)),y=clamp(at.y-h*.5,0,Math.max(0,stageH-h));
+    if(!cover){cover=document.createElement('canvas');cover.width=COVER_W;cover.height=COVER_H;cover.setAttribute('role','img');}
+    cover.getContext('2d').drawImage(world,x*k,y*k,w*k,h*k,0,COVER_TOP,COVER_W,COVER_H-COVER_TOP);
+  }catch(error){warnOnce('Cover',error);}
+}
+function letterCover(){
+  const g=cover.getContext('2d'),W=COVER_W,H=COVER_H,INK='#0e0a1c',PAPER='#f6efdf',name=(save.playerName||'YOUR RUN').toUpperCase();
+  cover.issue=save.runs;cover.setAttribute('aria-label',`Cover of issue ${cover.issue}: ${name}${crashed?', OUCH!':''}`);
+  const burst=(x,y,R,n,fill)=>{g.beginPath();for(let i=0;i<n*2;i++){const a=i*Math.PI/n,q=i%2?R*.72:R;g.lineTo(x+Math.cos(a)*q*1.25,y+Math.sin(a)*q);}g.closePath();g.fillStyle=fill;g.fill();g.lineWidth=9;g.strokeStyle=INK;g.stroke();};
+  const text=(t,x,y,size,max,fill,turn=0,align='left')=>{
+    g.save();g.translate(x,y);g.rotate(turn);g.textAlign=align;g.lineJoin='round';g.font=size+'px Anton,Impact,sans-serif';
+    const fit=Math.min(1,max/g.measureText(t).width);g.scale(fit,fit);g.lineWidth=size*.2;g.strokeStyle=INK;g.strokeText(t,0,0);g.fillStyle=fill;g.fillText(t,0,0);g.restore();
+  };
+  g.fillStyle='#e8315f';for(let row=0,y=H-250;y<H+10;y+=13,row++)for(let x=row%2*6.5;x<W+10;x+=13){g.beginPath();g.arc(x,y,(y-H+250)/250*9.5,0,7);g.fill();}
+  g.fillStyle='#f6b64a';g.fillRect(0,0,W,COVER_TOP);g.fillStyle=INK;g.fillRect(0,COVER_TOP-8,W,8);
+  text('HEUSI',42,120,98,300,'#e8315f');text('ROLLERSKATE 2',42,192,62,430,PAPER);
+  burst(598,122,76,11,'#c3ea2c');text('ISSUE',598,96,24,90,PAPER,.08,'center');text('#'+cover.issue,598,154,56,110,PAPER,.08,'center');
+  if(crashed){burst(526,340,116,10,'#f6b64a');text('OUCH!',526,378,102,226,'#e8315f',-.14,'center');}
+  text(name,42,H-54,150,W-84,PAPER,-.02);
+  g.strokeStyle=PAPER;g.lineWidth=36;g.strokeRect(0,0,W,H);g.strokeStyle=INK;g.lineWidth=8;g.strokeRect(20,20,W-40,H-40);g.lineWidth=12;g.strokeRect(0,0,W,H);
 }
 
 /* ---------- Loop ---------- */
@@ -776,9 +889,8 @@ function resize(){
     call(render,'Render','setTitle',{x:box.left+box.width/2,y:box.top+box.height/2,height:Math.min(box.height,box.width*1.35)});
   }
 }
-function savePhoto(){
-  photoWanted=false;
-  try{$('world').toBlob(blob=>{if(!blob)return;const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='heusi-rollerskate-2.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);},'image/png');}catch(error){warnOnce('Photo',error);}
+function savePicture(canvas,name){
+  try{canvas.toBlob(blob=>{if(!blob)return;const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);},'image/png');}catch(error){warnOnce('Photo',error);}
 }
 function frame(now){
   requestAnimationFrame(frame);
@@ -788,13 +900,16 @@ function frame(now){
   if(ui==='playing'){
     const held=Math.min(hitstop,dt),free=dt-held;hitstop-=held;frozen=free<=0&&held>0; // the rest of the frame still moves
     if(free>0)stepSim(free*(timeRate=timeScale(free)));
-    if(sim.state.phase==='done'&&sim.state.result){if(resultTimer<=0)resultTimer=.7;resultTimer-=dt;if(resultTimer<=0)showResults(sim.state.result);}
+    if(sim.state.phase==='done'&&outro){if(cover||outro.tried)showResults(outro.result);else coverWanted=true;} // skipped before any picture: this frame is the cover
+    else if(sim.state.phase==='done'&&sim.state.result){if(resultTimer<=0)resultTimer=.7;resultTimer-=dt;if(resultTimer<=0)showResults(sim.state.result);}
   }
   const paused=ui==='paused'||(ui==='menu'&&calm.matches);
   call(render,'Render','frame',sim.state,paused?0:dt,frozen);
-  if(photoWanted)savePhoto();
+  if(photoWanted){photoWanted=false;savePicture($('world'),'heusi-rollerskate-2');}
+  if(coverWanted&&ui==='playing')takeCover();
+  if(outro&&ui==='playing'){try{updateOutro(dt);}catch(error){warnOnce('Outro',error);}}
   if(ui==='playing'){try{updateHud(dt);}catch(error){warnOnce('HUD',error);}}
-  if(resultCount&&ui==='results'){resultCount.t+=dt;const k=clamp(resultCount.t/.9,0,1);$('resScore').textContent=points(resultCount.to*(1-Math.pow(1-k,3)));if(k===1)resultCount=null;}
+  if(resultCount&&ui==='results'){resultCount.t+=dt;const k=clamp(resultCount.t/.9,0,1);$('resScore').textContent=mainText(resultCount.to*(1-Math.pow(1-k,3)));if(k===1)resultCount=null;}
   call(audio,'Audio','update',ui==='playing'?sim.state:null,dt);
 }
 
@@ -811,6 +926,7 @@ addEventListener('keydown',e=>{
     if(first&&(e.shiftKey?at===first||at===$(panel):at===end)){e.preventDefault();(e.shiftKey?end:first).focus();}
     return;
   }
+  if(ui==='playing'&&outro&&['Enter','NumpadEnter','Space'].includes(e.code)){e.preventDefault();if(!e.repeat)skipOutro();return;} // a held key only repeats
   if(ui==='playing'&&KEYS[e.code]){e.preventDefault();if(!e.repeat){heldKeys.add(e.code);tap(KEYS[e.code]);}return;}
   if(e.repeat)return;
   if(e.code==='Escape'){if(ui==='playing'||ui==='paused'||returnPanel){e.preventDefault();togglePause();}return;}
@@ -849,6 +965,8 @@ for(const b of document.querySelectorAll('.book-open'))b.onclick=openBook;
 $('hallBtn').onclick=()=>{renderBests();openPanel('bests');};
 for(const id of ['closeHelp','closeHelpTop','closeSettings','closeBests','closeBook'])$(id).onclick=closePanel;
 $('soundEnabled').onchange=toggleMute;$('muteBtn').onclick=toggleMute;
+$('stage').addEventListener('pointerdown',e=>{if(outro&&!e.target.closest('button,a'))skipOutro();});
+$('saveCover').onclick=()=>{if(cover)savePicture(cover,'heusi-rollerskate-2-issue-'+cover.issue);};
 $('photoBtn').onclick=()=>{photoWanted=true;};
 $('musicVol').value=Math.round(save.music*100);$('fxVol').value=Math.round(save.fx*100);for(const el of document.querySelectorAll('[name=landingHelp]')){el.checked=el.value===save.help;el.onchange=()=>{save.help=el.value;persist();};}
 $('musicVol').oninput=e=>{save.music=e.target.value/100;applySound();persist();};

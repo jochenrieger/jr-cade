@@ -6,9 +6,11 @@ Comic, cel-shaded vert on quad roller skates at the Heusenstamm skatepark, home 
 
 Pick the skater in the black cap or the pink helmet. Both ride with the same physics. Enter an optional name for the crowd to cheer, choose a mode and press **Enter** or **Start Run**.
 
-- **75 Seconds of Fame** (`ruhm`): score against the clock, with bronze, silver and gold medals. A last air still counts after the buzzer.
+- **90 Seconds of Fame** (`ruhm`): score against the clock, with bronze, silver and gold medals. A last trick still counts after the buzzer.
 - **Height Hunt** (`hoehe`): no clock, three bails, one goal: higher.
 - **Free Skate** (`frei`): no clock, no limit.
+
+When the clock or the bails run out, the score locks and the skater rolls home to a pose while the last trick is printed as the cover of your issue. The score counts up, the medal is stamped on, and the results page grows out of both; the cover can be saved as a picture.
 
 Hold **Space** to crouch and release it to extend; the first press drops in, and in the air Space tucks, which turns faster. On the ramp a fresh **Left / Right** press is a 180 and **Up / Down** carve. In the air Left / Right spin and a fresh Up / Down press flips on airs above 1.5 m: hold to turn, let go to stop. A needle beside the skater shows where the turn would stop.
 

@@ -157,11 +157,11 @@ function turnTo(height, key, target, tuck, opts) {
     const k = Math.floor(t * 7);
     return { crouch: k % 3 === 0 || naive(S).crouch, left: k % 11 < 3, up: k % 13 < 2, down: k % 17 === 4, grab: k % 19 === 5, legs: k % 23 > 19, grind: k % 5 < 3, plant: k % 7 === 5, brake: k % 41 === 7 };
   };
-  const one = run(script, 80, { mode: 'ruhm' }), two = run(script, 80, { mode: 'ruhm' });
+  const one = run(script, 100, { mode: 'ruhm' }), two = run(script, 100, { mode: 'ruhm' });
   check('determinism: identical state', JSON.stringify(one.S) === JSON.stringify(two.S) && JSON.stringify(one.events) === JSON.stringify(two.events), one.events.length + ' events');
-  const q = run(naive, 100, { mode: 'ruhm' }), fin = q.events.filter(e => e.type === 'finish');
+  const q = run(naive, 120, { mode: 'ruhm' }), fin = q.events.filter(e => e.type === 'finish');
   check('ruhm: naive run finishes', q.S.phase === 'done' && fin.length === 1 && Number.isFinite(q.S.score) && q.S.score > 0, `${q.S.score} points, medal ${q.S.result && q.S.result.medal}, ${q.S.time.toFixed(1)} s`);
-  const e = run(expert(x.up, x.lead, x.down), 100, { mode: 'ruhm' });
+  const e = run(expert(x.up, x.lead, x.down), 120, { mode: 'ruhm' });
   check('ruhm: expert beats naive', e.S.score > q.S.score, `${e.S.score} points, medal ${e.S.result.medal}`);
 
   // never letting go of the grab: every air over 1 m ends in a bail
@@ -187,7 +187,7 @@ function turnTo(height, key, target, tuck, opts) {
 
 // 8 balance and feedback rules
 {
-  const ex = expert(x.up, x.lead, x.down), ruhm = (f, o) => run(f, 100, Object.assign({ mode: 'ruhm', assist: true }, o));
+  const ex = expert(x.up, x.lead, x.down), ruhm = (f, o) => run(f, 120, Object.assign({ mode: 'ruhm', assist: true }, o));
   // spinning expert: open spins alternate with tucked ones
   let airs = 0, was = '';
   const count = S => { if (S.mode === 'air' && was !== 'air') airs++; was = S.mode; };
@@ -295,8 +295,10 @@ function turnTo(height, key, target, tuck, opts) {
 
   const ends = [];
   for (const f of [naive, ex, passive]) {
-    const r = ruhm(f, { assist: f !== passive }), L = r.events[r.events.length - 2];
-    ends.push({ over: r.S.time - 75, ok: r.S.phase === 'done' && (r.S.time - 75 > 2.95 || L.type === 'land' || r.events.slice(-4).some(e => e.type === 'land')) });
+    let zero = null, locked = null;
+    const r = ruhm(S => { if (zero === null && S.phase === 'ending') zero = S.time; if (locked === null && S.phase === 'outro') locked = S.time; return f(S); }, { assist: f !== passive });
+    const over = locked - zero, i = r.events.findIndex(e => e.type === 'finish'), last = r.events.slice(0, i).reverse().find(e => ['land', 'lastTrick'].includes(e.type));
+    ends.push({ over, ok: r.S.phase === 'done' && Math.abs(zero - 90) < 0.02 && (over > 2.95 || last.type === 'land') });
   }
   check('ending: rides on to a landing or for 3 s', ends.every(e => e.ok && e.over < 5.2), ends.map(e => e.over.toFixed(2) + ' s').join(' '));
 }
@@ -322,7 +324,7 @@ function turnTo(height, key, target, tuck, opts) {
     sim._place(-S_LIP, 6, 1);
     let i = 0;
     for (; i < 2000 && !(S.mode === 'ground' && S.s >= S_VERT); i++) sim.step(1 / 480, {});
-    return { t: i / 480, clock: 75 - S.timeLeft, time: S.time };
+    return { t: i / 480, clock: Sim.TUNING.RUN_TIME - S.timeLeft, time: S.time };
   };
   const fast = cross();
   Sim.TUNING.PACE = 1;
@@ -453,13 +455,13 @@ function turnTo(height, key, target, tuck, opts) {
     ['one timed pump, spins', () => timed({ spin: true }), true, [2.6, 3.2]],
     ['two pumps, pop, absorb', () => timed({ fall: true, pop: true, absorb: true }), true, [3.8, 4.5]],
     ['expert with spins', () => timed({ fall: true, pop: true, absorb: true, spin: true }), true, [3.8, 4.5]],
-    ['mashing every key', masher, true, [1.2, 1.8]],
-    ['held into the ground', flipper, true, [1.2, 1.8]],
+    ['mashing every key', masher, true, [0.9, 1.8]],
+    ['held into the ground', flipper, true, [0.9, 1.8]],
     ['pure: no input', () => passive, false, [0, 0]],
     ['pure: flat crouch', () => naive, false, [1, 2.4]],
     ['pure: best expert', () => expert(x.up, x.lead, x.down), false, [2.8, 5]]
   ].map(([name, make, assist, range]) => {
-    const r = run(make(), 100, { mode: 'ruhm', assist }), last = r.airs.slice(-16);
+    const r = run(make(), 120, { mode: 'ruhm', assist }), last = r.airs.slice(-16);
     const settled = last.reduce((a, b) => a + b, 0) / (last.length || 1), grade = {};
     for (const e of r.events) if (e.type === 'pump') grade[e.quality] = (grade[e.quality] || 0) + 1;
     return { name, r, settled, range, grade, top: Math.max(0, ...r.airs), score: r.S.score, medal: r.S.result.medal };
@@ -530,7 +532,7 @@ function turnTo(height, key, target, tuck, opts) {
   check('assist: no timing gets past 5 m', peak > 4.3 && peak <= 5.01, m(peak));
 
   const script = (S, t) => { const k = Math.floor(t * 9); return { crouch: k % 3 < 2, left: k % 11 < 3, right: k % 23 === 9, up: k % 13 < 2, down: k % 17 === 4, grab: k % 19 === 5, legs: k % 23 > 19, grind: k % 5 < 2, plant: k % 7 === 5, brake: k % 41 === 7 }; };
-  const a1 = run(script, 80, { mode: 'ruhm', assist: true }), a2 = run(script, 80, { mode: 'ruhm', assist: true });
+  const a1 = run(script, 100, { mode: 'ruhm', assist: true }), a2 = run(script, 100, { mode: 'ruhm', assist: true });
   check('determinism: assisted run', JSON.stringify(a1.S) === JSON.stringify(a2.S) && JSON.stringify(a1.events) === JSON.stringify(a2.events) && ['pivot', 'lipEnd'].every(t => a1.events.some(e => e.type === t)), a1.events.length + ' events');
   check('pose: assisted run is orthonormal, no jumps', a1.orientation < 1e-6 && a1.jump < 0.4, 'max step ' + a1.jump.toFixed(3) + ' m');
 }
@@ -796,7 +798,7 @@ function turnTo(height, key, target, tuck, opts) {
     const o = { crouch: S.mode === 'ground' && (Math.abs(S.s) <= FLAT || (S.s * S.u > 0 && S.cue.release !== null && f < S.cue.release)) };
     if (act.key && l < 0.06) o[act.key] = true;
     return o;
-  }, 100, Object.assign({ mode: 'ruhm', assist: true }, opts));
+  }, 120, Object.assign({ mode: 'ruhm', assist: true }, opts));
   const lines = { air: {}, grind: { key: 'grind' }, stall: { key: 'grind', tap: true }, plant: { key: 'plant' }, 'Death Drop': { key: 'plant', up: true } };
   const tops = {};
   for (const n in lines) { // lip speed of the last ten walls, as height
@@ -829,7 +831,7 @@ function turnTo(height, key, target, tuck, opts) {
     if (S.mode !== 'ground') return {};
     const crouch = rise ? (at !== null && f < at) || (f > 0.4 && l > 0.05 && l < 0.21) : a <= FLAT || a > S_VERT || (at !== null && 1 - f < at);
     return { crouch, up: wall % 2 === 0 && l < 0.2, plant: wall % 2 === 1 && l < 0.1 };
-  }, 100, { mode: 'ruhm', assist: true });
+  }, 120, { mode: 'ruhm', assist: true });
   check('score: regrinding pays less than a mixed line or a spin expert', !mixed.S.result.bails && farm.score < mixed.S.score / 3 && farm.score < 150000, `${farm.score} vs ${mixed.S.score}`);
   check('line: tricks pay more than plain airs, a single one stays below gold', tops['Death Drop'].r.S.score > tops.air.r.S.score && Object.values(tops).every(v => v.r.S.result.medal !== 'gold'), Object.entries(tops).map(([n, v]) => `${n} ${v.r.S.score}`).join(', '));
   const hints = r => r.events.filter(e => e.type === 'coach' && ['grind', 'arrows', 'plant'].includes(e.id)).map(e => e.id).join(' ');
@@ -1151,9 +1153,9 @@ function noisyPlayers() {
 
   // frame rates: the same keys on the same 1/30 s give the same ticks
   const keysAt = k => ({ crouch: k % 60 < 34, left: k % 47 < 9, up: k % 71 < 7, grab: k % 53 > 45, grind: k % 90 > 60, legs: k % 131 > 118, plant: k % 97 > 90 });
-  const ridden = hz => { const sim = Sim.create({ mode: 'ruhm' }), ev = []; for (let k = 0; k < 2700; k++) for (let i = 0; i < hz / 30; i++) { sim.step(1 / hz, keysAt(k)); ev.push(...sim.drainEvents()); } return JSON.stringify([ev, Object.assign({}, sim.state, { alpha: 0 })]); };
+  const ridden = hz => { const sim = Sim.create({ mode: 'ruhm' }), ev = []; for (let k = 0; k < 3000; k++) for (let i = 0; i < hz / 30; i++) { sim.step(1 / hz, keysAt(k)); ev.push(...sim.drainEvents()); } return JSON.stringify([ev, Object.assign({}, sim.state, { alpha: 0 })]); };
   const rides = [30, 60, 120].map(ridden);
-  check('determinism: 30, 60 and 120 Hz play the same run', rides[0] === rides[1] && rides[1] === rides[2] && JSON.parse(rides[0])[0].filter(e => e.type === 'takeoff').length > 5);
+  check('determinism: 30, 60 and 120 Hz play the same run', rides[0] === rides[1] && rides[1] === rides[2] && JSON.parse(rides[0])[0].filter(e => e.type === 'takeoff').length > 5 && JSON.parse(rides[0])[1].phase === 'done');
 
   // state.prev and state.alpha
   const fresh = Sim.create({}).state, sim = Sim.create({ mode: 'frei' }), S = sim.state, pose = () => JSON.stringify({ pos: S.pos, n: S.n, fwd: S.fwd, yaw: S.yaw, pitch: S.pitch, com: S.com });
@@ -1172,12 +1174,116 @@ function noisyPlayers() {
     `alpha ${half.toFixed(2)}, largest step at 60 Hz ${big.toFixed(2)} m`);
 }
 
-// 13 contract
+// 13 a bail costs momentum: the way back into the air after one bail, by riding style
+{
+  const inside = S => { const f = (Math.abs(S.s) - FLAT) / (S_VERT - FLAT); return S.s * S.u > 0 ? f : 1 - f; };
+  const pump = both => S => S.mode === 'ground' ? { crouch: Math.abs(S.s) <= FLAT || (S.cue.release !== null && (S.s * S.u > 0 || both) && inside(S) < S.cue.release) } : {};
+  const styles = { idle: passive, hold: () => ({ crouch: true }), one: pump(false), both: pump(true) };
+  const after = (h, help, style) => { // h: height of the air that bails, 0 for an Invert held too long
+    const sim = Sim.create({ mode: 'frei', help }), S = sim.state, airs = [];
+    sim._place(S_LIP - 1e-6, h ? Math.sqrt(2 * G * h) : 6, 1);
+    let at = null, roll = 0;
+    while (airs.length < 3 && S.time < 14) {
+      step1(sim, at !== null ? styles[style](S) : h ? { grab: S.mode === 'air' } : { plant: true });
+      for (const e of sim.drainEvents()) {
+        if (e.type === 'bail') at = S.time;
+        if (e.type === 'recover') roll = Math.abs(S.u);
+        if (e.type === 'takeoff' && at !== null) airs.push({ t: S.time - at, h: e.predictedApex });
+      }
+    }
+    return { airs, roll };
+  };
+  const heights = [0, 1.05, 1.5, 2, 2.5, 3, 3.5, 4, 4.9], lines = [];
+  const all = ['easy', 'real'].flatMap(help => heights.map(h => Object.fromEntries(Object.keys(styles).map(k => [k, after(h, help, k)]))));
+  const span = f => { const v = all.flatMap(f); return [Math.min(...v), Math.max(...v)]; }, text = q => q.map(v => v.toFixed(2)).join(' to '), within = (q, a, b) => q[0] >= a && q[1] <= b;
+  const roll = span(q => q.hold.roll), next = span(q => [q.hold, q.one, q.both].map(v => v.airs[0].t)), first = span(q => [q.one, q.both].map(v => v.airs[0].h)), second = span(q => q.both.airs[1].h), idle = span(q => q.idle.airs[0].t);
+  check('bail: next air 1.9 to 2.4 s after it for holders and pumpers', within(next, 1.9, 2.4) && within(roll, 5, 6.8), `${text(next)} s, rolling at ${text(roll)} m/s`);
+  check('bail: the first pumped air is 1 to 1.5 m, the second one of both pumps over 2.7 m', within(first, 1, 1.5) && second[0] >= 2.7, `${text(first)} m, ${text(second)} m`);
+  check('bail: idle riders are in the air within 6 s and never above anyone who tries', idle[1] < 6 && all.every(q => ['hold', 'one', 'both'].every(k => q[k].airs.every((v, i) => v.h >= q.idle.airs[i].h - 0.01))), text(idle) + ' s');
+  // height, style: rolling speed, time and height of the first air, height of the second
+  const pure = [[0, 'both', 7.8277, 1.9615, 0.2447, 2.1789], [1.5, 'one', 7.7657, 2.0064, 0.1807, 0.6003], [3, 'both', 8.0532, 1.8526, 0.4429, 2.3071], [4.5, 'one', 8.3554, 1.7756, 0.5127, 0.9314]].map(([h, style, ...was]) => { const q = after(h, 'pure', style), now = [q.roll, q.airs[0].t, q.airs[0].h, q.airs[1].h]; return Math.max(...now.map((v, i) => Math.abs(v - was[i]))); });
+  check('bail: pure keeps its own values', pure.every(v => v < 0.002), pure.map(v => v.toFixed(4)).join(' '));
+}
+
+// 14 the end of a run: last trick, lock, outro
+{
+  const T = Sim.TUNING, was = { RUN_TIME: T.RUN_TIME, END_T: T.END_T }, NAMES = ['crouch', 'left', 'right', 'up', 'down', 'grab', 'legs', 'grind', 'plant', 'brake'];
+  const dice = seed => { let v = seed * 7919 + 1; return () => (v = v * 16807 % 2147483647) / 2147483647; };
+  const keys = roll => { const on = {}, next = {}; return t => { for (const k of NAMES) if (t >= (next[k] || 0)) { on[k] = !on[k]; next[k] = t + 0.05 + roll() * (on[k] ? 0.35 : 0.7); } return Object.assign({}, on); }; };
+  const pump = S => S.mode === 'ground' && (Math.abs(S.s) <= FLAT || (S.s * S.u > 0 && S.cue.release !== null && (Math.abs(S.s) - FLAT) / (S_VERT - FLAT) < S.cue.release));
+  // A short run up to the lock, then the outro. o.play(S, t) rides, o.after(S, t) presses keys in the outro, o.skip: tick of the outro that skips it.
+  const end = o => {
+    T.RUN_TIME = o.time; T.END_T = o.grace === undefined ? was.END_T : o.grace;
+    const sim = Sim.create({ mode: o.mode || 'ruhm', help: o.help, best: o.best }), S = sim.state, q = { S, sim, ev: [], from: null, stop: null, ticks: 0, top: 0, step: 0, modes: new Set(), stages: [], paces: [] };
+    Object.assign(T, was);
+    step1(sim, { crouch: true });
+    if (o.setup) o.setup(S, sim);
+    while (S.phase !== 'done' && S.time < 40) {
+      const outro = S.phase === 'outro', at = Object.assign({}, S.pos);
+      if (outro && q.ticks++ === o.skip) { sim.skipOutro(); sim.skipOutro(); } else step1(sim, (outro ? o.after || o.play : o.play)(S, S.time));
+      for (const e of sim.drainEvents()) q.ev.push(Object.assign({ at: S.time }, e));
+      if (!nan) nan = badNumber(S, 'state.');
+      if (S.phase === 'outro' && !q.from) q.from = { t: S.time, s: S.s, u: S.u, mode: S.mode, fakie: S.fakie, result: JSON.stringify(S.result), pending: S.pending };
+      if (outro) {
+        q.top = Math.max(q.top, Math.abs(S.s)); q.step = Math.max(q.step, Math.hypot(S.pos.x - at.x, S.pos.y - at.y, S.pos.z - at.z));
+        q.modes.add(S.mode); q.paces.push([S.outro.t, S.pace]);
+        if (S.outro.stage !== q.stages[q.stages.length - 1]) q.stages.push(S.outro.stage);
+        if (q.stop === null && S.s === 0 && S.u === 0 && S.mode === 'ground') q.stop = S.time - q.from.t;
+      }
+    }
+    q.at = type => { const e = q.ev.find(v => v.type === type); return e ? e.at - q.from.t : null; };
+    q.order = q.ev.filter(e => ['lastTrick', 'finish', 'pose', 'outroEnd'].includes(e.type)).map(e => e.type).join();
+    return q;
+  };
+
+  // 200 states: idle, pumping, random keys, random keys on a pump; from the first second to the twelfth, at once or with time for a last trick
+  const wild = Array.from({ length: 200 }, (_, i) => {
+    const d = dice(i + 1), k = keys(d), kind = i % 4, time = 0.6 + 11 * d(), grace = d() < 0.7 ? 0 : 3 * d();
+    return end({ time, grace, help: HELPS[i % 3], play: (S, t) => kind < 2 ? { crouch: kind === 1 && pump(S) } : Object.assign(k(t), kind === 3 ? { crouch: pump(S), brake: false } : {}) });
+  });
+  const stops = wild.map(q => q.stop === null ? 99 : q.stop).sort((p, q) => p - q);
+  const kinds = [q => q.from.mode === 'bail', q => q.from.fakie, q => Math.abs(q.from.u) < 0.05, q => Math.abs(q.from.s) < FLAT, q => q.from.s < -S_VERT, q => q.from.s > S_VERT, q => q.from.s * q.from.u > 1];
+  check('outro: at rest at the centre of the flat within 3 s from 200 states', stops[199] <= 3 && wild.every(q => q.S.s === 0 && q.S.u === 0 && q.S.vz === 0 && q.S.leg > 0.99) && kinds.every(f => wild.some(f)), `median ${stops[100].toFixed(2)} s, 90 % ${stops[180].toFixed(2)} s, longest ${stops[199].toFixed(2)} s`);
+  check('outro: no launch, no jump, on the ramp pace', wild.every(q => [...q.modes].every(v => v === 'ground' || v === 'bail') && q.top <= S_LIP && q.step < 0.2 && q.paces.every(([t, v]) => v === PACE || t <= T.ROLL_IN)));
+  check('outro: lastTrick, finish, pose, outroEnd, each once; pose from 2.0 s, end 2.4 s later', wild.every(q => q.order === 'lastTrick,finish,pose,outroEnd' && q.at('finish') === 0 && Math.abs(q.at('pose') - Math.max(2, q.stop)) < 0.02 && Math.abs(q.at('outroEnd') - q.at('pose') - 2.4) < 0.02 && /^(roll,)?stop,pose$/.test(q.stages.join())));
+  check('outro: the result is final at the lock', wild.every(q => JSON.stringify(q.S.result) === q.from.result && q.S.score === q.S.result.score && !q.from.pending && !q.S.pending && !q.ev.some(e => e.at > q.from.t && ['land', 'pump', 'bail', 'takeoff', 'lipStart', 'coach', 'record', 'mult', 'trick'].includes(e.type))));
+
+  const rider = S => ({ crouch: pump(S) }), typical = o => end(Object.assign({ time: 5, play: rider }, o)), calm = typical({ after: passive });
+  const full = q => JSON.stringify([q.ev, q.S]);
+  check('outro: random keys change nothing at all', [1, 2, 3, 4, 5].every(i => { const k = keys(dice(i)); return full(typical({ after: (S, t) => k(t) })) === full(calm); }));
+  const skipped = Array.from({ length: calm.ticks }, (_, i) => typical({ after: passive, skip: i }));
+  check('skipOutro: straight to the end at every tick, with the same result', skipped.every(q => q.S.phase === 'done' && JSON.stringify(q.S.result) === calm.from.result && q.ev.filter(e => e.type === 'outroEnd').length === 1 && q.ev.filter(e => e.type === 'finish').length === 1), skipped.length + ' ticks');
+
+  // the last trick: one in progress is never cut, the ground has time for one more, air or coping
+  const zero = q => q.ev.find(e => e.type === 'lastTrick').at, index = (q, type) => q.ev.findIndex(e => e.type === type);
+  const nextLip = act => typical({ time: 3.2, play: S => Object.assign(rider(S), act(S)), after: passive });
+  const grind = nextLip(S => S.phase !== 'ending' ? {} : S.lip.kind ? { grind: S.lip.progress < 0.6 } : { grind: S.s * S.u > 0 && S.mode === 'ground' && toLip(S) < 0.08 });
+  const fall = nextLip(S => ({ grind: S.phase === 'ending' && S.mode === 'air' && airLeft(S) < 0.08 }));
+  const hop = nextLip(S => S.phase !== 'ending' ? {} : S.lip.kind ? { grind: true, crouch: S.lip.inGreen && S.lip.progress > 0.6 } : { grind: S.s * S.u > 0 && S.mode === 'ground' && toLip(S) < 0.08 });
+  const done = q => q.ev.slice(0, index(q, 'finish')).filter(e => ['land', 'lipEnd', 'bail'].includes(e.type) && e.at >= zero(q)).map(e => e.type + (e.exit ? ' ' + e.exit : ''));
+  check('last trick: the next air, a grind with its exit, a hop with its landing', done(calm).join() === 'land' && done(grind).join() === 'lipEnd perfekt' && done(hop).join() === 'lipEnd hop,land' && done(fall).join() === 'land' && !fall.ev.some(e => e.type === 'lipStart') &&
+    [calm, grind, hop, fall].every(q => q.S.result.score === Math.round(q.S.score) && q.from.t - zero(q) < 5.2), [calm, grind, hop, fall].map(q => done(q).join(' + ')).join(', '));
+  const slam = typical({ play: S => Object.assign(rider(S), { grab: S.phase === 'ending' && S.mode === 'air' }) });
+  check('last trick: a bail locks at once and slides home', slam.from.mode === 'bail' && slam.ev.find(e => e.type === 'pose').bailed && !calm.ev.find(e => e.type === 'pose').bailed && slam.stop < 2 && slam.ev.filter(e => e.type === 'recover').length === 1, `at rest after ${slam.stop.toFixed(2)} s`);
+
+  // Height Hunt: the third bail is the end; Free Skate has none
+  const hunt = end({ time: 5, mode: 'hoehe', best: { height: 0.5 }, play: S => Object.assign(rider(S), { grab: S.mode === 'air' && S.time > 6 }) }), third = hunt.ev.filter(e => e.type === 'bail');
+  check('hoehe: the third bail locks, then the same outro', third.length === 3 && hunt.order === 'finish,pose,outroEnd' && third[2].at === hunt.from.t && hunt.S.result.bails === 3 && hunt.stop < 2 && (e => e.bailed && e.best && e.medal === null)(hunt.ev.find(e => e.type === 'pose')));
+  const free = Sim.create({ mode: 'frei' });
+  step1(free, { crouch: true }); for (let i = 0; i < 200; i++) step1(free, {});
+  free.skipOutro(); const running = free.state.phase; free.drainEvents(); free.finish(); free.skipOutro();
+  check('frei: finish() has no outro, skipOutro() does nothing outside of it', running === 'run' && free.state.phase === 'done' && free.state.outro === null && free.drainEvents().map(e => e.type).join() === 'finish');
+  const p1 = typical({ after: passive, best: { score: 9e9 } }).ev.find(e => e.type === 'pose'), p2 = calm.ev.find(e => e.type === 'pose');
+  check('pose: medal and best come from the result', p1.best === false && p2.best === true && p2.medal === calm.S.result.medal);
+  table.ends = [['landing', calm], ['grind exit', grind], ['bail', slam], ['third bail', hunt], ['at rest', wild.find(kinds[2])], ['climbing', wild.find(kinds[6])]].map(([name, q]) => `${name.padEnd(12)} from ${q.from.s.toFixed(1)} m at ${q.from.u.toFixed(1)} m/s: rest ${q.stop.toFixed(2)} s, pose ${q.at('pose').toFixed(2)} s, end ${q.at('outroEnd').toFixed(2)} s`);
+}
+
+// 15 contract
 {
   const S = Sim.create({}).state;
   const keys = ('time phase mode wall s u z vz pos n fwd com vel leg lean load speed fakie airTime airHeight apex yaw pitch yawRate ' +
     'pitchRate tuck grab grabTime grind bail pumpWindow pumpGain score pending mult line maxHeight bestHeight timeLeft lives hype ' +
-    'tricks lastAir coach result pace pivot cue lip spin flip flipTarget help prev alpha').split(' ');
+    'tricks lastAir coach result pace pivot cue lip spin flip flipTarget help prev alpha outro').split(' ');
   const missing = keys.concat('grabTrick', 'legTrick').filter(k => S[k] === undefined);
   const flip = turnTo(2, 'up', 360), L = flip.end, A = flip.S.lastAir;
   check('contract: land event and lastAir', L.clean === true && L.rotation.yaw === 0 && L.rotation.flips === 1 && L.grab === false &&
@@ -1191,6 +1297,7 @@ for (const r of rows) console.log(r[0].padEnd(5) + r[1].padEnd(w + 2) + r[2]);
 console.log('\n' + 'Bot'.padEnd(26) + 'settled'.padStart(9) + 'top'.padStart(9) + 'score'.padStart(9) + '  medal   pumps');
 for (const b of table) console.log(b.name.padEnd(26) + m(b.settled).padStart(9) + m(b.top).padStart(9) + String(b.score).padStart(9) + '  ' + String(b.medal || '–').padEnd(8) + JSON.stringify(b.grade));
 console.log('\nLanding help real, clean/sketchy/bail in %\n' + ' '.repeat(13) + ['σ 40', 'σ 80', 'σ 130', 'easy σ 80', 'pure σ 80'].map(q => q.padStart(14)).join('') + '\n' + table.mc.join('\n'));
-console.log('\nPlayers over 75 s: 10th percentile, median, 90th percentile, medals\n' + table.players.join('\n') + '\n');
+console.log('\nOutro, real seconds after the lock\n' + table.ends.join('\n'));
+console.log('\nPlayers over 90 s: 10th percentile, median, 90th percentile, medals\n' + table.players.join('\n') + '\n');
 console.log(failed ? `${failed} of ${rows.length} checks failed` : `${rows.length} checks passed; peak load naive ${n.maxLoad.toFixed(1)} g, expert ${x.r.maxLoad.toFixed(1)} g`);
 process.exit(failed ? 1 : 0);
