@@ -793,7 +793,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'){if(ui==='playing'||ui==='paused'||returnPanel){e.preventDefault();togglePause();}return;}
   if(e.code==='KeyB'){toggleMute();return;}
   if(returnPanel)return;
-  if(e.code==='KeyR'&&(ui==='playing'||ui==='paused'||ui==='results')){start();return;}
+  if(e.code==='Backspace'&&(ui==='playing'||ui==='paused'||ui==='results')){e.preventDefault();start();return;} // restart sits away from the trick keys
   if((e.code==='Enter'||e.code==='NumpadEnter')&&(ui==='menu'||ui==='results')){
     const at=document.activeElement;
     if(at&&at.closest('button,a,input')&&!at.matches('[data-mode][aria-pressed=true],[data-character][aria-pressed=true]'))return; // native activation

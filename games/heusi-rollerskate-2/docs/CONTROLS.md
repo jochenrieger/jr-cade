@@ -13,7 +13,7 @@ Input is a set of ten held flags: `crouch`, `left`, `right`, `up`, `down`, `legs
 | Grind / stall | F or X | GRIND |
 | Brake (toe stop) | Shift | none |
 | Pause, or close a panel | Escape | pause button |
-| Restart | R | restart buttons in the pause and results panels |
+| Restart | Backspace | restart buttons in the pause and results panels |
 | Mute | B | sound button |
 | Start from the menu or results | Enter | start button |
 

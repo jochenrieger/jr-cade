@@ -240,5 +240,12 @@
   g.start('ruhm');
   allPass.restartIsInstant = g.state().phase === 'ready' && visible($('ghud')) && title().mix === 0;
 
+  // Restart lives on Backspace, away from the trick keys: R does nothing
+  const before = g.sim;
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', bubbles: true, cancelable: true }));
+  allPass.rDoesNotRestart = g.sim === before;
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Backspace', bubbles: true, cancelable: true }));
+  allPass.backspaceRestarts = g.sim !== before && g.state().phase === 'ready';
+
   return JSON.stringify({ allPass, frames, maxHeight: end.result ? end.result.maxHeight : mid.maxHeight, score: end.result ? end.result.score : mid.score });
 })()
