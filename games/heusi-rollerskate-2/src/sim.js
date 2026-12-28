@@ -209,7 +209,7 @@
     let changeAt = -9, queue = []; // last grind variant (real s) and arrow presses waiting for the next
     let grip = null, gripTime = 0; // letter of the running grab or leg trick, and how long one has been held, over all poses
     let taps = 0;               // crouch presses since the flat; hammering the key earns no pop
-    let shaken = false, bailAt = -9; // since a bail without a lip contact, when Flow assist lifts less; time of the bail (real s)
+    let shaken = false, upAt = -9; // since a bail without a lip contact, when Flow assist lifts less; when the rider was up again (real s)
     let popFloor = 0;           // lip speed the stroke would have given, kept when the player crouches again
     let knees = false;          // legs still settling after a touchdown
     let tickAt = 0;
@@ -486,9 +486,9 @@
     }
     // Flow assist: a released stroke never pays less than holding the key. The missing energy comes in evenly
     // over the upper half of the rising curve. Hammering gets next to nothing, braking gets none.
-    // After a bail it lifts less, a rider who has not touched the crouch key since not at all, and the held key as far as the push would.
+    // After a bail it lifts less, without a release after the slide not at all, and the held key as far as the push would.
     function floorAir() {
-      if (!pass || pass.dir * S.s <= 0 || pass.slow || (shaken && releaseAt < bailAt && !pass.auto)) return 0;
+      if (!pass || pass.dir * S.s <= 0 || pass.slow || (shaken && releaseAt <= upAt && !pass.auto)) return 0;
       if (pass.auto) return shaken ? T.FLOOR_AIR : 0;
       const goal = taps < 2 ? pass.goal : T.HAMMER_AIR;
       return pass.goal && (shaken ? Math.min(goal, T.BAIL_AIR) : goal);
@@ -1018,7 +1018,7 @@
       S.s = S.wall * S_LIP; vc = -S.wall * speed; S.u = vc; face = -S.wall; S.fakie = false;
       S.yawRate = S.pitchRate = 0; S.tuck = 0; dropGrip(); S.pending = 0; S.pumpWindow = 0;
       hv = -1.5; pass = null; lastKey = null; lastGrabOnly = false;
-      S.line = 0; S.hype *= 0.35; stat.bails++; shaken = true; bailAt = S.time;
+      S.line = 0; S.hype *= 0.35; stat.bails++; shaken = true; upAt = Infinity;
       emit('bail', { reason, impact });
       setMult(1);
       if (S.phase === 'run') {
@@ -1034,7 +1034,7 @@
         startMix();
         S.mode = 'ground'; pass = null;
         if (Math.abs(vc) > 0.1) face = sgn(vc);
-        S.fakie = false;
+        S.fakie = false; upAt = S.time;
         emit('recover', {});
       }
     }

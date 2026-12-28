@@ -52,7 +52,7 @@ Release A and S before landing. Timing, in real time:
 | Input | Ramp | At the lip | Air | Coping |
 | --- | --- | --- | --- | --- |
 | Crouch | Held: go low. Released: extend. With pump help, a key held through the curve strokes automatically | Released just before the lip: pop | Tuck, turn faster. Pressed just before touchdown: soft landing | Fresh press in a grind or slide: hop off, at most twice per visit |
-| Left / Right | Fresh press: 180 at once, or nothing when too high on the wall | Held: the spin starts at full speed | Spin while held, stop on release. A tap under 250 ms finishes a 180 | Change the trick |
+| Left / Right | Fresh press: 180 at once, or nothing when too high on the wall | Held: the spin starts at half its rate | Spin while held, stop on release. A tap under 250 ms finishes a 180 | Change the trick |
 | Up / Down | Carve to the back / front lane | Fresh press: Backflip / Frontflip. A held carve never flips | Fresh press: flip while held, stop on release, from 1.5 m predicted apex. Released before 90° it swings back. With Legs or Grab held: change that trick | Change the trick |
 | Legs | none | Held: slide. Tapped: Frontside Stall | Held: leg trick, release before landing. Pressed right before the coping: slide | Release in the green zone |
 | Grab | none | none | Hold for a grab, release before landing | none |
@@ -62,7 +62,7 @@ Release A and S before landing. Timing, in real time:
 
 In the ready state the first crouch press drops in. A rider at rest on the flat drops in again on a fresh crouch press. The exact conditions are in [PHYSICS](PHYSICS.md).
 
-No arrow press is stored: one made in the air never turns the rider on the ramp. Only a tapped 180 is finished for the player; no other turn is refused or completed. At touchdown the larger error of spin (to the nearest 180) and flip (to the nearest full turn) decides: clean up to 18°, sketchy up to 40°, else a bail. A turn still running at touchdown is sketchy at best.
+No arrow press is stored: one made in the air never turns the rider on the ramp. Only a tapped 180 is finished for the player; no other turn is refused or completed. At touchdown the larger error of spin (to the nearest 180) and flip (to the nearest full turn) decides: clean up to 16°, sketchy up to 36°, else a bail. A turn still running at touchdown is sketchy at best.
 
 **Landing help** in the settings is saved as `help` and applies from the next run. `easy` and `real` (default) include pump help; `pure` has no help at all. The magnet that straightens the last degrees is in [PHYSICS](PHYSICS.md). A save with the former `assist` switch loads as `real` or `pure`.
 
@@ -80,7 +80,7 @@ Losing window focus or changing the screen releases all inputs. Hiding the tab d
 
 ## Input timing
 
-The page reads the inputs in the same frame in which it steps the simulation. A tap stays down until the simulation has been fed 1/100 s, so it also counts at high refresh rates and in slow motion. Frames of up to 0.25 s are simulated in full. Hit-stop lasts 30 to 60 ms and only follows a landing or bail with an impact above 0.5, never a rotation in the air.
+The page reads the inputs in the same frame in which it steps the simulation. A tap stays down until the simulation has been fed 1/50 s, so it also counts at high refresh rates and in slow motion. Frames of up to 0.25 s are simulated in full. Hit-stop lasts 30 to 60 ms and only follows a landing or bail with an impact above 0.5, never a rotation in the air.
 
 ## HUD hints
 
@@ -106,10 +106,10 @@ After every fifth clean landing in a row `src/main.js` slows the time it feeds t
 ## Last trick and outro
 
 - At zero the timer reads LAST TRICK until the score locks. The trick in progress, or the next one, has full control and full scoring
-- At the lock (`finish`, phase `outro`) bests are saved and play input ends. The touch buttons, coach, legs panel and line card fade
+- At the lock (`finish`, phase `outro`) bests are saved and play input ends. The touch buttons, coach, legs panel, line card and score fade
 - A fresh Enter, Space, click or tap opens the results from 0.6 s after the lock. Earlier presses are ignored, because players pump right after a landing. A key or finger still down from the landing never does
 - Backspace restarts at any point, Escape pauses the outro
-- The cover is drawn from the frame at the apex of the last air, from the crash if the run ends in a bail, else from the pose, 0.45 s in, when the fists are up. Its issue number is the number of the run, the same on the results page and the crowd's placard. It is lettered once, shown in the corner and moved to the results page, where SAVE COVER downloads it as a PNG
+- The cover shows the skater at the apex of the last air. The page keeps one candidate picture: the apex of each air in the final 4 s or after zero overwrites it, zero on the ramp or the coping drops it, a crash replaces it. Without one the pose is taken, 0.45 s in, when the fists are up. It is lettered once at the lock, shown in the corner and moved to the results page, where SAVE COVER downloads it as a PNG. Its issue number is the number of the run, the same on the results page and the crowd's placard
 - 0.4 s after the pose the score counts up once in 1.2 s. Medals stamp over each other at their thresholds, records follow. Height Hunt counts metres. Zero reads ONE MORE?
 - `prefers-reduced-motion`: static cover, score and stamps from the lock, results after 2 s
 - Free Skate has no outro

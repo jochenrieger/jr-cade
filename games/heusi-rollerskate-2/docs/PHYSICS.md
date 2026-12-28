@@ -337,7 +337,7 @@ A bail costs momentum. Until the next lip contact Flow assist lifts less:
 
 - A released stroke is lifted to `BAIL_AIR` (1.1 m) at most instead of 1.9 m. A well timed pump adds its own gain on top
 - The automatic stroke earns `BAIL_AUTO` (70%) of its gain and is lifted to the 0.7 m of the push
-- A rider who has not let go of the crouch key since the bail gets no lift for a stroke, only the push
+- Only a release after the slide (`recover`) is a stroke. Without one, or with a release during the slide, there is no lift, only the push
 
 | After a bail from 1 to 4.9 m or from the coping | Next air, real | Heights of the next three airs |
 | --- | --- | --- |

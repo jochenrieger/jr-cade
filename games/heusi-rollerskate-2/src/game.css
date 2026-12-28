@@ -271,9 +271,9 @@
 }
 
 /* The outro: play panels fade at the lock, the cover slaps into a corner, the score counts up beside it. */
-body.outro :is(#pads,#legs,#lineCard,#coachBubble,#heightMeter,#timerBox,#gFakie,#chase,#pumpChips,#gPending,#countdown,#lcPop),body.posed :is(#scoreBox,#gMult,#hypeBar,#lipLine){opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+body.outro :is(#pads,#legs,#lineCard,#coachBubble,#heightMeter,#timerBox,#gFakie,#chase,#pumpChips,#gPending,#countdown,#lcPop,#scoreBox,#gMult,#hypeBar,#lipLine,.trick.total){opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
 body.outro #pads button{pointer-events:none}
-#outro{position:absolute;inset:0;z-index:3;pointer-events:none;color:var(--ink);font-family:var(--comic)}#outro.fly{z-index:7}#outro strong{font-weight:400}
+#outro{position:absolute;inset:0;z-index:3;pointer-events:none;color:var(--ink);font-family:var(--comic)}#outro.fly{z-index:7}#outro.fly .tally-main{background:none;border-color:transparent;box-shadow:none}#outro.fly :is(.tally-main small,#tallyNote,#tallyStamps){display:none}#outro strong{font-weight:400}
 #coverPanel{position:absolute;left:calc(4% + env(safe-area-inset-left));bottom:calc(5% + env(safe-area-inset-bottom));width:min(27vw,36vh,330px)}
 #coverPanel canvas,#coverSlot canvas{display:block;width:100%;height:auto;rotate:-5deg;box-shadow:8px 8px 0 var(--hot)}
 #coverPanel canvas{animation:slap .3s cubic-bezier(.3,1.4,.5,1) both}

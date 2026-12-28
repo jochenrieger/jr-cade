@@ -1200,6 +1200,28 @@ function noisyPlayers() {
   check('bail: next air 1.9 to 2.4 s after it for holders and pumpers', within(next, 1.9, 2.4) && within(roll, 5, 6.8), `${text(next)} s, rolling at ${text(roll)} m/s`);
   check('bail: the first pumped air is 1 to 1.5 m, the second one of both pumps over 2.7 m', within(first, 1, 1.5) && second[0] >= 2.7, `${text(first)} m, ${text(second)} m`);
   check('bail: idle riders are in the air within 6 s and never above anyone who tries', idle[1] < 6 && all.every(q => ['hold', 'one', 'both'].every(k => q[k].airs.every((v, i) => v.h >= q.idle.airs[i].h - 0.01))), text(idle) + ' s');
+  // the crouch key at the bail and during the slide: nothing beats a timed pump after getting up, and letting go early never beats holding on
+  const slides = { hold: () => true, release: (t, down) => down && t < 0.4, tap: t => t > 0.3 && t < 0.4, hammer: t => t % 0.1 < 0.05 };
+  const nextAir = (h, help, spin, down, slide, then) => { // spin: bail by turning too far, tucked with the key down; else by a held grab
+    const sim = Sim.create({ mode: 'frei', help }), S = sim.state;
+    sim._place(S_LIP - 1e-6, Math.sqrt(2 * G * h), 1);
+    let at = null, up = false;
+    while (S.time < 14) {
+      const t = S.time - at, keep = slides[slide](t, down);
+      step1(sim, at === null ? { left: spin && S.mode === 'air' && S.spin.stop < 270, grab: !spin && S.mode === 'air', crouch: down && (S.mode === 'air' || !spin) } : { crouch: up && then ? !!styles[then](S).crouch : keep });
+      for (const e of sim.drainEvents()) { if (e.type === 'bail') at = S.time; if (e.type === 'recover') up = true; if (e.type === 'takeoff' && at !== null) return e.predictedApex; }
+    }
+    return 0;
+  };
+  const cases = [];
+  for (const help of ['easy', 'real']) for (const h of [1.05, 1.5, 2, 2.5, 3, 3.5, 4, 4.9]) for (const spin of [false, true]) for (const down of [true, false]) {
+    const q = { help, h, spin, down, timed: nextAir(h, help, spin, down, 'hold', 'one') };
+    for (const k in slides) { q[k] = nextAir(h, help, spin, down, k); q[k + ' then nothing'] = nextAir(h, help, spin, down, k, 'idle'); }
+    cases.push(q);
+  }
+  const names = Object.keys(slides).flatMap(k => [k, k + ' then nothing']), top = k => Math.max(...cases.map(q => q[k]));
+  check('bail: no key play in the slide beats a timed pump after it', cases.every(q => q.timed > 1 && names.every(k => q[k] <= q.timed + 0.01)), names.map(k => `${k} ${top(k).toFixed(2)}`).join(', ') + ' m');
+  check('bail: letting go during the slide never beats holding on', cases.every(q => q.hold > 0.6 && q.release <= q.hold + 0.01 && q.tap <= q.hold + 0.01), `${cases.length} bails`);
   // height, style: rolling speed, time and height of the first air, height of the second
   const pure = [[0, 'both', 7.8277, 1.9615, 0.2447, 2.1789], [1.5, 'one', 7.7657, 2.0064, 0.1807, 0.6003], [3, 'both', 8.0532, 1.8526, 0.4429, 2.3071], [4.5, 'one', 8.3554, 1.7756, 0.5127, 0.9314]].map(([h, style, ...was]) => { const q = after(h, 'pure', style), now = [q.roll, q.airs[0].t, q.airs[0].h, q.airs[1].h]; return Math.max(...now.map((v, i) => Math.abs(v - was[i]))); });
   check('bail: pure keeps its own values', pure.every(v => v < 0.002), pure.map(v => v.toFixed(4)).join(' '));

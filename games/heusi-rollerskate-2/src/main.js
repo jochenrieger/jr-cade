@@ -276,7 +276,7 @@ function resetHud(){
   textCache.clear();coachId='';lifeCount=-1;lastRecord=-99;recordAir=false;coachBox=null;tags=[];crossPump=false;send=false;tucked=false;flipHint=-99;turn={};$('needles').hidden=true;showing={};runShown={};lips=0;runTricks=new Set();copingBest=null;clearTimeout(lineTimer);$('lipLine').hidden=$('lipMeter').hidden=true;$('chase').hidden=true;
   for(const id of ['trickStrip','pumpChips','words','countdown','tags'])$(id).replaceChildren();
   $('timerBox').className='badge';$('coachBubble').hidden=true;
-  clearOutro();resetCard();beatT=hitstop=0;timeRate=1;lastLanded=null;heldLine=null;quiet=false;$('loadHint').hidden=save.runs>=3;
+  clearOutro();resetCard();beatT=hitstop=0;timeRate=1;lastLanded=null;heldLine=null;setQuiet(false);$('loadHint').hidden=save.runs>=3;
   const lives=sim.state.lives;if(lives!=null)maxLives=lives;
 }
 // A quiet air: from the first turn to the landing only the needle speaks. The rest waits for one composed line.
@@ -316,7 +316,7 @@ function updateHud(dt){
   if(quiet&&!air)setQuiet(false);
   const target=num(s.score);
   if(target!==scoreGoal){scoreGoal=target;scoreRate=Math.abs(target-shownScore)/COUNT_UP;}
-  shownScore=shownScore<target?Math.min(target,shownScore+scoreRate*dt):Math.max(target,shownScore-scoreRate*dt);
+  if(!outro)shownScore=shownScore<target?Math.min(target,shownScore+scoreRate*dt):Math.max(target,shownScore-scoreRate*dt);
   setText('gScore',points(shownScore));
   if(!busy)setText('gPending',s.pending>=1?'+'+points(s.pending):'');
   setText('gMult',multText(s.mult));toggle('gMult','hot',s.mult>=3);show('gFakie',!!s.fakie&&s.phase!=='ready'&&!air&&!onCoping(s));
@@ -517,7 +517,7 @@ function teach(ev){
 const FLIP_APEX=num(RS2.Sim&&RS2.Sim.TUNING&&RS2.Sim.TUNING.FLIP_MIN_APEX)||1.5;
 const canFlip=s=>s.apex>=FLIP_APEX;
 const RINGS={spin:[180,'spinRing','spinNeedle','spinAt','spinCount'],flip:[360,'flipRing','flipNeedle','flipAt','flipCount']};
-const tuning=(k,v)=>num(RS2.Sim&&RS2.Sim.TUNING&&RS2.Sim.TUNING[k])||v,CLEAN=tuning('CLEAN',18),SKETCHY=tuning('SKETCHY',40);
+const tuning=(k,v)=>num(RS2.Sim&&RS2.Sim.TUNING&&RS2.Sim.TUNING[k])||v,CLEAN=tuning('CLEAN',16),SKETCHY=tuning('SKETCHY',36);
 for(const k in RINGS)for(const [cls,arc] of [['ok',SKETCHY],['good',CLEAN]]){const el=$(RINGS[k][1]).querySelector('.ring-'+cls);el.style.strokeDasharray=2*arc+' '+(RINGS[k][0]-2*arc);el.style.strokeDashoffset=arc;}
 // One ring per axis: landing positions as arcs, a dot for the rider now, the needle where the turn stops if the key is let go now.
 function ring(k,q,clockwise){
@@ -680,8 +680,8 @@ function hud(ev){
       $('trickStrip').replaceChildren();send=crossPump&&ev.pop==='perfekt';if(quiet)break;
       if(ev.pop)riderTag(ev.pop==='perfekt'?'PERFECT POP'+(ev.bonus>=.05?' '+speedText(ev.bonus):''):'POP!',ev.pop==='perfekt'?'perfect':'');
       else if(ev.predictedApex>1)word('WHOOSH!','air',.7*small,{plain:true,time:.7});break;
-    case 'lastTrick':if(sim.state.mode==='air'&&sim.state.vel.y<=0)coverWanted=true;break; // already past its apex
-    case 'apex':if(sim.state.phase==='ending')coverWanted=true;if(!quiet)heightTag(ev);break;
+    case 'lastTrick':if(!crashed&&sim.state.mode!=='air'){cover=null;coverWanted=false;}break; // only an air still running at zero may keep its picture
+    case 'apex':if(sim.state.phase==='ending'||sim.state.timeLeft!=null&&sim.state.timeLeft<=4)coverWanted=true;if(!quiet)heightTag(ev);break;
     case 'trick':{if(quiet||onCoping(sim.state))break;const el=document.createElement('div'),n=document.createElement('small');el.className='trick';el.textContent=ev.name||'';n.textContent='+'+points(ev.points);el.append(n);const strip=$('trickStrip');while(strip.children.length>5)strip.firstElementChild.remove();strip.append(el);break;}
     case 'pivot':riderTag('180','',.55);break;
     case 'flipBlocked':
@@ -702,7 +702,7 @@ function hud(ev){
       else landWord(impact>.6?'WHAM!':impact>.35?'BAM!':'NAILED IT!',impact>.6?'big':'good',(.75+impact*.6)*small);
       flyTotal(ev);break;
     }
-    case 'bail':if(sim.state.phase!=='run')crashed=coverWanted=true;setQuiet(false); // the crash replaces a picture from the apex
+    case 'bail':if(sim.state.phase!=='run')crashed=coverWanted=true;setQuiet(false); // the crash replaces the picture from the apex
       heldLine=null;clearTags();recordAir=send=crossPump=false;lastLanded=null;$('trickStrip').replaceChildren();if(bailFault(ev))riderTag(bailFault(ev),'bail',1.5);word(pick(['OUCH!','SPLAT!']),'big',(1+impact*.4)*small,{time:1.1});break;
     case 'lipStart':
       lips++;crashed=false;clearPops();show('lipLine',false);if(ev.perfect)nameFlash();break;
@@ -783,11 +783,11 @@ function showResults(result){
 
 /* ---------- Outro: the crowd prints the cover, the score counts up, the results grow out of both ---------- */
 const OUTRO={SHOT:.45,DEAF:.6,COUNT_AT:.4,COUNT:1.2,CALM:2},COVER_W=720,COVER_H=900,COVER_TOP=214; // the title band sits above the picture
-let outro=null,cover=null,coverWanted=false,crashed=false; // cover: a 2D canvas, drawn right after a render of the same frame
+let outro=null,cover=null,coverWanted=false,crashed=false; // cover: one 2D canvas, drawn right after a render. Each late apex or the crash overwrites it, the lock letters it once
 const FLIGHTS=[['tallyScore','resScore'],['tallyMedal','resMedal'],['coverPanel','coverSlot']];
 function clearOutro(){
   if(render&&typeof render.outro==='function')call(render,'Render','outro',null);
-  outro=cover=committed=null;coverWanted=crashed=counted=false;document.body.classList.remove('outro','posed');
+  outro=cover=committed=null;coverWanted=crashed=counted=false;document.body.classList.remove('outro');
   $('outro').hidden=$('tally').hidden=$('coverPanel').hidden=$('resCover').hidden=true;$('outro').className='';
   for(const [from,to] of FLIGHTS){for(const a of $(from).getAnimations())a.cancel();$(to).style.visibility='';}
   for(const id of ['coverPanel','coverSlot','tallyMedal','tallyStamps'])$(id).replaceChildren();
@@ -814,7 +814,7 @@ function updateOutro(dt){
 }
 function startCount(){
   const to=mainValue(outro.result);outro.count={t:0,to,medal:-1,done:false};
-  document.body.classList.add('posed');$('tally').hidden=false;$('tallyNote').textContent='';
+  $('tally').hidden=false;$('tallyNote').textContent='';
   $('tallyLabel').textContent=mode==='hoehe'?'HIGHEST AIR':'SCORE';$('tallyScore').textContent=mainText(0);
   if(!to)endCount();
 }
@@ -837,12 +837,12 @@ function endCount(){
 }
 // The page comes up from below while score, medal and cover fly to their places on it.
 function riseResults(told){
-  document.body.classList.remove('outro','posed');
+  document.body.classList.remove('outro');
   const panel=$('results').querySelector('.comic-panel'),settle=()=>{$('outro').hidden=true;if(cover)$('coverSlot').replaceChildren(cover);for(const [,to] of FLIGHTS)$(to).style.visibility='';};
   panel.classList.toggle('risen',told||!!cover);
   const flights=calm.matches?[]:FLIGHTS.map(([from,to])=>[$(from),$(to)]).filter(([a,b])=>a.offsetWidth&&b.offsetWidth&&(a.id==='coverPanel'||told&&(a.id!=='tallyScore'||outro.count.to)));
   if(!flights.length){settle();return;}
-  $('outro').classList.add('fly');
+  $('outro').classList.add('fly');if(!outro?.count?.to)$('tally').hidden=true;
   const mid=el=>{const q=el.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2];};
   const moves=flights.map(([a,b])=>{const [ax,ay]=mid(a),[bx,by]=mid(b);return [a,b,`translate(${bx-ax}px,${by-ay}px) scale(${b.offsetHeight/a.offsetHeight})`];});
   $('results').animate([{background:'#0e0a1c00'},{}],{duration:300});
@@ -850,14 +850,20 @@ function riseResults(told){
   let last;for(const [a,b,to] of moves){b.style.visibility='hidden';last=a.animate([{transform:'none'},{transform:to}],{duration:520,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});}
   last.onfinish=settle;
 }
+const BOARD={X0:0,X1:6.8,Y:3.15,Z:-11.98}; // the scoreboard over the shop, as the renderer builds it
 function takeCover(){
   coverWanted=false;
   if(outro)outro.tried=true;
   try{
-    const world=$('world'),k=world.width/stageW,at=riderPoint(0),h=outro&&!crashed?Math.min(stageH*.72,stageW*.95):Math.min(stageH*.5,stageW*.62),w=h*COVER_W/(COVER_H-COVER_TOP);
-    const x=clamp(at.x-w/2,0,Math.max(0,stageW-w)),y=clamp(at.y-h*.5,0,Math.max(0,stageH-h));
-    if(!cover){cover=document.createElement('canvas');cover.width=COVER_W;cover.height=COVER_H;cover.setAttribute('role','img');}
-    cover.getContext('2d').drawImage(world,x*k,y*k,w*k,h*k,0,COVER_TOP,COVER_W,COVER_H-COVER_TOP);
+    const world=$('world'),k=world.width/stageW,box=riderBox(),posed=outro&&!crashed,shape=COVER_W/(COVER_H-COVER_TOP);
+    const h=posed?Math.min(stageH*.6,stageW*.9):Math.min(stageH*.36,stageW*.45),w=h*shape,gap=w*(crashed?.16:.07); // room for the title above, the name below
+    const board=[BOARD.X0,BOARD.X1].map(bx=>num(call(render,'Render','project',{x:bx,y:BOARD.Y,z:BOARD.Z},true)?.x));let left=(box.l+box.r)/2-w/2;
+    if(!posed&&left<board[1]&&left+w>board[0])left=sim.state.pos.x>0?Math.max(left,Math.min(box.l-gap,board[1])):Math.min(left,Math.max(box.r+gap,board[0])-w); // the scoreboard over the shop stays out as far as the body allows
+    const x=clamp(left,0,Math.max(0,stageW-w)),y=clamp((box.t+box.b)/2-h*.44,0,Math.max(0,stageH-h));
+    if(!cover){cover=document.createElement('canvas');cover.setAttribute('role','img');}
+    cover.scale=Math.min(1,w*k/COVER_W);cover.width=Math.round(COVER_W*cover.scale);cover.height=Math.round(COVER_H*cover.scale); // never more pixels than the picture has
+    cover.air=num(sim.state.airHeight);
+    const g=cover.getContext('2d');g.imageSmoothingQuality='high';g.scale(cover.scale,cover.scale);g.drawImage(world,x*k,y*k,w*k,h*k,0,COVER_TOP,COVER_W,COVER_H-COVER_TOP);
   }catch(error){warnOnce('Cover',error);}
 }
 function letterCover(){
@@ -906,7 +912,8 @@ function frame(now){
   const paused=ui==='paused'||(ui==='menu'&&calm.matches);
   call(render,'Render','frame',sim.state,paused?0:dt,frozen);
   if(photoWanted){photoWanted=false;savePicture($('world'),'heusi-rollerskate-2');}
-  if(coverWanted&&ui==='playing')takeCover();
+  // The cover is copied from a frame drawn without the countdown signs, so no board is cropped into it.
+  if(coverWanted&&ui==='playing'){if(render&&typeof render.coverFrame==='function'){try{render.coverFrame(takeCover);}catch(error){warnOnce('Cover',error);}}else takeCover();}
   if(outro&&ui==='playing'){try{updateOutro(dt);}catch(error){warnOnce('Outro',error);}}
   if(ui==='playing'){try{updateHud(dt);}catch(error){warnOnce('HUD',error);}}
   if(resultCount&&ui==='results'){resultCount.t+=dt;const k=clamp(resultCount.t/.9,0,1);$('resScore').textContent=mainText(resultCount.to*(1-Math.pow(1-k,3)));if(k===1)resultCount=null;}
@@ -974,7 +981,7 @@ $('fxVol').oninput=e=>{save.fx=e.target.value/100;applySound();persist();};
 $('fxVol').onchange=()=>click();
 
 /* ---------- Boot ---------- */
-if(TEST)window.__rs2={get sim(){return sim;},get render(){return render;},get audio(){return audio;},get ui(){return ui;},input:forced,start,dispatch,get slow(){return {left:beatT,rate:timeRate};},state:()=>sim&&sim.state};
+if(TEST)window.__rs2={get sim(){return sim;},get render(){return render;},get audio(){return audio;},get ui(){return ui;},input:forced,start,dispatch,get coverAir(){return cover?cover.air:null;},get slow(){return {left:beatT,rate:timeRate};},state:()=>sim&&sim.state};
 $('helpFlip').textContent=metres(FLIP_APEX);
 if(RS2.Sim&&RS2.Sim.MEDALS)$('helpMedals').textContent=MEDALS.map(m=>MEDAL_NAMES[m]+' '+points(RS2.Sim.MEDALS[m])).join(', ');
 selectMode(mode);selectCharacter(save.character);setUi('menu');

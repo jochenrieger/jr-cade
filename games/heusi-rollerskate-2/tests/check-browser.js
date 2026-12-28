@@ -163,12 +163,11 @@
   let tooSoon = false;
   await until(() => { if (visible($('results')) && !story.includes('pose')) tooSoon = true; return visible($('results')); }, 8000);
   allPass.resultsAfterPose = !tooSoon && story.indexOf('lastTrick') < story.indexOf('finish') && story.indexOf('finish') < story.indexOf('pose') && story.includes('outroEnd');
-  await sleep(900);
+  const coverOnPage = () => visible($('resCover')) && document.querySelectorAll('#coverSlot canvas').length === 1 && visible($('saveCover')) && $('outro').hidden;
+  allPass.coverOnPage = await until(coverOnPage, 900);
   const end = g.state();
   allPass.finished = end.phase === 'done' && Boolean(end.result) && Number.isFinite(end.result.score) && JSON.stringify(end.result) === locked;
   allPass.resultsShown = visible($('results')) && $('resTitle').textContent.includes(nickname) && $('resScore').textContent === end.result.score.toLocaleString('en-US');
-  const coverOnPage = () => visible($('resCover')) && document.querySelectorAll('#coverSlot canvas').length === 1 && visible($('saveCover')) && $('outro').hidden;
-  allPass.coverOnPage = coverOnPage();
   g.render.outro = tellRender;
   const run = stored().runs;
   allPass.issueNumber = run >= 1 && issues.length >= 2 && issues.every((n) => n === run) && $('resIssue').textContent === String(run)
@@ -194,8 +193,13 @@
   allPass.earlyKeyKeepsOutro = g.state().phase === 'outro' && !visible($('results'));
   key('keydown', 'Space'); key('keyup', 'Space');
   allPass.freshKeySkips &&= await until(() => visible($('results')), 400) && g.state().outro.stage !== 'pose';
-  await sleep(700);
-  allPass.skippedCover = coverOnPage();
+  allPass.skippedCover = await until(coverOnPage, 700);
+  // Zero falls into the descent: the cover still shows the apex of that air
+  g.start('ruhm');
+  g.sim._place(RS2.Sim.RAMP.S_LIP - 0.05, 7.6, 1);
+  for (let i = 0; i < 90 && !(g.state().mode === 'air' && g.state().vel.y < 1.2); i += 1) g.sim.step(1 / 60, {});
+  g.state().timeLeft = 0.35;
+  allPass.coverIsTheApex = await until(() => g.state().phase === 'outro', 3000) && g.coverAir > 0.93 * g.state().result.maxHeight;
   g.start('frei');
   for (let i = 0; i < 300 && g.state().phase === 'ready'; i += 1) g.sim.step(1 / 60, { crouch: i % 2 === 0 });
   $('pauseBtn').click();
@@ -215,6 +219,7 @@
   key('keydown', 'Space'); key('keyup', 'Space'); // shorter than a frame
   allPass.shortTapDropsIn = await until(() => g.state().phase === 'run', 1000);
   if ('cue' in g.state()) {
+    for (let i = 0; i < 180 && g.state().mode !== 'air'; i += 1) g.sim.step(1 / 60, {}); // three seconds of the wait, at once
     allPass.noInputAir = await until(() => g.state().mode === 'air' && g.state().apex > 0.2, 15000);
     if ('spin' in g.state()) { // the key goes down in the air and stays down past the landing
       const drain = g.sim.drainEvents, seen = [];
@@ -270,6 +275,15 @@
   await until(() => visible($('lipLine')), 300);
   allPass.composedLanding = visible($('lipLine')) && /360.* m/.test($('lipNames').textContent) && /^\+/.test($('lipPoints').textContent) && visible($('lipExit'))
     && ['words', 'tags', 'trickStrip'].every((id) => !$(id).childElementCount);
+
+  // A restart in the middle of a held spin brings the HUD back at once
+  await highAir(2);
+  key('keydown', 'ArrowLeft');
+  await until(() => $('ghud').classList.contains('quiet'), 500);
+  key('keydown', 'Backspace');
+  await sleep(50);
+  allPass.restartEndsQuiet = g.state().phase === 'ready' && !$('ghud').classList.contains('quiet') && getComputedStyle($('gPending')).visibility === 'visible' && getComputedStyle($('scoreBox')).visibility === 'visible';
+  key('keyup', 'ArrowLeft');
 
   // Every fifth clean landing in a row: one short slow beat on the ramp
   g.start('frei');
