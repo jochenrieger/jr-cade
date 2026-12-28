@@ -26,18 +26,25 @@ function call(target,label,method,...args){
 }
 
 /* ---------- Persistence ---------- */
-const save={score:{ruhm:0,hoehe:0,frei:0},height:0,line:0,tier:0,runs:0,medals:{bronze:0,silber:0,gold:0},music:.45,fx:.7,muted:false,assist:true,character:'male',mode:'ruhm',taught:{},shown:{},tricks:[]};
+function cleanName(value){
+  if(typeof value!=='string')return '';
+  return value.normalize().replace(/[\p{Cc}\p{Cf}<>]/gu,'').replace(/\s+/gu,' ').trim().slice(0,14).replace(/[\uD800-\uDBFF]$/,'');
+}
+const HELPS=['easy','real','pure'];
+const save={playerName:'',score:{ruhm:0,hoehe:0,frei:0},height:0,line:0,tier:0,runs:0,medals:{bronze:0,silber:0,gold:0},music:.45,fx:.7,muted:false,help:'real',character:'male',mode:'ruhm',taught:{},shown:{},tricks:[]};
 try{
   const raw=JSON.parse(localStorage.getItem(KEY)||'{}');
   for(const m in save.score)save.score[m]=Math.max(0,num(raw.score&&raw.score[m]));
   for(const m of MEDALS)save.medals[m]=Math.max(0,num(raw.medals&&raw.medals[m]));
   save.height=Math.max(0,num(raw.height));save.line=Math.max(0,num(raw.line));
   for(const k of ['music','fx'])if(Number.isFinite(raw[k]))save[k]=clamp(raw[k],0,1);
-  for(const k of ['muted','assist'])if(typeof raw[k]==='boolean')save[k]=raw[k];
+  if(typeof raw.muted==='boolean')save.muted=raw.muted;
+  save.help=HELPS.includes(raw.help)?raw.help:raw.assist===false?'pure':'real'; // older saves hold a switch
   save.runs=Math.max(0,Math.floor(num(raw.runs)));
   if(Array.isArray(raw.tricks))save.tricks=[...new Set(raw.tricks.filter(id=>typeof id==='string'))];
   save.tier=clamp(Math.floor(num(raw.tier)),0,3);
   for(const k of ['taught','shown'])for(const id in raw[k]||{})save[k][id]=Math.max(0,num(raw[k][id]));
+  save.playerName=cleanName(raw.playerName);
   if(raw.character==='female')save.character='female';
   if(MODES[raw.mode])save.mode=raw.mode;
 }catch(error){/* blocked or broken storage: play without it */}
@@ -46,14 +53,14 @@ function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(err
 /* ---------- State ---------- */
 let sim=null,render=null,audio=null;
 let ui='boot',mode=save.mode,returnPanel=null,opener=null;
-let runAssist=true,hitstop=0,last=0,shownScore=0,scoreGoal=0,scoreRate=0,resultTimer=0,photoWanted=false,soundUnlocked=false,resultCount=null,resultsAt=0;
+let pumpHelp=true,hitstop=0,last=0,shownScore=0,scoreGoal=0,scoreRate=0,resultTimer=0,photoWanted=false,soundUnlocked=false,resultCount=null,resultsAt=0;
 const coarse=matchMedia('(pointer:coarse)').matches;
 let touchUser=coarse||new URLSearchParams(location.search).has('touch');
 document.body.classList.toggle('touch',touchUser);
 
 /* ---------- Input ---------- */
-const NAMES=['crouch','left','right','up','down','grab','grind','plant','brake'];
-const KEYS={Space:'crouch',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyG:'grab',KeyS:'grab',KeyF:'grind',KeyX:'grind',KeyD:'plant',ShiftLeft:'brake',ShiftRight:'brake'};
+const NAMES=['crouch','left','right','up','down','legs','grab','plant','grind','brake'];
+const KEYS={Space:'crouch',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'legs',KeyS:'grab',KeyD:'plant',KeyF:'grind',KeyX:'grind',ShiftLeft:'brake',ShiftRight:'brake'};
 const heldKeys=new Set(),tapped=new Map(),touches=new Map(),forced={},input={};
 for(const n of NAMES){forced[n]=false;input[n]=false;}
 function readInput(){
@@ -97,35 +104,39 @@ addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!touchUser){touch
 function applySound(){
   call(audio,'Audio','setVolumes',{music:save.music,fx:save.fx});
   call(audio,'Audio','setMuted',TEST||save.muted||document.hidden);
-  const on=soundUnlocked&&!save.muted;
-  document.body.classList.toggle('sound-on',on);
-  $('muteBtn').setAttribute('aria-pressed',String(save.muted));$('muteLabel').textContent=save.muted?'Sound off':'Sound on';
-  $('soundButton').setAttribute('aria-label',on?'Turn sound off':'Turn sound on');
-  $('soundState').textContent=on?'Playing · tap to mute':save.muted?'Sound is off · tap to turn on':'Tap once for music in the skate shop';
+  $('muteBtn').setAttribute('aria-pressed',String(save.muted));
+  $('soundEnabled').checked=!save.muted;
 }
-function unlock(){call(audio,'Audio','unlock');if(!soundUnlocked){soundUnlocked=true;applySound();}}
+function unlock(){
+  call(audio,'Audio','unlock');
+  if(!soundUnlocked&&ui==='menu')menuMusic();
+  soundUnlocked=true;
+}
 function menuMusic(){call(audio,'Audio','music','menu');}
-function toggleMute(){
-  if(!soundUnlocked){save.muted=false;unlock();if(ui==='menu')menuMusic();}
-  else save.muted=!save.muted;
-  applySound();persist();
-}
-function click(kind){if(soundUnlocked)call(audio,'Audio','ui',kind||'click');}
+function toggleMute(){save.muted=!save.muted;applySound();unlock();persist();}
+function click(kind){if(!soundUnlocked&&ui==='menu')unlock();if(soundUnlocked)call(audio,'Audio','ui',kind||'click');}
 
 /* ---------- Screens ---------- */
 function setUi(next){
   ui=next;clearInput();
   $('menu').hidden=next!=='menu';$('paused').hidden=next!=='paused';$('results').hidden=next!=='results';
-  $('ghud').hidden=next!=='playing'&&next!=='paused';$('pauseBtn').hidden=next!=='playing';$('headerHelp').hidden=next!=='menu';
+  $('ghud').hidden=next!=='playing'&&next!=='paused';$('pauseBtn').hidden=next!=='playing';
   document.body.classList.toggle('playing',next!=='menu');document.body.classList.toggle('running',next==='playing');
-  if(next==='menu'){renderBests();layoutBoard();}
   if(next==='paused')$('resumeBtn').focus();
   if(next==='results'){resultsAt=performance.now();$('results').scrollTop=0;$('results').focus({preventScroll:true});}
   resize();
 }
-function openPanel(id){opener=document.activeElement;if(ui==='playing')setUi('paused');returnPanel=id;const el=$(id);el.hidden=false;el.tabIndex=-1;el.scrollTop=0;el.focus({preventScroll:true});click();}
+function openPanel(id){
+  opener=document.activeElement;
+  if(ui==='playing')setUi('paused');
+  if(ui==='paused'||ui==='results')$(ui).hidden=true;
+  returnPanel=id;
+  const el=$(id);el.hidden=false;el.tabIndex=-1;el.scrollTop=0;el.focus({preventScroll:true});click();
+}
 function closePanel(){
-  if(!returnPanel)return false;$(returnPanel).hidden=true;returnPanel=null;
+  if(!returnPanel)return false;
+  $(returnPanel).hidden=true;returnPanel=null;
+  if(ui==='paused'||ui==='results')$(ui).hidden=false;
   if(opener&&opener.isConnected&&opener!==document.body&&!opener.closest('[hidden]'))opener.focus();else if(ui==='paused')$('resumeBtn').focus();
   opener=null;return true;
 }
@@ -143,23 +154,29 @@ function selectCharacter(value){
 }
 function makeSim(){
   if(!RS2.Sim||typeof RS2.Sim.create!=='function'){warnOnce('Sim.create is missing');return null;}
-  try{return RS2.Sim.create({mode,best:{height:save.height,score:save.score[mode]},assist:save.assist});}catch(error){warnOnce('Sim.create threw',error);return null;}
+  try{return RS2.Sim.create({mode,best:{height:save.height,score:save.score[mode]},help:save.help});}catch(error){warnOnce('Sim.create threw',error);return null;}
 }
 function start(value){
+  const fromMenu=ui==='menu';
   if(value)selectMode(value);
-  returnPanel=null;for(const id of ['help','settings','reference','bests','book'])$(id).hidden=true;
+  returnPanel=null;for(const id of ['help','settings','bests','book'])$(id).hidden=true;
   unlock();
   const next=makeSim();
   if(!next){$('loadError').hidden=false;$('loadError').textContent='The ramp is not ready yet. Reload the page.';return false;}
   sim=next;hitstop=0;shownScore=scoreGoal=0;resultTimer=0;resultCount=null;
-  runAssist=save.assist;resetHud();
+  pumpHelp=save.help!=='pure';resetHud();
   if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
   setUi('playing');last=performance.now();
-  call(render,'Render','reset',sim.state);
+  call(render,'Render','reset',sim.state,fromMenu);
   call(audio,'Audio','ui','start');call(audio,'Audio','music','run');
   persist();return true;
 }
-function toMenu(){endSlowmo();hitstop=0;resultCount=null;setUi('menu');call(audio,'Audio','update',null,0);if(soundUnlocked)menuMusic();$('startBtn').focus({preventScroll:true});}
+function toMenu(){
+  endSlowmo();hitstop=0;resultCount=null;
+  sim=makeSim();call(render,'Render','reset',sim.state);
+  setUi('menu');call(audio,'Audio','update',null,0);if(soundUnlocked)menuMusic();
+  $('startBtn').focus({preventScroll:true});
+}
 function quitRun(){
   if(sim&&mode==='frei'&&sim.state.phase!=='ready'&&typeof sim.finish==='function'){
     call(sim,'Sim','finish');call(sim,'Sim','step',1/60,readInput());
@@ -236,27 +253,15 @@ function bestRows(){
 }
 function renderBests(){
   const rows=bestRows();
-  for(const id of ['hallBoardList','bestsList']){
-    $(id).replaceChildren(...rows.map(([name,value],i)=>{
-      const li=document.createElement('li');
-      for(const [cls,text] of [['rank',i+1],['name',name],['score',value]]){const s=document.createElement('span');s.className=cls;s.textContent=cls==='rank'?'★':text;li.append(s);}
-      return li;
-    }));
-  }
-  $('hallBtn').hidden=!rows.length;
-  for(const el of document.querySelectorAll('.book-count'))el.textContent=bookCount();
-  $('menuBest').textContent=String(Math.round(Math.max(...Object.values(save.score)))).padStart(6,'0');
-}
-// The board must not cover the speech bubble or the shop controls; both move with the art, so measure.
-function layoutBoard(){
-  const board=$('hallBoard');board.classList.remove('is-visible','is-compact');board.style.top='';
-  if(ui!=='menu'||!$('hallBoardList').children.length||!matchMedia('(min-width:701px) and (min-height:600px)').matches)return;
-  const menu=$('menu').getBoundingClientRect(),bubble=document.querySelector('.shop-bubble').getBoundingClientRect(),limit=document.querySelector('.shop-controls').getBoundingClientRect().top-10;
-  const free=bubble.left-(menu.left+menu.width*.045)-28;
-  if(free>=280)board.style.width=Math.min(free,380)+'px';
-  else{board.style.width=Math.min(menu.width*.3,380)+'px';board.style.top=(bubble.bottom-menu.top+16)+'px';}
-  board.classList.add('is-visible');
-  if(board.getBoundingClientRect().bottom>limit){board.classList.add('is-compact');if(board.getBoundingClientRect().bottom>limit)board.classList.remove('is-visible');}
+  $('bestsTitle').textContent=save.playerName?save.playerName+'’s bests':'YOUR BESTS';
+  $('bestsNote').textContent=rows.length?'Saved in this browser.':'Finish a run to set your first record.';
+  $('bestsList').replaceChildren(...rows.map(([name,value])=>{
+    const li=document.createElement('li');
+    for(const [cls,text] of [['rank','★'],['name',name],['score',value]]){
+      const span=document.createElement('span');span.className=cls;span.textContent=text;li.append(span);
+    }
+    return li;
+  }));
 }
 
 /* ---------- HUD ---------- */
@@ -268,7 +273,7 @@ let coachId='',lastRecord=-99,recordAir=false,coachBox=null,tags=[],crossPump=fa
 const SKATE='<svg class="life" viewBox="0 0 32 32"><path d="M8 3h10v11l9 4v6H6V10z"/><circle cx="10" cy="27" r="4"/><circle cx="23" cy="27" r="4"/></svg>';
 
 function resetHud(){
-  textCache.clear();coachId='';lifeCount=-1;lastRecord=-99;recordAir=false;coachBox=null;tags=[];crossPump=false;send=false;tucked=false;flipHint=-99;turn={};$('spinOut').hidden=true;showing={};runShown={};lips=0;runTricks=new Set();copingBest=null;clearTimeout(lineTimer);$('lipLine').hidden=$('lipMeter').hidden=true;$('chase').hidden=true;
+  textCache.clear();coachId='';lifeCount=-1;lastRecord=-99;recordAir=false;coachBox=null;tags=[];crossPump=false;send=false;tucked=false;flipHint=-99;turn={};$('needles').hidden=true;showing={};runShown={};lips=0;runTricks=new Set();copingBest=null;clearTimeout(lineTimer);$('lipLine').hidden=$('lipMeter').hidden=true;$('chase').hidden=true;
   for(const id of ['trickStrip','pumpChips','words','countdown','tags'])$(id).replaceChildren();
   $('timerBox').className='badge';$('coachBubble').hidden=true;
   resetCard();resetAirMemory();$('loadHint').hidden=save.runs>=3;
@@ -292,7 +297,7 @@ function drawLeg(leg,load){
 const LOAD_LIMIT=num(RS2.Sim&&RS2.Sim.TUNING&&RS2.Sim.TUNING.LEG_G)||4,LOAD_MAX=LOAD_LIMIT*1.25; // the marker sits at 80 %, see .load in game.css
 // The band follows the sim's coach, so the widget and the bubble never contradict each other.
 function legBand(s){
-  if(s.mode==='air')return '← → SPIN · TUCK = FASTER';
+  if(s.mode==='air')return s.spin&&s.spin.rate||s.flip&&s.flip.rate?'LET GO TO STOP':'HOLD ← → TO SPIN';
   if(s.mode!=='ground')return onCoping(s)?s.lip.green&&s.lip.kind!=='stall'?'LET GO IN GREEN':'HOLD IT':'OUCH';
   const hint=s.coach&&s.coach.id,rising=Math.abs(s.s)>RS2.Sim.RAMP.FLAT&&s.u*s.s>0;
   if(hint==='crouch')return 'GET LOW';
@@ -335,14 +340,14 @@ function updateHud(dt){
 
   lipMeter(s);
   show('readyPrompt',s.phase==='ready');
-  if(s.phase==='ready'){setText('readyText',touchUser?'PUMP: DROP IN':'SPACE: DROP IN');show('readyKey',!touchUser);}
+  if(s.phase==='ready'){setText('readyName',save.playerName);setText('readyText',touchUser?'PUMP: DROP IN':'SPACE: DROP IN');show('readyKey',!touchUser);}
 
   const chasing=mode==='ruhm'&&save.score.ruhm>0&&s.timeLeft!=null&&s.timeLeft<=10&&s.phase!=='ready';
   show('chase',chasing);
   if(chasing){const gap=Math.round(num(s.score))-save.score.ruhm;setText('chase',gap>0?'NEW BEST +'+points(gap):points(1-gap)+' TO BEAT BEST');toggle('chase','won',gap>0);}
 
-  if(air&&s.tuck>.5&&(!s.spin||s.spin.target>s.spin.done))tucked=true; // tucked while it turns
-  spinReadout(s,air,dt);
+  if(air&&s.tuck>.5&&(num(s.spin?.rate)||num(s.flip?.rate)))tucked=true; // tucked while it turns
+  needles(s,air);
   moveTags(dt);
   updateCoach(s,chasing,dt);
 }
@@ -358,18 +363,21 @@ function cueStrip(s){
 }
 
 /* ---------- Coping: release ring, grind line and what the arrows do right now ---------- */
-const onCoping=s=>!!(s.lip&&s.lip.kind);
+const onCoping=s=>!!(s.lip&&s.lip.kind),onPlates=s=>onCoping(s)&&!!TRICKS[s.lip.trick]&&TRICKS[s.lip.trick].family==='slide';
 let runTricks=new Set(),copingBest=null,lineTimer=0,lips=0;
 function padLabels(s,air){
   let up=air?canFlip(s)?'FLIP':'':'CARVE',down=up,left=air?'SPIN':'180',right=left;
   if(onCoping(s)){
     const {kind,trick}=s.lip;up=down=left=right='';
-    if(kind==='grind'){
-      up=trick==='axle'||trick==='fiveo'?'5-0':'AXLE';down='SOUL';
-      left=trick==='fsslide'||trick==='backslide'?'BACKSLIDE':'FS SLIDE';right=trick==='bsslide'||trick==='backslide'?'BACKSLIDE':'BS SLIDE';
+    if(onPlates(s)){up=trick==='backslide'?'':'BACKSLIDE';down=trick==='fastslide'?'':'FASTSLIDE';left=trick==='fsslide'?'':'FS SLIDE';right=trick==='bsslide'?'':'BS SLIDE';}
+    else if(kind==='grind'){up=trick==='axle'||trick==='fiveo'?'5-0':'AXLE';down=trick==='soul'?'':'SOUL';
     }else if(trick==='invert')up='DEATH DROP';
     else if(trick==='rock')left=right='ROCK N’ ROLL';
-  }else if(air&&input.grab){up='LIU KANG';down='METHOD';}
+  }else if(s.lip&&s.lip.pending){ // a coping key is armed: the arrows already belong to it
+    up=down=left=right='';
+    if(s.lip.pending==='slide'){up='BACKSLIDE';down='FASTSLIDE';right='BS SLIDE';}else if(s.lip.pending==='grind'){up='AXLE';down='SOUL';}
+  }else if(air&&(s.legTrick||input.legs&&!input.grab)){up='STRAIGHT LEG';down='ZEN';}
+  else if(air&&input.grab){up='LIU KANG';down='METHOD';}
   setText('padUp',up);setText('padDown',down);setText('padLeft',left);setText('padRight',right);
 }
 function lipMeter(s){
@@ -385,10 +393,10 @@ function lipMeter(s){
   $('lipGreen').style.display=timed?'':'none'; // SVG has no hidden property
   if(timed){const from=clamp(l.green[0],0,1)*100,to=clamp(l.green[1],0,1)*100;$('lipGreen').style.strokeDasharray=`0 ${from.toFixed(1)} ${(to-from).toFixed(1)} 100`;}
   toggle('lipMeter','green',!!l.inGreen);setText('lipSum',s.pending>=1?'+'+points(s.pending):'');
-  const key=l.kind==='grind'?'grind':'plant',hint=timed&&l.trick!=='deathdrop'&&l.trick!=='handplant'&&!(save.taught.exit>=3);
+  const key=l.kind!=='grind'?'plant':onPlates(s)?'legs':'grind',hint=timed&&l.trick!=='deathdrop'&&l.trick!=='handplant'&&!(save.taught.exit>=3);
   show('lipHint',hint);if(hint)setText('lipHint',l.inGreen?'LET GO!':'release '+keyName(key)+' in green');
 }
-function keyName(action){return touchUser?{crouch:'PUMP',tuck:'TUCK'}[action]||action.toUpperCase():{crouch:'SPACE',tuck:'SPACE',grind:'F',plant:'D',grab:'G'}[action];}
+function keyName(action){return touchUser?{crouch:'PUMP',tuck:'TUCK'}[action]||action.toUpperCase():{crouch:'SPACE',tuck:'SPACE',legs:'A',grab:'S',plant:'D',grind:'F'}[action];}
 function lipBonus(text){$('lipBonus').replaceChildren(...(text?[Object.assign(document.createElement('span'),{textContent:text})]:[]));}
 const EXITS={perfekt:['PERFECT EXIT','perfect'],early:['EARLY',''],sketchy:['SKETCHY','bad'],hop:['HOP','perfect'],auto:['AUTO','']};
 function lipLine(ev){
@@ -400,15 +408,17 @@ function lipLine(ev){
 }
 
 /* ---------- Trick book: every trick the sim knows, ticked once landed ---------- */
-const FAMILIES=[['grind','Grinds'],['slide','Slides'],['stall','Stalls'],['plant','Plants'],['grab','Grabs'],['spin','Spins'],['flip','Flips']];
+const FAMILIES=[['grind','Grinds'],['slide','Slides'],['stall','Stalls'],['plant','Plants'],['air','Leg tricks'],['grab','Grabs'],['spin','Spins'],['flip','Flips']];
 // {action} becomes the key or the touch button.
 const HOW={
-  fifty:'Hold {grind} at the coping',axle:'↑ in a grind',fiveo:'↑, then ↑ again in a grind',soul:'↓ in a grind',fsslide:'← in a grind',bsslide:'→ in a grind',backslide:'In a slide, its arrow again: ← ← or → →',
+  fifty:'Hold {grind} at the coping',axle:'↑ in a grind',fiveo:'↑, then ↑ again in a grind',soul:'↓ in a grind',
+  fsslide:'Hold {legs} at the coping',bsslide:'→ in a slide',backslide:'↑ in a slide',fastslide:'↓ in a slide',fsstall:'Tap {legs} at the coping',
   rock:'Tap {grind} at the coping, from below',rocknroll:'← or → during a Rock to Fakie',toestall:'Tap {grind} at the coping, out of an air',
   handplant:'Tap {plant} at the coping, from below',invert:'Hold {plant} at the coping, let go in green',deathdrop:'↑ during an Invert, in green',
   safety:'Hold {grab} in the air',liukang:'Hold {grab}, then ↑ in the air',method:'Hold {grab}, then ↓ in the air',cannonball:'Tuck with {tuck}, then hold {grab}',
-  spin180:'Tap ← or → in the air',spin360:'Hold ← or → in the air',spin540:'Hold ← or → and tuck with {tuck}',spin720:'Hold ← or → and tuck, higher',spin900:'Hold ← or → and tuck, near the top height',spin1080:'Hold ← or → from the lip and tuck, top height',
-  backflip:'Press ↑ in a high air',frontflip:'Press ↓ in a high air',backflip2:'Hold ↑ and tuck with {tuck}, higher',frontflip2:'Hold ↓ and tuck with {tuck}, higher',
+  straddle:'Hold {legs} in the air',straightleg:'Hold {legs}, then ↑ in the air',zen:'Hold {legs}, then ↓ in the air',
+  spin180:'Tap ← or → in the air',spin360:'Hold ← or →, let go in green',spin540:'Hold ← or → longer, or tuck with {tuck}',spin720:'Hold ← or → and tuck, higher',spin900:'Hold ← or → and tuck, near the top height',spin1080:'Hold ← or → from the lip and tuck, top height',
+  backflip:'Hold ↑ in a high air, let go in green',frontflip:'Hold ↓ in a high air, let go in green',backflip2:'Hold ↑ and tuck with {tuck}, higher',frontflip2:'Hold ↓ and tuck with {tuck}, higher',
 };
 const TRICKS=RS2.Sim&&RS2.Sim.TRICKS||{},TRICK_IDS=Object.keys(TRICKS);
 const trickId=name=>TRICK_IDS.find(id=>TRICKS[id].name===String(name).replace(/^Fakie /,''));
@@ -440,20 +450,22 @@ const LESSONS=[
   {id:'pump',text:s=>climbing(s)?'Extend in the curve':'Stay low on the flat',key:s=>climbing(s)?'PUMP RELEASE':'PUMP HOLD',doing:s=>input.crouch!==climbing(s)},
   {id:'zone',need:'cue',text:()=>'Hit the lime zone',key:()=>'PUMP RELEASE',doing:s=>climbing(s)&&!input.crouch},
   {id:'grind',need:'lip',when:()=>lips>=2,text:()=>'At the top to grind',key:()=>'GRIND HOLD',doing:()=>input.grind},
-  {id:'arrows',need:'lip',coping:true,when:()=>save.taught.grind>0,text:()=>'Change the grind',key:()=>'↑ ↓ ← →',doing:()=>input.up||input.down||input.left||input.right},
+  {id:'arrows',need:'lip',coping:true,when:()=>save.taught.grind>0,text:s=>onPlates(s)?'Change the slide':'Change the grind',key:s=>onPlates(s)?'→ ↑ ↓':'↑ ↓',doing:()=>input.up||input.down||input.left||input.right},
   {id:'plant',need:'lip',when:()=>save.taught.grind>0,text:()=>'At the top, let go in green',key:()=>'PLANT HOLD',doing:()=>input.plant},
   {id:'turn',need:'pivot',text:()=>'Tap for a quick 180',key:()=>'← →',doing:s=>s.pivot.active||RS2.Sim.rampPoint(s.s).y>1.8},
-  {id:'airspin',need:'spin',air:true,text:()=>'Spin. Let go to land',key:()=>'← → HOLD',doing:s=>input.left||input.right||s.spin.target>0},
-  {id:'spintuck',need:'spin',air:true,when:s=>s.spin.target>0&&save.taught.airspin>=LESSON_DONE,text:()=>'Spin faster',key:()=>'TUCK HOLD',doing:()=>input.crouch},
-  {id:'flip',need:'spin',air:true,when:s=>canFlip(s)&&!s.spin.target&&save.taught.airspin>=LESSON_DONE,text:()=>'Flip',key:()=>'↑',doing:s=>input.up||input.down||s.flipTarget>0||s.spin.target>0||s.vel.y<0},
+  {id:'spinhold',need:'spin',air:true,text:()=>'Spin. Let go to stop',key:()=>'← → HOLD',doing:s=>input.left||input.right||s.spin.dir!==0},
+  {id:'needle',need:'spin',air:true,when:s=>s.spin.dir!==0&&save.taught.spinhold>=LESSON_DONE,text:()=>'Needle in green = clean',key:()=>'LET GO'},
+  {id:'spintuck',need:'spin',air:true,when:s=>s.spin.dir!==0&&save.taught.spinhold>=LESSON_DONE,text:()=>'Faster, harder to stop',key:()=>'TUCK HOLD',doing:()=>input.crouch},
+  {id:'fliphold',need:'flip',air:true,when:s=>canFlip(s)&&!s.spin.dir&&save.taught.spinhold>=LESSON_DONE,text:()=>'Flip. Let go to stop',key:()=>'↑ HOLD',doing:s=>input.up||input.down||s.flip.dir!==0||s.spin.dir!==0||s.vel.y<0},
+  {id:'letters',need:'legTrick',air:true,when:s=>s.apex>=1&&save.taught.spinhold>=LESSON_DONE,text:()=>'Hold a trick, let go to land',key:()=>'LEGS · GRAB',doing:s=>input.legs||input.grab||s.spin.dir!==0||s.flip.dir!==0||s.vel.y<0},
   {id:'pop',need:'cue',assist:true,text:()=>'Right at the lip to pop',key:()=>'PUMP RELEASE'},
-  {id:'soft',need:'cue',air:true,assist:true,text:()=>'Just before touchdown',key:()=>'TUCK PRESS',doing:s=>input.crouch||s.spin?.target>0||s.flipTarget>0},
+  {id:'soft',need:'cue',air:true,assist:true,text:()=>'Just before touchdown',key:()=>'TUCK PRESS',doing:s=>input.crouch||s.spin?.dir||s.flip?.dir},
 ];
 const LESSON_DONE=2,LESSON_SHOWN=10,LESSON_RUN=3,LESSON_TIME=4;
 let showing={},runShown={};
 function climbing(s){return Math.abs(s.s)>RS2.Sim.RAMP.FLAT&&s.u*s.s>0;}
 function learned(id){save.taught[id]=(save.taught[id]||0)+1;if(save.taught[id]<=LESSON_DONE)persist();}
-function lesson(){return LESSONS.find(l=>!!l.air===(sim.state.mode==='air')&&!!l.coping===(sim.state.mode==='grind')&&(l.id===showing.id&&!(save.taught[l.id]>=LESSON_DONE)||!(runShown[l.id]>=LESSON_RUN)&&(!l.when||l.when(sim.state))&&(!l.need||l.need in sim.state)&&(!l.assist||runAssist)&&!(save.taught[l.id]>=LESSON_DONE)&&!(save.shown[l.id]>=LESSON_SHOWN)));}
+function lesson(){return LESSONS.find(l=>!!l.air===(sim.state.mode==='air')&&!!l.coping===(sim.state.mode==='grind')&&(l.id===showing.id&&!(save.taught[l.id]>=LESSON_DONE)||!(runShown[l.id]>=LESSON_RUN)&&(!l.when||l.when(sim.state))&&(!l.need||l.need in sim.state)&&(!l.assist||pumpHelp)&&!(save.taught[l.id]>=LESSON_DONE)&&!(save.shown[l.id]>=LESSON_SHOWN)));}
 function updateCoach(s,chasing,dt){
   const bubble=$('coachBubble'),air=s.mode==='air',small=stageW<=700||innerHeight<=500;
   let hint=null;
@@ -470,7 +482,7 @@ function updateCoach(s,chasing,dt){
   }
   const id=hint.id+hint.text+touchUser;if(coachId===id)return;
   coachId=id;bubble.hidden=false;$('coachText').textContent=hint.text;
-  $('coachKey').textContent=touchUser?hint.key:hint.key.replace(/PUMP|TUCK/,'SPACE').replace('GRIND','F').replace('PLANT','D');
+  $('coachKey').textContent=touchUser?hint.key:hint.key.replace(/PUMP|TUCK/,'SPACE').replace('GRIND','F').replace('PLANT','D').replace('LEGS','A').replace('GRAB','S');
   const r=bubble.getBoundingClientRect(),stage=$('stage').getBoundingClientRect();
   coachBox={l:r.left-stage.left,r:r.right-stage.left,t:r.top-stage.top,b:r.bottom-stage.top};
 }
@@ -480,31 +492,45 @@ function teach(ev){
   else if(ev.type==='takeoff'){tucked=false;if(ev.pop)learned('pop');}
   else if(ev.type==='lipVariant'){if(sim.state.mode==='grind')learned('arrows');}
   else if(ev.type==='lipEnd'){if(ev.kind!=='stall'){learned(ev.kind);if(ev.exit==='perfekt')learned('exit');}}
-  else if(ev.type==='land'){const r=ev.rotation||{};if(r.yaw>=180)learned('airspin');if(r.yaw>=360&&tucked)learned('spintuck');if(r.flips>=1)learned('flip');if(ev.absorb)learned('soft');}
+  else if(ev.type==='land'){const r=ev.rotation||{};if(r.yaw>=180){if(ev.clean&&save.taught.spinhold>=LESSON_DONE)learned('needle');learned('spinhold');}if(r.yaw>=360&&tucked)learned('spintuck');if(r.flips>=1)learned('fliphold');if(ev.grab)learned('letters');if(ev.absorb)learned('soft');}
 }
 
-/* ---------- Live rotation: turned so far and where it will stop, lime once a landing would be clean ---------- */
+/* ---------- Landing needle: where the turn would stop if the key were let go now, on a ring of landing positions ---------- */
 const FLIP_APEX=num(RS2.Sim&&RS2.Sim.TUNING&&RS2.Sim.TUNING.FLIP_MIN_APEX)||1.5;
 const canFlip=s=>s.apex>=FLIP_APEX;
-function tooLate(){if(turn.late===undefined)turn.late=.7;} // once per air
-function spinReadout(s,air,dt){
-  if(!s.spin||onCoping(s)||!air&&!(turn.late>0)){if(turn.on||turn.late!==undefined)$('spinOut').hidden=true;turn={};return;} // TOO LATE outlasts the touchdown
-  const box=$('spinOut'),half=Math[s.spin.aligned?'round':'floor']((s.spin.done+1)/180),goal=Math.max(s.spin.target,half*180),flips=num(s.flipTarget),flipped=Math.floor(Math.abs(num(s.pitch))/(Math.PI*2)+.01);
-  if(turn.late>0)turn.late-=dt;
-  const parts=[];if(s.spin.dir)turn.dir=s.spin.dir; // the sim clears dir once the turn is complete
-  if(goal)parts.push((turn.dir<0?'↻ ':'↺ ')+(half*180<goal?half*180+'° → ':'')+goal+'°');
-  if(flips)parts.push('FLIP '+(flipped<flips?flipped+' → ':'')+flips);
-  const late=turn.late>0,on=late||parts.length>0;show('spinOut',on);if(!on)return;
-  setText('spinTurn',parts.join(' · '));show('spinTurn',parts.length>0);show('spinLate',late);
-  toggle('spinOut','aligned',!!s.spin.aligned&&half*180>=goal&&flipped>=flips); // lime only once the whole turn is done
-  if(parts.length&&!turn.on){turn.on=true;document.querySelectorAll('#words .word').forEach(el=>el.remove());} // one voice at a time
-  const step=half+flipped*10;if(turn.step!==undefined&&step>turn.step)$('spinTurn').animate([{scale:1.4},{scale:1}],{duration:150,easing:'ease-out'});turn.step=step;
+const RINGS={spin:[180,'spinRing','spinNeedle','spinAt','spinCount'],flip:[360,'flipRing','flipNeedle','flipAt','flipCount']};
+const tuning=(k,v)=>num(RS2.Sim&&RS2.Sim.TUNING&&RS2.Sim.TUNING[k])||v,CLEAN=tuning('CLEAN',18),SKETCHY=tuning('SKETCHY',40);
+for(const k in RINGS)for(const [cls,arc] of [['ok',SKETCHY],['good',CLEAN]]){const el=$(RINGS[k][1]).querySelector('.ring-'+cls);el.style.strokeDasharray=2*arc+' '+(RINGS[k][0]-2*arc);el.style.strokeDashoffset=arc;}
+// One ring per axis: landing positions as arcs, a dot for the rider now, the needle where the turn stops if the key is let go now.
+function ring(k,q,clockwise){
+  const [unit,box,needle,dot,count]=RINGS[k],on=q.dir!==0;show(box,on);if(!on){delete turn[k];return false;}
+  const way=clockwise?1:-1;
+  $(needle).style.transform=`rotate(${(way*q.stop).toFixed(1)}deg)`;$(dot).style.transform=`rotate(${(way*q.done).toFixed(1)}deg)`;
+  if($(box).dataset.grade!==q.grade)$(box).dataset.grade=q.grade;
+  const n=Math.max(0,Math.round(q.stop/unit)); // the landing the needle points at, so number and colour judge the same turn
+  setText(count,n?k==='flip'?'×'+n:String(n*180):k==='flip'?'FLIP':clockwise?'↻':'↺');
+  toggle(count,'way',!n&&k==='spin');if(turn[k]!==undefined&&n>turn[k])$(count).animate([{scale:1.5},{scale:1}],{duration:150,easing:'ease-out'});turn[k]=n;
+  return true;
+}
+function needles(s,air){
+  const on=air&&s.spin&&s.flip&&(s.spin.dir||s.flip.dir);show('needles',!!on);if(!on){turn={};return;}
+  ring('spin',s.spin,s.spin.dir<0);ring('flip',s.flip,s.flip.dir*s.wall*(s.fakie?-1:1)<0); // the flip ring turns the way the rider does on screen
+  if(!turn.on){turn.on=true;document.querySelectorAll('#words .word').forEach(el=>el.remove());} // one voice at a time
   // Below the rider, or above when the pads are in the way. The apex tag sits beside.
-  const c=riderPoint(0),up=riderPoint(1.15),reach=Math.max(30,Math.abs(c.y-up.y)),w=box.offsetWidth,h=box.offsetHeight,low=stageH-safe.bottom-h-6;
+  const box=$('needles'),c=riderPoint(0),up=riderPoint(1.15),reach=Math.max(30,Math.abs(c.y-up.y)),w=box.offsetWidth,h=box.offsetHeight,low=stageH-safe.bottom-h-6;
   if(turn.above===undefined)turn.above=c.y+reach>low;else if(!turn.above&&c.y+reach>low+20)turn.above=true;
   const edge=stageW<=700?$('hmNow').getBoundingClientRect().left-$('stage').getBoundingClientRect().left:0,wide=edge>stageW/2?edge:stageW; // clear of the height value on phones
   const x=clamp(c.x-w/2,6,Math.max(6,wide-w-6)),y=clamp(turn.above?c.y-reach-h:c.y+reach,safe.top+6,Math.max(safe.top+6,low));
-  box.box={l:x,r:x+w,t:y,b:y+h};box.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  box.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+}
+// Why a landing was not clean, in the words of the landing model.
+function landingFault(ev){
+  const off=Math.max(num(ev.spinErr),num(ev.flipErr));
+  return ev.turning?'STILL TURNING':off>CLEAN?Math.round(off)+'° OFF':input.grab||input.legs?'STILL HOLDING '+keyName(input.grab?'grab':'legs'):'STILL TUCKED';
+}
+function bailFault(ev){
+  if(ev.reason==='rotation'){const s=sim.state,off=(a,unit)=>{const d=Math.abs(num(a))*180/Math.PI%unit;return Math.min(d,unit-d);};return Math.round(Math.max(off(s.yaw,180),off(s.pitch,360)))+'° OFF';}
+  return {grab:'LET GO BEFORE YOU LAND',tuck:'STILL TUCKED',lip:'HELD TOO LONG'}[ev.reason]||'';
 }
 
 /* ---------- Small tags that travel with the rider ---------- */
@@ -518,9 +544,9 @@ function moveTags(dt){
   if(!tags.length)return;
   for(const t of tags)if((t.left-=dt)<=0)t.el.remove();
   tags=tags.filter(t=>t.left>0);if(!tags.length)return;
-  const p=riderPoint(0),side=p.x>stageW/2?-1:1,gap=stageW<=700?34:52; // always toward the middle, clear of the wall
+  const p=riderPoint(0),body=riderBox(),side=p.x>stageW/2?-1:1; // always toward the middle, clear of the wall and the body
   tags.forEach((t,i)=>{
-    const x=clamp(p.x+side*gap-(side<0?t.w:0),6,Math.max(6,stageW-t.w-6)),y=clamp(p.y-t.h/2+i*(t.h+5),safe.top+6,Math.max(safe.top+6,stageH-safe.bottom-t.h-6));
+    const x=clamp(side<0?body.l-t.w:body.r,6,Math.max(6,stageW-t.w-6)),y=clamp(p.y-t.h/2+i*(t.h+5),safe.top+6,Math.max(safe.top+6,stageH-safe.bottom-t.h-6));
     t.box={l:x,r:x+t.w,t:y,b:y+t.h};t.el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   });
 }
@@ -569,7 +595,7 @@ function word(text,color,size,opts={}){
   const wide=label.offsetWidth*(opts.plain?1.1:1.68),fit=clamp(stageW*.58/(wide*size),.62,1);size*=fit;inner.style.setProperty('--s',size.toFixed(2));
   const hw=wide*size/2,hh=label.offsetHeight*size*(opts.plain?.6:1.08),beside=ax<0?body.l-hw:body.r+hw,edge=ay<0?body.t-hh:body.b+hh;
   const top=safe.top+hh+8,bottom=Math.max(top,stageH-safe.bottom-hh-8),taken=[...layer.children].filter(other=>other!==el&&other.box).map(other=>other.box),stage=$('stage').getBoundingClientRect();
-  for(const id of ['heightMeter','lineCard','gMult','lcPop','lipMeter','lipLine','spinOut']){const r=$(id).getBoundingClientRect();if(r.width)taken.push({l:r.left-stage.left,r:r.right-stage.left,t:r.top-stage.top,b:r.bottom-stage.top});}
+  for(const id of ['heightMeter','lineCard','gMult','lcPop','lipMeter','lipLine','needles']){const r=$(id).getBoundingClientRect();if(r.width)taken.push({l:r.left-stage.left,r:r.right-stage.left,t:r.top-stage.top,b:r.bottom-stage.top});}
   if(coachBox&&(!$('coachBubble').hidden||lesson()))taken.push(coachBox); // a lesson may return any moment
   for(const t of tags)taken.push(t.box);
   const slot=$('trickStrip');taken.push({l:slot.offsetLeft,r:slot.offsetLeft+Math.min(slot.offsetWidth,260),t:slot.offsetTop,b:slot.offsetTop+44});
@@ -635,13 +661,11 @@ function hud(ev){
       lips++;
       $('trickStrip').replaceChildren();send=crossPump&&ev.pop==='perfekt';
       if(ev.pop)riderTag(ev.pop==='perfekt'?'PERFECT POP'+(ev.bonus>=.05?' '+speedText(ev.bonus):''):'POP!',ev.pop==='perfekt'?'perfect':'');
-      else if(ev.predictedApex>1&&!(sim.state.spin&&sim.state.spin.target))word('WHOOSH!','air',.7*small,{plain:true,time:.7});break;
+      else if(ev.predictedApex>1&&!(sim.state.spin&&sim.state.spin.dir))word('WHOOSH!','air',.7*small,{plain:true,time:.7});break;
     case 'apex':heightTag(ev);break;
     case 'trick':{const el=document.createElement('div'),n=document.createElement('small');el.className='trick';el.textContent=ev.name||'';n.textContent='+'+points(ev.points);el.append(n);const strip=$('trickStrip');while(strip.children.length>5)strip.firstElementChild.remove();strip.append(el);break;}
     case 'pivot':riderTag('180','',.55);break;
-    case 'spinLate':tooLate();break;
     case 'flipBlocked':
-      if(ev.late){tooLate();break;}
       if(sim.state.time-flipHint<6)break;
       flipHint=sim.state.time;riderTag('FLIPS NEED '+metres(ev.need),'info',1.1);break;
     case 'land':
@@ -649,11 +673,12 @@ function hud(ev){
       if(ev.absorb&&!(send&&ev.absorb==='perfekt'))riderTag(ev.absorb==='perfekt'?'PERFECT LANDING +10%':'SOFT LANDING',ev.absorb==='perfekt'?'perfect':'');
       if(onCoping(sim.state)){if(recordAir){recordAir=false;landingWord=null;}} // the coping trick has the stage
       else if(send&&ev.absorb==='perfekt'){word('FULL SEND!','big',1.15*small,{time:1.2});if(recordAir){recordAir=false;landingWord=null;recordWord(small);}}
-      else if(ev.quality==='clean'){landWord(impact>.6?'WHAM!':impact>.35?'BAM!':'NAILED IT!',impact>.6?'big':'good',(.75+impact*.6)*small);}
-      else landWord('OOF!','warn',(.75+impact*.3)*small);
+      else if(ev.quality!=='clean'){riderTag('SKETCHY '+landingFault(ev),'sketchy',1.5);if(recordAir){recordAir=false;landingWord=null;recordWord(small);}}
+      else if(ev.rotation&&(ev.rotation.yaw||ev.rotation.flips))landWord('CLEAN!','good',(.75+impact*.5)*small);
+      else landWord(impact>.6?'WHAM!':impact>.35?'BAM!':'NAILED IT!',impact>.6?'big':'good',(.75+impact*.6)*small);
       send=false;lastLanded=num(ev.height);bestLanded=Math.max(bestLanded,lastLanded);
       flyTotal(ev);break;
-    case 'bail':clearTags();recordAir=send=crossPump=false;lastLanded=null;$('trickStrip').replaceChildren();word(pick(['OUCH!','SPLAT!']),'big',(1+impact*.4)*small,{time:1.1});break;
+    case 'bail':clearTags();recordAir=send=crossPump=false;lastLanded=null;$('trickStrip').replaceChildren();if(bailFault(ev))riderTag(bailFault(ev),'bail',1.5);word(pick(['OUCH!','SPLAT!']),'big',(1+impact*.4)*small,{time:1.1});break;
     case 'lipStart':
       lips++;clearTags();show('lipLine',false);$('trickStrip').replaceChildren();
       lipBonus(ev.perfect?'PERFECT LOCK':'');break;
@@ -698,7 +723,8 @@ function showResults(result){
   persist();
   $('resIssue').textContent=save.runs;
   $('resMode').textContent=MODES[mode].name.toUpperCase();
-  $('resTitle').textContent=newHeight?'HIGHER THAN EVER!':newScore?'NEW PERSONAL BEST!':result.cleanLandings>=5?'STRONG RUN!':'ONE MORE?';
+  const headline=newHeight?'HIGHER THAN EVER':newScore?'NEW PERSONAL BEST':result.cleanLandings>=5?'STRONG RUN':'ONE MORE';
+  $('resTitle').textContent=headline+(save.playerName?', '+save.playerName:'')+(headline==='ONE MORE'?'?':'!');
   $('resScore').textContent='0';resultCount={t:0,to:num(result.score)};
   $('resMedal').hidden=!result.medal;$('resMedal').className=result.medal||'';$('resMedal').textContent=(MEDAL_NAMES[result.medal]||'').toUpperCase();
   $('resStamps').replaceChildren(...stamps.map(t=>{const s=document.createElement('span');s.textContent=t;return s;}));
@@ -721,7 +747,11 @@ function resize(){
   [stageW,stageH]=stageSize();if(!stageW||!stageH)return;
   const size=[stageW,stageH,Math.min(devicePixelRatio||1,coarse?1.75:2)];
   if(render&&size.join()!==renderSize){renderSize=size.join();call(render,'Render','resize',...size);} // reallocating the canvas on every screen change costs a hitch
-  updateSafeArea();layoutBoard();
+  updateSafeArea();
+  if(render&&ui==='menu'){
+    const box=$('showcase').getBoundingClientRect();
+    call(render,'Render','setTitle',{x:box.left+box.width/2,y:box.top+box.height/2,height:Math.min(box.height,box.width*1.35)});
+  }
 }
 function savePhoto(){
   photoWanted=false;
@@ -730,14 +760,14 @@ function savePhoto(){
 function frame(now){
   requestAnimationFrame(frame);
   const dt=clamp((now-last)/1000,0,.25);last=Math.max(last,now); // real time, also on a janky display; only a stall is cut
-  if(!sim||(ui==='menu'&&!photoWanted)){call(audio,'Audio','update',null,dt);return;}
+  if(!sim){call(audio,'Audio','update',null,dt);return;}
   let frozen=false;
   if(ui==='playing'){
     const held=Math.min(hitstop,dt),free=dt-held;hitstop-=held;frozen=free<=0&&held>0; // the rest of the frame still moves
     if(free>0)stepSim(free*timeScale(free));
     if(sim.state.phase==='done'&&sim.state.result){if(resultTimer<=0)resultTimer=.7;resultTimer-=dt;if(resultTimer<=0)showResults(sim.state.result);}
   }
-  const paused=ui==='paused'||ui==='menu';
+  const paused=ui==='paused'||(ui==='menu'&&calm.matches);
   call(render,'Render','frame',sim.state,paused?0:dt,frozen);
   if(photoWanted)savePhoto();
   if(ui==='playing'){try{updateHud(dt);}catch(error){warnOnce('HUD',error);}}
@@ -748,6 +778,10 @@ function frame(now){
 /* ---------- Wiring ---------- */
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target===$('playerName')){
+    if((e.key==='Enter'||e.code==='Enter'||e.code==='NumpadEnter')&&!e.isComposing&&!e.repeat&&!$('startBtn').disabled){e.preventDefault();start();}
+    return;
+  }
   const panel=returnPanel||(ui==='paused'?'paused':ui==='results'?'results':null);
   if(panel&&e.code==='Tab'){
     const stops=[...$(panel).querySelectorAll('button,a[href],input')].filter(el=>el.offsetParent),first=stops[0],end=stops[stops.length-1],at=document.activeElement;
@@ -761,7 +795,8 @@ addEventListener('keydown',e=>{
   if(returnPanel)return;
   if(e.code==='KeyR'&&(ui==='playing'||ui==='paused'||ui==='results')){start();return;}
   if((e.code==='Enter'||e.code==='NumpadEnter')&&(ui==='menu'||ui==='results')){
-    const at=document.activeElement;if(at&&at.closest('button,a,input'))return; // native activation
+    const at=document.activeElement;
+    if(at&&at.closest('button,a,input')&&!at.matches('[data-mode][aria-pressed=true],[data-character][aria-pressed=true]'))return; // native activation
     e.preventDefault();if(!$('startBtn').disabled)start();
   }
 });
@@ -771,24 +806,31 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&ui==='play
 addEventListener('resize',resize);
 if(typeof ResizeObserver==='function')new ResizeObserver(resize).observe($('stage'));
 
+$('playerName').value=save.playerName;
+$('playerName').oninput=e=>{
+  save.playerName=cleanName(e.target.value);
+  if(render)call(render,'Render','setPlayerName',save.playerName);
+  persist();
+};
+$('playerName').onblur=e=>{e.target.value=save.playerName;};
+
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{selectMode(b.dataset.mode);persist();click();});
 document.querySelectorAll('[data-character]').forEach(b=>b.onclick=()=>{selectCharacter(b.dataset.character);persist();click();});
 $('startBtn').onclick=()=>start();
 $('againBtn').onclick=()=>{if(performance.now()-resultsAt>350)start();};
 $('menuBtn').onclick=()=>{if(performance.now()-resultsAt>350)toMenu();};
 $('restartBtn').onclick=()=>start();$('resumeBtn').onclick=togglePause;$('pauseBtn').onclick=togglePause;$('quitBtn').onclick=quitRun;
-for(const id of ['headerHelp','howBtn','pauseHelp'])$(id).onclick=()=>openPanel('help');
+for(const id of ['howBtn','pauseHelp'])$(id).onclick=()=>openPanel('help');
 for(const id of ['settingsBtn','pauseSettings'])$(id).onclick=()=>openPanel('settings');
 for(const b of document.querySelectorAll('.book-open'))b.onclick=openBook;
-$('referenceBtn').onclick=()=>openPanel('reference');$('hallBtn').onclick=()=>openPanel('bests');
-for(const id of ['closeHelp','closeHelpTop','closeSettings','closeReference','closeBests','closeBook'])$(id).onclick=closePanel;
-$('soundButton').onclick=toggleMute;$('muteBtn').onclick=toggleMute;
+$('hallBtn').onclick=()=>{renderBests();openPanel('bests');};
+for(const id of ['closeHelp','closeHelpTop','closeSettings','closeBests','closeBook'])$(id).onclick=closePanel;
+$('soundEnabled').onchange=toggleMute;$('muteBtn').onclick=toggleMute;
 $('photoBtn').onclick=()=>{photoWanted=true;};
-$('musicVol').value=Math.round(save.music*100);$('fxVol').value=Math.round(save.fx*100);$('assistMode').checked=save.assist;
+$('musicVol').value=Math.round(save.music*100);$('fxVol').value=Math.round(save.fx*100);for(const el of document.querySelectorAll('[name=landingHelp]')){el.checked=el.value===save.help;el.onchange=()=>{save.help=el.value;persist();};}
 $('musicVol').oninput=e=>{save.music=e.target.value/100;applySound();persist();};
 $('fxVol').oninput=e=>{save.fx=e.target.value/100;applySound();persist();};
 $('fxVol').onchange=()=>click();
-$('assistMode').onchange=e=>{save.assist=e.target.checked;persist();};
 
 /* ---------- Boot ---------- */
 if(TEST)window.__rs2={get sim(){return sim;},get render(){return render;},get audio(){return audio;},get ui(){return ui;},input:forced,start,dispatch,get slow(){return {left:slowT,count:slowCount};},state:()=>sim&&sim.state};
@@ -802,15 +844,15 @@ function boot(){
   applySound();
   try{
     if(!RS2.Render||!RS2.Render.create)throw new Error('Render is missing');
-    render=RS2.Render.create($('world'),{character:save.character,quality:(navigator.hardwareConcurrency||8)<=4?'low':'high'});
+    render=RS2.Render.create($('world'),{character:save.character,playerName:save.playerName,quality:(navigator.hardwareConcurrency||8)<=4?'low':'high'});
   }catch(error){
     console.error(error);$('startBtn').hidden=true;$('loadError').hidden=false;
     $('loadError').textContent='The ramp could not start. Enable WebGL and reload the page.';
     if(!TEST)return;
   }
   sim=makeSim();resize();
-  if(sim&&render){call(render,'Render','reset',sim.state);call(render,'Render','frame',sim.state,0,false);} // compile shaders behind the shop
-  $('startBtn').disabled=false;$('startBtn').firstElementChild.textContent='SKATES ON';
+  if(sim&&render)call(render,'Render','frame',sim.state,0,false);
+  $('startBtn').disabled=false;
   last=performance.now();requestAnimationFrame(frame);
 }
 requestAnimationFrame(()=>setTimeout(boot,0));

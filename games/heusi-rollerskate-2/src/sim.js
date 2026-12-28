@@ -23,10 +23,13 @@
     POP: 0.3,            // share of the leg extension rate that becomes vertical speed at the lip
     RET_BASE: 0.97, RET_BEST: 0.995, RET_TUCK: 0.94,
     MIN_AIR_V: 1.1,      // slower than this at the lip is a stall, not an air
-    YAW_OPEN: 0.75 * TAU, FLIP_OPEN: 0.7 * TAU,
-    TUCK_YAW: 0.55, TUCK_FLIP: 0.65, TUCK_TIME: 0.15,
-    THROW_FULL: 0.18, THROW_BUF: 30, // pure physics: holding an arrow this long is a full throw
-    CLEAN: 18, SKETCHY: 40, ASSIST: 12,
+    // Rotation in the air (rad per physics second): turns while the key is held, brakes when it is released
+    SPIN_OPEN: 6.5, SPIN_TUCK: 0.41, FLIP_OPEN: 1.15 * TAU, FLIP_TUCK: 0.425, // rate, and the share of the inertia a tuck removes
+    TUCK_TIME: 0.15,
+    TURN_UP: 80, TURN_DOWN: 120, // acceleration while held, brake after the release (rad/s²)
+    SPIN_TAP: 0.25,      // a spin press shorter than this (real s) finishes its 180
+    MAGNET: { easy: [40, 25], real: [18, 0], pure: [0, 0] }, MAGNET_BIG: 540, MAGNET_V: 4, // landing help: reach (deg) below and from 540 on, speed (rad/s)
+    CLEAN: 18, SKETCHY: 40, // degrees off at the touchdown
     CARVE: 8, VZ_MAX: 5, LEAN_W: 14,
     PERFEKT: 0.9, GUT: 0.45, // share of the best gain
     HOP_T: 0.3,          // duration of a ground 180 (real s)
@@ -38,12 +41,6 @@
     LEG_G_FALL: 5,       // leg force in falling curves
     GUT_SHARE: 0.4, MAU_SHARE: 0.1, // share of the gain earned just below perfekt, and at the lower end of gut
     FALL_SHARE: 0.5,     // share of the gain in falling curves
-    // Rotation in the air (rad/s): the rider always finishes a half turn or a flip once begun
-    SPIN_OPEN: 6.5, SPIN_TUCK: 0.41, SPIN_UP: 80, // rate, share of the inertia a tuck removes, acceleration (rad/s²)
-    CATCH_UP: 1.15, CATCH_UP_180: 1.5, FLIP_CATCH_UP: 8, // how much faster a turn may run to fit: any, the first 180, and the rate for the first flip
-    SPIN_SHORT: 0.35, SETTLE: 0.14, // judging the fit: rad the first turn may still miss at the touchdown, time (s) to spare after any further one
-    LATE_T: 0.5,         // how long a refused press shows (real s)
-    UNTUCKED: 0.4,       // share of its points a rotation without a tuck pays, a lone 180 excepted
     GOOD_AIR: 1.9, AUTO_RELEASE_AIR: 1.75, HAMMER_AIR: 0.8, // least air (m) after a gut, after any released stroke, after hammering
     EARLY: 0.02,         // a release on the flat earlier than this before the curve (real s) is at best gut
     PUMP_BOOST: 0.35,    // extra m/s for a perfekt pump
@@ -72,7 +69,7 @@
     RUN_TIME: 75, LIVES: 3, END_T: 3
   };
 
-  // points: per metre for grinds and slides, per second for grabs, otherwise fixed. mu: friction factor
+  // points: per metre for grinds and slides, per second for grabs and leg tricks, otherwise fixed. mu: friction factor
   const TRICKS = {
     fifty: { name: '50-50', family: 'grind', points: 200, mu: 1 },
     axle: { name: 'Axle Grind', family: 'grind', points: 300, mu: 1 },
@@ -81,16 +78,21 @@
     fsslide: { name: 'Frontside Slide', family: 'slide', points: 260, mu: 1.5 },
     bsslide: { name: 'Backside Slide', family: 'slide', points: 280, mu: 1.5 },
     backslide: { name: 'Backslide', family: 'slide', points: 400, mu: 1.6 },
+    fastslide: { name: 'Fastslide', family: 'slide', points: 380, mu: 1.6 },
     rock: { name: 'Rock to Fakie', family: 'stall', points: 250 },
     rocknroll: { name: 'Rock n\' Roll', family: 'stall', points: 350 },
     toestall: { name: 'Toe Stop Stall', family: 'stall', points: 350 },
+    fsstall: { name: 'Frontside Stall', family: 'stall', points: 300 },
     handplant: { name: 'Handplant 180', family: 'plant', points: 450 },
     invert: { name: 'Invert', family: 'plant', points: 850 },
     deathdrop: { name: 'Death Drop', family: 'plant', points: 1800 },
     safety: { name: 'Safety Grab', family: 'grab', points: 150 },
     liukang: { name: 'Liu Kang', family: 'grab', points: 250 },
     method: { name: 'Method', family: 'grab', points: 280 },
-    cannonball: { name: 'Cannonball', family: 'grab', points: 220 }
+    cannonball: { name: 'Cannonball', family: 'grab', points: 220 },
+    straddle: { name: 'Straddle Air', family: 'air', points: 200 },
+    straightleg: { name: 'Straight Leg Air', family: 'air', points: 240 },
+    zen: { name: 'Zen Air', family: 'air', points: 260 }
   };
   [100, 300, 600, 1000, 1500, 2200].forEach((points, i) => { TRICKS['spin' + (i + 1) * 180] = { name: String((i + 1) * 180), family: 'spin', points }; });
   for (const [id, name] of [['backflip', 'Backflip'], ['frontflip', 'Frontflip']]) {
@@ -99,12 +101,12 @@
   }
   for (const id in TRICKS) Object.freeze(TRICKS[id]);
   Object.freeze(TRICKS);
-  const MEDALS = Object.freeze({ bronze: 8000, silber: 30000, gold: 140000 });
+  const MEDALS = Object.freeze({ bronze: 8000, silber: 40000, gold: 130000 });
   const COACH = {
     crouch: 'Get low',
     extend: 'Extend now!',
-    spin: 'Hold left or right to spin, let go to land',
-    tuck: 'Tuck to spin faster, open to land',
+    spin: 'Hold left or right to spin, let go to stop',
+    tuck: 'Tuck to turn faster, let go in time',
     early: 'Release earlier, just as the curve starts',
     late: 'Hold the crouch into the curve, then extend',
     grind: 'Hold GRIND at the top',
@@ -130,20 +132,22 @@
     opts = opts || {};
     const modeId = opts.mode === 'hoehe' || opts.mode === 'frei' ? opts.mode : 'ruhm';
     const best = Object.assign({ height: 0, score: 0 }, opts.best);
-    const assist = opts.assist !== false, lossless = !!opts.lossless, lockLegs = !!opts.lockLegs;
-    const flow = assist && !lossless;
+    const help = T.MAGNET[opts.help] ? opts.help : opts.assist === false ? 'pure' : 'real'; // landing help
+    const lossless = !!opts.lossless, lockLegs = !!opts.lockLegs;
+    const flow = help !== 'pure' && !lossless; // pump help, called Flow assist below
     const pace = T.PACE, RT = DT / pace; // real seconds per tick
     const v3 = () => ({ x: 0, y: 0, z: 0 });
     const S = {
-      time: 0, pace, phase: 'ready', mode: 'ground', wall: 1,
+      time: 0, pace, help, phase: 'ready', mode: 'ground', wall: 1,
       s: S_LIP, u: 0, z: 0, vz: 0,
       pos: v3(), n: v3(), fwd: v3(), com: v3(), vel: v3(),
       leg: 1, lean: 0, load: 1, speed: 0, fakie: false,
       airTime: 0, airHeight: 0, apex: 0,
       yaw: 0, pitch: 0, yawRate: 0, pitchRate: 0, tuck: 0,
-      spin: { dir: 0, target: 0, done: 0, aligned: true, late: false }, flipTarget: 0,
-      grab: false, grabTime: 0, grabTrick: null,
-      lip: { kind: null, trick: null, name: '', t: 0, progress: 0, green: null, inGreen: false, dir: 1, fakie: false, fromAir: false, variants: [], hop: false, hand: null },
+      spin: { dir: 0, done: 0, rate: 0, stop: 0, err: 0, grade: 'clean', target: 0, aligned: true },
+      flip: { dir: 0, done: 0, rate: 0, stop: 0, err: 0, grade: 'clean' }, flipTarget: 0,
+      grab: false, grabTime: 0, grabTrick: null, legTrick: null,
+      lip: { pending: null, kind: null, trick: null, name: '', t: 0, progress: 0, green: null, inGreen: false, dir: 1, fakie: false, fromAir: false, variants: [], hop: false, hand: null },
       grind: { active: false, balance: 0, length: 0 },
       bail: { t: 0, kind: '' },
       pivot: { active: false, t: 0, dir: 1, kind: 'hop' },
@@ -165,22 +169,23 @@
     let face = -1;              // chest direction along +s (+1) or -s (-1)
     let heading = 0;            // visual carve angle around the body axis
     let prev = {};              // previous input, for edges
-    const throwYaw = new Array(T.THROW_BUF).fill(0);
-    let bufAt = 0;
-    let flipAt = -9, flipDir = 0, flipHeld = 0; // last fresh Up / Down press (real s) and how long it was held (s)
+    let flipAt = -9, flipDir = 0; // last fresh Up / Down press (real s)
     let clashAt = -9;           // last time Up and Down contradicted each other
-    let vy = 0, cy = H, v0 = 0, Lyaw = 0, Lflip = 0, apexDone = false, airPeak = 0;
+    let vy = 0, cy = H, v0 = 0, apexDone = false, airPeak = 0;
     let spinN = 0, flipN = 0, usedTuck = false, rotated = false;
-    // Flow assist: committed rotation in rad, signed, in whole half turns or flips; base: where the current direction began
-    const yawTurn = { goal: 0, dir: 0, base: 0 }, pitchTurn = { goal: 0, dir: 0, base: 0 };
+    // One axis of rotation. held: direction of the key, since / tap: when it was pressed, and the 180 a tap would finish (only from a straight stand),
+    // rel: what happens after the release: { goal } turns on to an angle, { corr } lets the magnet add the last degrees.
+    const axis = yaw => ({ yaw, at: 0, rate: 0, held: 0, since: 0, tap: null, rel: null });
+    const yawTurn = axis(true), pitchTurn = axis(false);
     const live = { yaw: 0, pitch: 0 }; // direction of the arrow that is held for a rotation; a press spent elsewhere never counts
-    let lateAt = -9;            // last refused spin (real s)
     let lastKey = null, lastGrabOnly = false; // repeat detection: rotation (or grind) and grab-only airs
     let pass = null;            // running transition pass {gain, act, ext, n, dir, s0, v0, best, autoAt, auto}
     let spent = false;          // the automatic stroke used up the held key; it counts again after a release or on the flat
     let pressAt = -9, releaseAt = -9, releaseLeg = 1, prep = false; // pump key timing (real s)
     let sideAt = -9, sideDir = 0; // last Left / Right press on the way to the lip (real s)
-    const keyAt = { grind: -9, plant: -9 }, armed = { grind: false, plant: false }; // coping keys: last press, and whether it is still unused
+    const keyAt = { grab: -9, legs: -9, grind: -9, plant: -9 }, armed = {}; // letters: last press, and whether the coping may still use it
+    let ahead = [];             // arrow presses made while a lock is pending: versions for its start
+    let legsUsed = false;       // the held legs key belongs to the coping, not to a leg trick
     let bank = 0;               // lip speed held by the coping trick; the exit returns a share of it
     let carry = 0;              // speed the landing after a hop returns at least
     let lipTime = 0, lipPerfekt = false, faceIn = 1, missed = false; // length of a timed coping trick, its lock, the facing it began with
@@ -188,7 +193,7 @@
     let onVisit = false, hops = 0, paid = []; // visit open, hops off it, trick ids it has already paid
     let lastVisit = [], before = []; // ids of the last visit, and those of the one before the current: repeats pay half
     let changeAt = -9, queue = []; // last grind variant (real s) and arrow presses waiting for the next
-    let gripTime = 0;           // how long the grab key has been held, over all poses
+    let grip = null, gripTime = 0; // letter of the running grab or leg trick, and how long one has been held, over all poses
     let taps = 0;               // crouch presses since the flat; hammering the key earns no pop
     let popFloor = 0;           // lip speed the stroke would have given, kept when the player crouches again
     let knees = false;          // legs still settling after a touchdown
@@ -526,19 +531,12 @@
       }
       endPivot();
       launch(v, 0);
-      const flick = S.time - flipAt <= T.LIP_WINDOW && S.time - clashAt > T.LIP_WINDOW; // Up / Down held for carving since before the window throw nothing
-      const blocked = flick && S.apex < T.FLIP_MIN_APEX;
+      // Up / Down held for carving since before the window turn nothing
+      const flick = live.pitch && S.time - flipAt <= T.LIP_WINDOW && S.time - clashAt > T.LIP_WINDOW, blocked = flick && S.apex < T.FLIP_MIN_APEX;
       if (!flick || blocked) live.pitch = 0;
-      if (flow) { // an arrow held or tapped on the way to the lip starts at full rate
-        const dir = live.yaw || (S.time - sideAt <= T.LIP_WINDOW ? sideDir : 0);
-        if (dir) { S.yawRate = dir * T.SPIN_OPEN; if (!addTurn(yawTurn, dir)) { S.yawRate = 0; refuse(); } }
-        if (flick && !blocked) { S.pitchRate = flipDir * T.FLIP_OPEN; if (!addTurn(pitchTurn, flipDir)) S.pitchRate = 0; }
-      } else {
-        let ty = 0;
-        for (let i = 0; i < T.THROW_BUF; i++) ty += throwYaw[i];
-        Lyaw = clamp(ty * DT / T.THROW_FULL, -1, 1) * T.YAW_OPEN; // angular momentum in units of the open inertia
-        if (flick && !blocked) Lflip = flipDir * Math.min(1, flipHeld / T.THROW_FULL) * T.FLIP_OPEN;
-      }
+      // an arrow held at the lip starts at full rate; one tapped on the way there has its 180 coming
+      if (live.yaw || S.time - sideAt <= T.LIP_WINDOW) { hold(yawTurn, live.yaw || sideDir); yawTurn.rate = yawTurn.held * topRate(yawTurn); }
+      if (live.pitch) { hold(pitchTurn, live.pitch); pitchTurn.rate = pitchTurn.held * topRate(pitchTurn); }
       flipAt = sideAt = -9;
       emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop, bonus: pop ? extra : 0 });
       if (blocked) emit('flipBlocked', { need: T.FLIP_MIN_APEX });
@@ -549,66 +547,71 @@
       S.mode = 'air'; prep = false; carry = back;
       vy = v0 = v; cy = H; airPeak = 0; apexDone = false;
       S.airTime = 0; S.airHeight = 0; S.apex = v * v / (2 * G);
-      S.yaw = S.pitch = 0; S.tuck = 0; S.grab = false; S.grabTime = 0; S.grabTrick = null; Lyaw = Lflip = S.yawRate = S.pitchRate = 0;
-      for (const t of [yawTurn, pitchTurn]) t.goal = t.dir = t.base = 0;
+      S.yaw = S.pitch = 0; S.tuck = 0; S.yawRate = S.pitchRate = 0; dropGrip();
+      Object.assign(yawTurn, axis(true)); Object.assign(pitchTurn, axis(false));
       S.tricks = []; S.pending = 0; spinN = flipN = 0; usedTuck = false;
       S.load = 0; S.pumpWindow = 0; S.lean = 0;
       stat.airs++; rescue = null;
     }
 
     // ---- rotation -----------------------------------------------------------
-    // Flow assist: the rider turns towards a goal of whole half turns or flips and only adds one that fits the air.
-    const airLeft = () => 2 * v0 / G - S.airTime;
-    const spinRate = () => T.SPIN_OPEN / (1 - T.SPIN_TUCK * smooth(S.tuck));
-    const flipRate = () => T.FLIP_OPEN / (1 - T.TUCK_FLIP * smooth(S.tuck));
-    function addTurn(t, dir) {
-      const yaw = t === yawTurn, unit = yaw ? PI : TAU, at = yaw ? S.yaw : S.pitch, w = Math.abs(yaw ? S.yawRate : S.pitchRate);
-      const first = t.goal === 0, rest = Math.abs(t.goal + dir * unit - at) - (first ? T.SPIN_SHORT : 0);
-      const top = yaw ? spinRate() * (first ? T.CATCH_UP_180 : T.CATCH_UP) : Math.max(flipRate() * T.CATCH_UP, first ? T.FLIP_CATCH_UP : 0);
-      if (rest / top + Math.max(0, top - w) ** 2 / (2 * T.SPIN_UP * top) + (first ? 0 : T.SETTLE) > airLeft()) return false;
-      if (t.dir !== dir) { t.dir = dir; t.base = t.goal; }
-      t.goal += dir * unit;
-      if (yaw) emit('spinGoal', { target: Math.round(Math.abs(t.goal - t.base) * DEG) });
-      return true;
+    // Hold to turn, let go to stop.
+    const topRate = o => o.yaw ? T.SPIN_OPEN / (1 - T.SPIN_TUCK * smooth(S.tuck)) : T.FLIP_OPEN / (1 - T.FLIP_TUCK * smooth(S.tuck));
+    const nearest = (o, a) => { const unit = o.yaw ? PI : TAU; return Math.round(a / unit) * unit; };
+    function hold(o, dir) {
+      const running = o.rel && o.rel.goal && (o.rel.goal - o.at) * dir > 0; // further taps leave a tapped 180 as it is
+      o.tap = running ? o.rel.goal : !o.rate && offBy(o) <= T.CLEAN ? nearest(o, o.at) + dir * PI : null;
+      o.held = dir; o.since = S.time;
     }
-    function refuse() { lateAt = S.time; emit('spinLate', {}); }
-    // One tick towards the goal. A turn once begun arrives in time, whatever the tuck does.
-    function turn(t, at, rate, held, dt) {
-      const yaw = t === yawTurn, top = yaw ? spinRate() : flipRate();
-      const near = () => { const w = Math.abs(rate); return Math.abs(t.goal - at) <= w * w / (2 * T.SPIN_UP) + w * dt * 2; };
-      if (held && near() && (held === t.dir || rate === 0) && (yaw || !t.dir || held === t.dir)) addTurn(t, held);
-      const rest = t.goal - at, need = (Math.abs(rest) - T.SPIN_SHORT / 2) / Math.max(DT, airLeft() - 0.03);
-      const cap = Math.min(Math.max(top, need), Math.sqrt(2 * T.SPIN_UP * Math.abs(rest)));
-      if (Math.abs(rest) < 0.01) return [t.goal, 0];
-      const w = Math.min(Math.abs(rate) + T.SPIN_UP * dt, cap);
-      return [at + sgn(rest) * w * dt, sgn(rest) * w];
+    function release(o, now) {
+      const dir = o.held, stop = o.at + o.rate * Math.abs(o.rate) / (2 * T.TURN_DOWN), n = nearest(o, stop);
+      o.held = 0;
+      if (o.yaw && o.tap !== null && now - o.since < T.SPIN_TAP - 1e-9 && (stop - o.tap) * dir < PI / 2) o.rel = { goal: o.tap };
+      else if (!o.yaw && Math.abs(o.at) < PI / 2) o.rel = { goal: 0 }; // barely begun: back upright
+      else { const reach = T.MAGNET[help][Math.abs(n) * DEG < T.MAGNET_BIG - 1 ? 0 : 1] / DEG; o.rel = { corr: clamp(n - stop, -reach, reach) }; }
     }
-    // Fresh arrow presses in the air.
-    function spinPress(dir) {
-      if (!flow) return;
-      if (S.yawRate && dir !== yawTurn.dir) return; // against the spin: the current half turn is the last one
-      if (!addTurn(yawTurn, dir)) refuse();
+    function turn(o, dt) {
+      const to = (v, up) => { const d = v - o.rate; return Math.abs(d) <= up * dt ? v : o.rate + sgn(d) * up * dt; };
+      const r = o.rel, was = o.rate;
+      if (o.held) o.rate = to(o.held * topRate(o), T.TURN_UP);
+      else if (!r) return;
+      else if (r.corr === undefined) {
+        const rest = r.goal - o.at;
+        if (Math.abs(rest) < 0.012 && Math.abs(was) < 3) { o.at = r.goal; o.rate = 0; return; }
+        o.rate = to(sgn(rest) * Math.min(o.yaw ? T.SPIN_OPEN : T.FLIP_OPEN, Math.sqrt(1.6 * T.TURN_DOWN * Math.abs(rest))), T.TURN_DOWN);
+      } else {
+        const c = clamp(r.corr, -T.MAGNET_V * dt, T.MAGNET_V * dt);
+        r.corr -= c; o.at += c; o.rate = to(0, T.TURN_DOWN);
+      }
+      o.at += (was + o.rate) / 2 * dt;
     }
-    function flipPress(dir) {
-      if (pitchTurn.dir && dir !== pitchTurn.dir) { live.pitch = 0; return; }
-      const low = S.apex < T.FLIP_MIN_APEX;
-      if (low || (flow && !addTurn(pitchTurn, dir))) { live.pitch = 0; emit('flipBlocked', { need: T.FLIP_MIN_APEX, late: !low }); }
+    const offBy = o => Math.abs(o.at - nearest(o, o.at)) * DEG;
+    // Still tucked at the touchdown: 0 fine, 1 sketchy, 2 bail. A straight air may land low.
+    const tuckGrade = (tuck, still) => tuck <= 0.6 || (flow && still) ? 0 : v0 * v0 / (2 * G) > 3.2 ? 2 : 1;
+    const gradeOf = (err, turning) => err > T.SKETCHY ? 'bail' : err > T.CLEAN || turning ? 'sketchy' : 'clean';
+    // The landing if every key were released now: the same motion, run ahead to the touchdown.
+    function foresee(o) {
+      const q = Object.assign({}, o, { rel: o.rel && Object.assign({}, o.rel) });
+      if (q.held) release(q, S.time + RT);
+      if (q.rel) for (let n = Math.ceil((2 * v0 / G - S.airTime) / DT - 1e-6); n > 0 && (q.rate || q.rel.corr || (q.rel.corr === undefined && q.at !== q.rel.goal)); n--) turn(q, DT);
+      return q;
+    }
+    function writeTurn(out, o, q, low) {
+      if (S.mode !== 'air') { out.dir = out.done = out.rate = out.stop = out.err = 0; out.grade = 'clean'; return; }
+      const dir = o.at || o.rate ? sgn(o.at || o.rate) : 0, deg = v => Math.round(v * dir * DEG * 10) / 10 || 0;
+      out.dir = dir; out.done = deg(o.at); out.rate = deg(o.rate * pace); out.stop = deg(q.at);
+      out.err = Math.round(offBy(q) * 10) / 10; out.grade = low > 1 ? 'bail' : gradeOf(offBy(q), q.rate !== 0 || low > 0);
     }
     function writeSpin() {
-      const q = S.spin, off = (a, unit) => Math.abs(a - Math.round(a / unit) * unit) * DEG - (assist ? T.ASSIST : 0);
-      const deg = v => Math.round(Math.abs(v) * DEG * 10) / 10;
-      if (S.mode !== 'air') { q.dir = q.target = q.done = S.flipTarget = 0; q.aligned = true; } else {
-        q.dir = flow ? (S.yawRate ? yawTurn.dir : 0) : Math.abs(S.yawRate) > 0.1 ? sgn(S.yawRate) : 0;
-        q.done = deg(S.yaw - yawTurn.base);
-        q.target = flow ? Math.round(Math.abs(yawTurn.goal - yawTurn.base) * DEG) : Math.ceil(q.done / 180 - 0.01) * 180;
-        S.flipTarget = Math.round(Math.abs(flow ? pitchTurn.goal : 0) / TAU);
-        q.aligned = Math.max(off(S.yaw, PI), off(S.pitch, TAU)) <= T.CLEAN;
-      }
-      q.late = S.time - lateAt < T.LATE_T;
+      const q = S.spin, air = S.mode === 'air', yaw = air && foresee(yawTurn), pitch = air && foresee(pitchTurn);
+      const low = air ? tuckGrade(S.tuck - Math.ceil((2 * v0 / G - S.airTime) / DT - 1e-6) * DT / T.TUCK_TIME, !nearest(yaw, yaw.at) && !nearest(pitch, pitch.at)) : 0;
+      writeTurn(q, yawTurn, yaw, low); writeTurn(S.flip, pitchTurn, pitch, low);
+      q.target = Math.abs(Math.round(q.stop / 180)) * 180; q.aligned = q.grade === 'clean';
+      S.flipTarget = Math.abs(Math.round(S.flip.stop / 360));
     }
 
     // ---- air ----------------------------------------------------------------
-    const isGrab = t => TRICKS[t.id].family === 'grab';
+    const isGrab = t => TRICKS[t.id].family === 'grab' || TRICKS[t.id].family === 'air'; // held tricks
     // The largest spin and the largest flip replace the smaller one; every grab counts for itself.
     function register(id, points) {
       const t = TRICKS[id], group = id.replace(/\d+$/, '');
@@ -636,15 +639,11 @@
       S.tuck = clamp(S.tuck + (tucked ? dt : -dt) / T.TUCK_TIME, 0, 1);
       if (S.tuck > 0.5) usedTuck = true;
       stepLeg(inp.crouch && !spent ? 0 : 1, 0, dt);
-      if (flow) {
-        const both = inp.up && inp.down;
-        [S.yaw, S.yawRate] = turn(yawTurn, S.yaw, S.yawRate, live.yaw, dt);
-        [S.pitch, S.pitchRate] = turn(pitchTurn, S.pitch, S.pitchRate, S.flipTarget && !inp.grab && !both ? live.pitch : 0, dt);
-      } else { // pure physics: an arrow adds angular momentum, which stays until something takes it away
-        Lyaw = clamp(Lyaw + live.yaw * T.YAW_OPEN / T.THROW_FULL * dt, -T.YAW_OPEN, T.YAW_OPEN);
-        if (!inp.grab) Lflip = clamp(Lflip + live.pitch * T.FLIP_OPEN / T.THROW_FULL * dt, -T.FLIP_OPEN, T.FLIP_OPEN);
-        S.yawRate = Lyaw / (1 - T.TUCK_YAW * smooth(S.tuck)); S.pitchRate = Lflip / (1 - T.TUCK_FLIP * smooth(S.tuck));
-        S.yaw += S.yawRate * dt; S.pitch += S.pitchRate * dt;
+      for (const [o, k] of [[yawTurn, 'yaw'], [pitchTurn, 'pitch']]) {
+        const dir = k === 'pitch' && inp.up && inp.down ? 0 : live[k];
+        if (o.held && !dir) release(o, S.time);
+        turn(o, dt);
+        S[k] = o.at; S[k + 'Rate'] = o.rate;
       }
       S.u = S.wall * vy;
       stepLateral(dt);
@@ -653,53 +652,66 @@
       if (sp > spinN) { spinN = sp; spinTrick(sp); }
       if (fl > flipN) { flipN = fl; flipTrick(fl, S.pitch > 0); }
 
-      if (inp.grab) {
-        startGrab(); gripTime += dt;
-        if (S.grabTrick === 'safety' && tucked && S.tuck > 0.5) setGrab('cannonball');
+      stepGrip(inp);
+      if (grip) {
+        gripTime += dt;
+        if (S.grabTrick === 'safety' && tucked && S.tuck > 0.5) setGrip('cannonball');
         S.grabTime += dt;
-        const g = S.tricks.find(t => t.id === S.grabTrick), rate = TRICKS[S.grabTrick].points;
+        const id = S.grabTrick || S.legTrick, g = S.tricks.find(t => t.id === id), rate = TRICKS[id].points;
         if (g) g.points += rate * dt;
-        else if (S.grabTime >= 0.2) register(S.grabTrick, rate * S.grabTime);
-      } else { S.grab = false; S.grabTime = 0; S.grabTrick = null; }
+        else if (S.grabTime >= 0.2) register(id, rate * S.grabTime);
+      }
 
       S.pending = Math.round(airPoints());
       if (!apexDone && vy <= 0) { apexDone = true; emit('apex', { height: airPeak }); }
       if (vy < 0 && cy <= H) land(inp);
     }
 
-    const startGrab = () => { if (!S.grab) { S.grab = true; gripTime = 0; setGrab('safety'); } };
-    const setGrab = id => { if (S.grabTrick !== id) { S.grabTrick = id; S.grabTime = 0; } };
+    // One grab or leg trick at a time: of two held letters the later press counts.
+    function stepGrip(inp) {
+      const legs = inp.legs && !legsUsed, k = legs && (!inp.grab || keyAt.legs > keyAt.grab) ? 'legs' : inp.grab ? 'grab' : null;
+      if (k === grip) return;
+      if (!k) { dropGrip(); return; }
+      if (!grip) gripTime = 0;
+      grip = k; S.grab = k === 'grab';
+      setGrip(k === 'grab' ? 'safety' : 'straddle');
+    }
+    function setGrip(id) {
+      const leg = TRICKS[id].family === 'air';
+      if ((leg ? S.legTrick : S.grabTrick) === id) return;
+      S.legTrick = leg ? id : null; S.grabTrick = leg ? null : id; S.grabTime = 0;
+    }
+    function dropGrip() { grip = S.grabTrick = S.legTrick = null; S.grab = false; S.grabTime = gripTime = 0; }
 
     function land(inp) {
       const w = S.wall, height = v0 * v0 / (2 * G);
       const halfTurns = Math.round(Math.abs(S.yaw) / PI), flips = Math.round(Math.abs(S.pitch) / TAU);
-      const slack = assist ? T.ASSIST : 0;
-      const eYaw = Math.max(0, Math.abs(Math.abs(S.yaw) - halfTurns * PI) * DEG - slack);
-      const ePitch = Math.max(0, Math.abs(Math.abs(S.pitch) - flips * TAU) * DEG - slack);
-      const angleErr = Math.max(eYaw, ePitch);
+      const spinErr = offBy(yawTurn), flipErr = offBy(pitchTurn), angleErr = Math.max(spinErr, flipErr), turning = !!(S.yawRate || S.pitchRate);
+      const grade = gradeOf(angleErr, turning);
       const impact = clamp((v0 - 1.5) / 7, 0, 1);
       S.airHeight = 0; S.apex = height;
 
-      const still = flow && !halfTurns && !flips; // without rotation a tucked landing costs nothing
+      const still = !halfTurns && !flips; // without rotation a tucked landing costs nothing
       let absorb = null;
-      if (flow && prep && inp.crouch && S.time - pressAt <= T.TIMED && angleErr <= T.CLEAN && !S.grab) {
+      if (flow && prep && inp.crouch && S.time - pressAt <= T.TIMED && grade === 'clean' && !grip) {
         absorb = S.time - pressAt <= T.TIMED_PERFEKT ? 'perfekt' : 'gut';
       }
-      let reason = null, sketchy = angleErr > T.CLEAN;
-      if (angleErr > T.SKETCHY) reason = 'rotation';
-      else if (S.grab && gripTime >= 0.1) { if (height > 1 || S.tuck > 0.6) reason = 'grab'; else sketchy = true; }
-      else if (S.tuck > 0.6 && !still) { if (height > 3.2) reason = 'tuck'; else sketchy = true; }
+      let reason = null, sketchy = grade !== 'clean';
+      if (grade === 'bail') reason = 'rotation';
+      else if (grip && gripTime >= 0.1) { if (height > 1 || S.tuck > 0.6) reason = 'grab'; else sketchy = true; }
+      else if (tuckGrade(S.tuck, still)) { if (tuckGrade(S.tuck, still) > 1) reason = 'tuck'; else sketchy = true; }
       if (reason) { bail(reason, clamp(impact + 0.25, 0.4, 1), Math.max(v0, carry) * T.BAIL_KEEP); return; }
 
-      // the assist may complete a rotation that was a few degrees short
-      if (halfTurns > spinN) { spinN = halfTurns; spinTrick(halfTurns); }
-      if (flips > flipN) { flipN = flips; flipTrick(flips, S.pitch > 0); }
+      // the landing decides: a turn a few degrees short counts, one turned back does not
+      const drop = family => { S.tricks = S.tricks.filter(t => TRICKS[t.id].family !== family); };
+      if (halfTurns !== spinN) { drop('spin'); if (halfTurns) spinTrick(halfTurns); }
+      if (flips !== flipN) { drop('flip'); if (flips) flipTrick(flips, S.pitch > 0); }
 
       startMix();
       if (halfTurns % 2) face = -face;
       let ret = 1;
       if (!lossless) {
-        ret = absorb ? T.RET_ABSORB : prep || still ? T.RET_BEST : S.tuck > 0.5 ? T.RET_TUCK : T.RET_BASE + (T.RET_BEST - T.RET_BASE) * smooth((S.leg - 0.4) / 0.5);
+        ret = absorb ? T.RET_ABSORB : prep || (flow && still) ? T.RET_BEST : S.tuck > 0.5 ? T.RET_TUCK : T.RET_BASE + (T.RET_BEST - T.RET_BASE) * smooth((S.leg - 0.4) / 0.5);
         if (sketchy) ret -= 0.05;
         if (flow) ret -= hardLoss(height) * (absorb === 'perfekt' ? T.HARD_PERFEKT : absorb ? T.HARD_GUT : 1);
         if (S.leg > 0.5 && !lockLegs) { hv = -Math.min(2.4, 0.35 * v0); knees = flow && !inp.crouch; } // knees absorb the touchdown
@@ -707,7 +719,7 @@
       landed = true;
       S.mode = 'ground'; S.s = w * S_LIP; vc = -w * Math.max(v0, carry) * ret; S.u = vc;
       S.fakie = vc * face < 0;
-      S.yawRate = S.pitchRate = 0; S.tuck = 0; S.grab = false; S.grabTrick = null;
+      S.yawRate = S.pitchRate = 0; S.tuck = 0; dropGrip();
 
       airPeak = height;
       const names = S.tricks.map(t => t.name).sort((a, b) => rank(a) - rank(b));
@@ -717,10 +729,6 @@
       const key = S.tricks.filter(t => !isGrab(t)).map(t => t.id.replace(/^(back|front)/, '')).sort().join(' ');
       if (key) {
         rotated = true;
-        if (flow && !usedTuck && key !== 'spin180') { // the assist brought it home
-          if (key.includes(' ')) pts *= T.UNTUCKED;
-          else pts -= (1 - T.UNTUCKED) * S.tricks.reduce((sum, q) => sum + (isGrab(q) ? 0 : q.points), 0);
-        }
         if (key === lastKey) pts *= 0.5;
         lastKey = key; lastGrabOnly = false; lastVisit = [];
       } else {
@@ -731,11 +739,11 @@
       }
       pts = Math.round(pts * (sketchy ? 0.6 : 1.25) * (absorb ? T.ABSORB_POINTS : 1) * S.mult);
       S.score += pts; S.pending = 0;
-      emit('land', { quality: sketchy ? 'sketchy' : 'clean', points: pts, mult: S.mult, height, tricks: names, angleErr, impact, absorb, fakie: S.fakie,
+      emit('land', { quality: sketchy ? 'sketchy' : 'clean', points: pts, mult: S.mult, height, tricks: names, angleErr, spinErr, flipErr, turning, impact, absorb, fakie: S.fakie,
         clean: !sketchy, rotation: { yaw: halfTurns * 180, flips }, grab: S.tricks.some(isGrab) });
       S.lastAir = { height, points: pts, tricks: names };
       if (sketchy) {
-        S.line = 0; setMult(Math.max(1, Math.floor(S.mult) / 2)); S.hype = Math.max(0, S.hype - 0.08);
+        S.line = 0; setMult(S.mult - 0.5); S.hype = Math.max(0, S.hype - 0.08);
       } else {
         stat.cleanLandings++;
         if (height >= 0.25) {
@@ -756,25 +764,46 @@
 
     // ---- coping: grinds, slides, stalls, plants -----------------------------
     // A coping key counts at the contact when it is held or was tapped shortly before, once per press.
-    function wants(k, inp) {
-      const ago = S.time - keyAt[k];
-      return armed[k] && ((flow && inp[k]) || ago <= (flow ? T.LIP_BUFFER : T.LIP_BUFFER_PURE) + 1e-9);
+    // An older hold of the legs key is a leg trick.
+    function wants(k, inp, at) {
+      const ago = at - keyAt[k];
+      return armed[k] && ((flow && inp[k] && k !== 'legs') || ago <= (flow || k === 'legs' ? T.LIP_BUFFER : T.LIP_BUFFER_PURE) + 1e-9);
     }
     // v: speed to bank. rise: speed of the climb without the pop, 0 out of an air.
     function catchLip(inp, v, rise) {
-      if (S.phase !== 'run' || lossless) return false;
-      const grind = wants('grind', inp), range = flow ? T.PLANT_V : T.PLANT_V_PURE;
-      const plant = rise > 0 && wants('plant', inp) && rise >= range[0] && rise <= range[1] && Math.abs(S.vz) < T.PLANT_VZ;
-      if (!grind && !plant) return false;
-      startLip(plant && (!grind || keyAt.plant > keyAt.grind) ? 'plant' : 'grind', inp, v, !rise);
-      return true;
+      const k = lockKey(inp, S.time, rise);
+      if (k) startLip(k, inp, v, !rise);
+      return !!k;
+    }
+    // The letter that locks on at a contact at time `at`.
+    function lockKey(inp, at, rise) {
+      if (S.phase !== 'run' || lossless) return null;
+      const legs = wants('legs', inp, at), grind = wants('grind', inp, at), range = flow ? T.PLANT_V : T.PLANT_V_PURE;
+      const plant = rise > 0 && wants('plant', inp, at) && rise >= range[0] && rise <= range[1] && Math.abs(S.vz) < T.PLANT_VZ;
+      return [grind && 'grind', legs && 'legs', plant && 'plant'].filter(Boolean).sort((a, b) => keyAt[b] - keyAt[a])[0]; // the last press wins
+    }
+    // Real seconds until the skates meet the coping, exact in the air and estimated on the way up, and the lip speed of a climb.
+    function contact() {
+      if (S.mode === 'air') return { in: (Math.ceil((2 * v0 / G - S.airTime) / DT - 1e-6) - 1) * RT, rise: 0 };
+      const a = Math.abs(S.s), q = rampPoint(S.s), v = Math.abs(vc), left = v * v - 2 * G * (H - q.y - q.ny * legH());
+      if (S.mode !== 'ground' || a <= FLAT || vc * S.s <= 0 || left <= 0) return { in: 9, rise: 0 };
+      const rise = Math.sqrt(left), arc = Math.max(0, S_VERT - a);
+      return { in: (arc * (R - legH()) / R + S_LIP - a - arc) / ((v + rise) / 2) / pace, rise };
+    }
+    // A lock is pending from the press on, once the contact is at most LIP_BUFFER away. From then on arrows belong to it.
+    function stepPending(inp) {
+      const c = contact(), k = c.in <= T.LIP_BUFFER + 1e-9 ? lockKey(inp, S.time + c.in, c.rise) : null;
+      if (S.mode === 'air' && inp.legs && !prev.legs && c.in <= T.LIP_BUFFER + 1e-9) legsUsed = true; // too late for a leg trick
+      S.lip.pending = k === 'legs' ? 'slide' : k || null;
+      if (!k) ahead = [];
     }
     function startLip(k, inp, v, fromAir) {
       const L = S.lip, w = S.wall, tap = !inp[k], ago = S.time - keyAt[k];
       startMix(); endPivot(); setCue(null); flipAt = sideAt = -9; live.yaw = live.pitch = 0;
-      armed.grind = armed.plant = missed = false; carry = 0; bank = v;
+      armed.legs = armed.grind = armed.plant = missed = false; legsUsed = inp.legs; holder = tap ? null : k; carry = 0; bank = v;
       if (!onVisit) { onVisit = true; hops = 0; paid = []; before = lastVisit; }
-      changeAt = -9; queue = [];
+      const early = k === 'plant' ? [] : ahead;
+      changeAt = -9; queue = []; ahead = []; L.pending = null;
       L.fakie = face === -w; L.fromAir = fromAir; L.t = L.progress = 0; L.variants = []; L.hand = null;
       faceIn = face; S.fakie = L.fakie;
       S.s = w * S_LIP; vc = 0; S.u = 0; hv = 0; S.load = 1; S.lean = S.pumpWindow = 0; pass = null; knees = false; popFloor = 0;
@@ -788,21 +817,26 @@
         S.vz = 0; L.kind = 'plant'; L.hand = { x: w * RAMP.COPING_X, y: H, z: S.z };
         lipTime = tap ? T.HANDPLANT_T : T.INVERT_MAX;
         setTrick(tap ? 'handplant' : 'invert');
-      } else if (tap) toStall();
+      } else if (tap) toStall(k);
       else {
         L.kind = 'grind'; S.grind.active = true; S.grind.length = 0; tickAt = 0.5; stat.grinds++;
         S.vz = L.dir * Math.max(Math.abs(S.vz), flow ? T.GRIND_PUSH : T.GRIND_PUSH_PURE);
-        setTrick('fifty');
+        const pick = ARROWS[k][early.shift()];
+        setTrick(pick ? pick(BASE[k]) : BASE[k]);
+        if (early.length) { queue = early; changeAt = S.time; }
       }
       S.mode = L.kind === 'grind' ? 'grind' : 'lip';
       emit('lipStart', { kind: L.kind, trick: L.trick, name: L.name, fakie: L.fakie, fromAir, perfect: lipPerfekt });
       if (L.kind === 'grind') emit('grindStart', {});
+      else early.forEach(lipArrow); // the turn out of a rock
     }
-    function toStall() {
+    const BASE = { grind: 'fifty', legs: 'fsslide' }; // the trucks and the plates
+    let holder = null;          // letter that rules the running grind or slide
+    function toStall(k) {
       const L = S.lip;
       L.kind = 'stall'; S.mode = 'lip'; S.vz = 0; S.grind.active = false; S.grind.length = 0;
-      lipTime = T.STALL_T; lipPerfekt = S.time - L.t - keyAt.grind <= T.STALL_PERFEKT + 1e-9;
-      setTrick(L.fromAir ? 'toestall' : 'rock');
+      lipTime = T.STALL_T; lipPerfekt = S.time - L.t - keyAt[k] <= T.STALL_PERFEKT + 1e-9;
+      setTrick(k === 'legs' ? 'fsstall' : L.fromAir ? 'toestall' : 'rock');
     }
     // instead: the new trick takes the place of the current one (a tap turned out not to be a hold, a rock became a Rock n' Roll)
     function setTrick(id, instead) {
@@ -820,14 +854,27 @@
       S.tricks.find(t => t.id === id).points += bonus;
       emit('lipVariant', { trick: id, name: L.name, bonus, perfect: lipPerfekt });
     }
-    // Arrows on the coping: grind variants, the turn out of a rock, the Death Drop.
+    const ARROWS = { // versions on the coping
+      grind: { up: on => on === 'axle' || on === 'fiveo' ? 'fiveo' : 'axle', down: () => 'soul' },
+      legs: { left: () => 'fsslide', right: () => 'bsslide', up: () => 'backslide', down: () => 'fastslide' }
+    };
+    const plates = () => TRICKS[S.lip.trick].family === 'slide';
+    // Trucks or plates: the letter pressed last among those held. Releasing it goes back to the other one.
+    function stepHolder(inp) {
+      if (S.lip.kind !== 'grind') return;
+      const next = inp.grind && inp.legs ? keyAt.legs > keyAt.grind ? 'legs' : 'grind' : inp.legs ? 'legs' : inp.grind ? 'grind' : null;
+      if (next) holder = next;
+      if ((holder === 'legs') !== plates() && S.time - changeAt >= T.SWITCH_GAP - 1e-9) { variant(BASE[holder]); changeAt = S.time; }
+    }
+    // Arrows on the coping: versions of the grind or slide, the turn out of a rock, the Death Drop.
     function lipArrow(key) {
       const L = S.lip, on = L.trick;
       if (L.kind === 'grind') {
-        if (S.time - changeAt < T.SWITCH_GAP - 1e-9) { if (queue.length < 2) queue.push(key); return; }
-        const id = key === 'up' ? (on === 'axle' || on === 'fiveo' ? 'fiveo' : 'axle') : key === 'down' ? 'soul'
-          : on === 'backslide' || on === (key === 'left' ? 'fsslide' : 'bsslide') ? 'backslide' : key === 'left' ? 'fsslide' : 'bsslide';
-        if (id !== on) { variant(id); changeAt = S.time; taught.arrows = 3; }
+        if (S.time - changeAt < T.SWITCH_GAP - 1e-9 && queue.length < 2) queue.push(key);
+        else if (S.time - changeAt >= T.SWITCH_GAP - 1e-9) {
+          const pick = ARROWS[holder][key], id = pick ? pick(on) : on;
+          if (id !== on) { variant(id); changeAt = S.time; taught.arrows = 3; }
+        }
       } else if (on === 'rock' && (key === 'left' || key === 'right')) {
         variant('rocknroll', true); lipTime = Math.max(lipTime, L.t + 0.25);
       } else if (on === 'invert' && key === 'up' && !L.inGreen) missed = true; // one try per Invert, so hammering the key earns nothing
@@ -836,15 +883,15 @@
       }
     }
     function stepLip(inp, dt) {
-      const L = S.lip, g = S.grind, key = L.kind === 'plant' ? 'plant' : 'grind';
-      const released = !inp[key] && prev[key];
+      const L = S.lip, g = S.grind;
+      const released = L.kind === 'plant' ? !inp.plant && prev.plant : L.kind === 'grind' && !inp.grind && !inp.legs && (prev.grind || prev.legs);
       L.t += RT; S.load += (1 - S.load) * 0.2;
       stepLeg(1, G, dt); // straight legs at the exit, as after an open air
       if (released && L.t <= T.TAP && L.variants.length === 1) { // a tap after all
-        if (L.trick === 'fifty') {
+        if (L.kind === 'grind') {
           emit('grindEnd', { length: 0, points: 0 });
           L.variants = []; S.tricks = []; L.progress = L.t / T.STALL_T;
-          toStall();
+          toStall(holder);
           emit('lipVariant', { trick: L.trick, name: L.name, bonus: 0, perfect: lipPerfekt });
         } else if (L.trick === 'invert') { lipTime = T.HANDPLANT_T; variant('handplant', true); }
       }
@@ -898,7 +945,7 @@
       startMix(0.22); clearLip();
       S.s = w * S_LIP; hv = 0; pass = null; knees = flow;
       face = end.trick === 'rock' ? w : -w; // a Rock to Fakie rolls away backwards, everything else forwards
-      if (sketchy) { S.line = 0; setMult(Math.max(1, Math.floor(S.mult) / 2)); S.hype = Math.max(0, S.hype - 0.08); }
+      if (sketchy) { S.line = 0; setMult(S.mult - 0.5); S.hype = Math.max(0, S.hype - 0.08); }
       else if (first && exit !== 'early' && (kind !== 'grind' || length >= 1)) {
         S.line++; stat.longestLine = Math.max(stat.longestLine, S.line);
         setMult(S.mult + 0.5); S.hype = Math.min(1, S.hype + 0.1);
@@ -915,16 +962,16 @@
 
     // ---- bail ---------------------------------------------------------------
     function bail(reason, impact, speed) {
-      startMix(0.35); setCue(null); spent = false; clearLip(); lastVisit = []; onVisit = false; carry = 0;
+      startMix(0.35); setCue(null); spent = false; clearLip(); S.lip.pending = null; lastVisit = []; onVisit = false; carry = 0;
       S.mode = 'bail'; S.bail.t = 0; S.bail.kind = reason;
       S.s = S.wall * S_LIP; vc = -S.wall * speed; S.u = vc; face = -S.wall; S.fakie = false;
-      S.yawRate = S.pitchRate = 0; S.tuck = 0; S.grab = false; S.grabTrick = null; S.pending = 0; S.pumpWindow = 0;
+      S.yawRate = S.pitchRate = 0; S.tuck = 0; dropGrip(); S.pending = 0; S.pumpWindow = 0;
       hv = -1.5; pass = null; lastKey = null; lastGrabOnly = false;
       S.line = 0; S.hype *= 0.35; stat.bails++;
       emit('bail', { reason, impact });
       setMult(1);
       if (S.phase === 'run') {
-        if (S.timeLeft !== null) tickClock(2);
+        if (S.timeLeft !== null) tickClock(1);
         if (S.lives !== null) { S.lives = Math.max(0, S.lives - 1); if (!S.lives) S.phase = 'ending'; }
       }
     }
@@ -1061,21 +1108,26 @@
       vc = -S.wall * T.DROP_V; S.u = vc; hv = 0; face = -S.wall; S.fakie = false; pass = null; restT = 0;
       emit('dropin', {});
     }
-    // The one place that decides what a fresh arrow press means. Each press is used once; held arrows only carve.
+    // The one place that decides what a fresh arrow press means. Each press is used once and keeps its meaning while it is held.
     function arrow(key, inp) {
       const side = key === 'left' ? 1 : key === 'right' ? -1 : 0, air = S.mode === 'air';
       if (S.mode === 'grind' || S.mode === 'lip') lipArrow(key);
+      else if (S.lip.pending) { if (ahead.length < 2) ahead.push(key); }
       else if (inp.grind || inp.plant || S.mode === 'bail') return; // reserved for the coping
       else if (side) {
         if (inp.left && inp.right && !prev.left && !prev.right) return;
         live.yaw = side;
-        if (air) spinPress(side); else turnNow(-side);
-      } else if (inp.grab) { if (air) { startGrab(); setGrab(key === 'up' ? 'liukang' : 'method'); } }
-      else {
+        if (air) hold(yawTurn, side); else turnNow(-side);
+      } else if (air && (inp.grab || (inp.legs && !legsUsed))) { // a version of the held letter
+        stepGrip(inp);
+        setGrip(grip === 'legs' ? key === 'up' ? 'straightleg' : 'zen' : key === 'up' ? 'liukang' : 'method');
+      } else if (!inp.grab && !inp.legs) {
         const dir = key === 'up' ? 1 : -1;
         if (S.time - flipAt <= T.LIP_WINDOW && dir !== flipDir) clashAt = S.time;
-        flipAt = S.time; flipDir = live.pitch = dir; flipHeld = 0;
-        if (air && !(inp.up && inp.down)) flipPress(dir);
+        flipAt = S.time; flipDir = live.pitch = dir;
+        if (!air || (inp.up && inp.down)) return;
+        if (S.apex >= T.FLIP_MIN_APEX) hold(pitchTurn, dir);
+        else { live.pitch = 0; emit('flipBlocked', { need: T.FLIP_MIN_APEX }); }
       }
     }
     function tick(inp) {
@@ -1091,16 +1143,15 @@
         if (prev.crouch) { releaseAt = S.time; releaseLeg = spent ? 1 : S.leg; }
         spent = false;
       }
-      for (const k of ['grind', 'plant']) if (inp[k] && !prev[k]) { keyAt[k] = S.time; armed[k] = true; }
+      for (const k in keyAt) if (inp[k] && !prev[k]) { keyAt[k] = S.time; armed[k] = true; }
+      if (!inp.legs) legsUsed = false; else if (S.mode === 'grind' || S.mode === 'lip') legsUsed = true;
+      stepHolder(inp); stepPending(inp);
       if (S.mode === 'ground') stepPivot();
       for (const k of ['left', 'right', 'up', 'down']) if (inp[k] && !prev[k]) arrow(k, inp);
-      const taken = inp.grind || inp.plant; // an arrow held through a coping key has to be pressed again
+      const taken = S.mode !== 'air' && (inp.grind || inp.plant); // an arrow held through a coping key has to be pressed again
       if (taken || !(live.yaw > 0 ? inp.left : inp.right)) live.yaw = 0;
       if (taken || !(live.pitch > 0 ? inp.up : inp.down)) live.pitch = 0;
       if (inp.up && inp.down) clashAt = S.time;
-      throwYaw[bufAt] = live.yaw;
-      if (flipDir > 0 ? inp.up : inp.down) flipHeld += DT;
-      bufAt = (bufAt + 1) % T.THROW_BUF;
       S.hype = Math.max(0, S.hype - 0.012 * RT);
 
       if (S.mode === 'ground') stepGround(inp, DT, false);
@@ -1135,7 +1186,7 @@
         if (S.phase === 'done' || !(dt > 0)) return;
         const i = input || {};
         const inp = { crouch: !!i.crouch, left: !!i.left, right: !!i.right, up: !!i.up, down: !!i.down,
-          grab: !!i.grab, grind: !!i.grind, plant: !!i.plant, brake: !!i.brake };
+          grab: !!i.grab, legs: !!i.legs, grind: !!i.grind, plant: !!i.plant, brake: !!i.brake };
         acc += Math.min(dt, 0.1) * pace;
         while (acc >= DT - 1e-9 && S.phase !== 'done') { acc -= DT; tick(inp); }
       },

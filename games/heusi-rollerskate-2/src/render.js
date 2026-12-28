@@ -480,6 +480,23 @@
 
     // ───────── crowd: grown people in hoodies and jackets, every one posed on their own, all baked into a single draw.
     // They have no ink contour and a hazier, darker palette, so the skater keeps the loudest shape on screen.
+    let signTex, signText;
+    function setPlayerName(name) {
+      signText = name || 'GO!';
+      const x = signTex.image.getContext('2d');
+      x.fillStyle = hex(C.skyTop); x.fillRect(256, 0, 256, 160);
+      x.fillStyle = hex(C.ink); x.textAlign = 'center'; x.textBaseline = 'middle';
+      const font = px => { x.font = px + 'px Anton, Impact, sans-serif'; }, fit = (lines, max) => { font(100); return Math.min(max, 23200 / Math.max(...lines.map(t => x.measureText(t).width))); };
+      let lines = [signText], px = fit(lines, 126);
+      if (px < 62) {   // too long for one line: break at the space nearest the middle, else in the middle
+        const mid = signText.length / 2; let cut = Math.ceil(mid), gap = -1;
+        for (let i = 1; i < signText.length - 1; i++) if (signText[i] === ' ' && (gap < 0 || Math.abs(i - mid) < Math.abs(gap - mid))) gap = i;
+        if (gap > 0) cut = gap;
+        const two = [signText.slice(0, cut).trim(), signText.slice(cut).trim()], size = fit(two, 72); if (size > px) { lines = two; px = size; }
+      }
+      font(px); lines.forEach((t, i) => x.fillText(t, 384, 84 + (i - (lines.length - 1) / 2) * 74, 232));
+      signTex.needsUpdate = true;
+    }
     (function () {
       const HAIR = 0x4a2440;
       const smile = (y, z) => { const g = new THREE.CircleGeometry(.062, 7, Math.PI, Math.PI); g.scale(1, .95, 1); return [part(g, 0x3a1530, 0, y, z), part(box(.092, .016, .01), 0xeadfc8, 0, y - .009, z)]; };
@@ -511,10 +528,13 @@
         for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) + Math.max(0, a.getY(i)) * lean);
         return g;
       };
-      const signTex = tex(768, 160, (x, w, h) => ['10', 'JR', ''].forEach((t, i) => {
-        x.fillStyle = [hex(C.ui), hex(C.skyTop), hex(C.ui)][i]; x.fillRect(i * 256, 0, 256, h); x.fillStyle = ['#5b3a78', hex(C.ink), '#2f7f7c'][i]; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 140px Impact, "Arial Black", sans-serif';
-        if (t) x.fillText(t, i * 256 + 128, h / 2 + 6); else { x.save(); x.translate(i * 256 + 128, 22); x.beginPath(); x.moveTo(0, 122); x.bezierCurveTo(-128, 40, -66, -46, 0, 20); x.bezierCurveTo(66, -46, 128, 40, 0, 122); x.fill(); x.restore(); }
-      }));
+      signTex = tex(768, 160, (x, w, h) => {
+        x.fillStyle = hex(C.ui); x.fillRect(0, 0, w, h);
+        x.fillStyle = '#5b3a78'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 140px Impact, "Arial Black", sans-serif';
+        x.fillText('10', 128, h / 2 + 6);
+        x.fillStyle = '#2f7f7c'; x.save(); x.translate(640, 22); x.beginPath(); x.moveTo(0, 122); x.bezierCurveTo(-128, 40, -66, -46, 0, 20); x.bezierCurveTo(66, -46, 128, 40, 0, 122); x.fill(); x.restore();
+      });
+      setPlayerName(opts.playerName);
       const jackets = [0x7a63bd, 0x3b8f8a, 0xd8c49a, 0x54469a, 0x5f8fa8, 0xb99a6a, 0x9c82ba], skins = [0xe0a582, 0x8f5a44, 0xcb8e68, 0xe3b899, 0x74473a], spots = [];
       // two loose rows at the far end of each deck, behind the riding line; [x, y, z, turn]
       const row = low ? 5 : 7, yard = low ? 4 : 8;
@@ -681,7 +701,10 @@
       const H = buildHead(f, skin);
       B.head = bone(H.hd, headMat); B.head.name = 'head'; B.torso.name = 'torso';
       B.faces = {}; for (const m of ['cool', 'focus', 'grin', 'pain']) B.faces[m] = tex(low ? 512 : 1024, low ? 384 : 768, (x, w, h) => { x.scale(w / 1024, h / 768); drawHead(x, f, m, hex(skin), hex(hair)); });
-      if (faceMat) for (const k in faceMat.userData.tex) faceMat.userData.tex[k].dispose();
+      if (faceMat) {
+        for (const k in faceMat.userData.tex) faceMat.userData.tex[k].dispose();
+        faceMat.dispose();
+      }
       faceMat = toon({ map: B.faces.cool, mul: 0xdcb0a8, light: RIDER_LIGHT, hatch: .001, rim: 0 }); faceMat.userData.tex = B.faces;
       const face = new THREE.Mesh(merge([H.skin], true), faceMat); face.frustumCulled = false; B.head.add(face); contour(face);
       B.pony = f ? bone([part(ball(.06, 1, 1, 1), hair, 0, -.03, 0), part(torus(.04, .016, 10), C.skyTop, 0, -.02, 0, Math.PI / 2), part(lathe([[-.46, .008], [-.38, .045], [-.24, .076], [-.1, .066], [0, .036]], 10, .8), hair)]) : null;
@@ -770,7 +793,7 @@
       tE.copy(pole).addScaledVector(tD, -pole.dot(tD)).normalize();
       mid.copy(a).addScaledVector(tD, h).addScaledVector(tE, r);
     }
-    const PK = ['hip', 'hipZ', 'pitch', 'roll', 'twist', 'stag', 'wide', 'foot', 'ay', 'az', 'headP', 'headY', 'lx', 'ly', 'lz', 'rx', 'ry', 'rz', 'pole', 'ay0', 'az0', 'ay1', 'az1', 'gx', 'gy', 'gz', 'flex', 'hold', 'hold0', 'kn', 'kn1'];
+    const PK = ['hip', 'hipZ', 'pitch', 'roll', 'twist', 'stag', 'wide', 'foot', 'ay', 'az', 'headP', 'headY', 'lx', 'ly', 'lz', 'rx', 'ry', 'rz', 'pole', 'ay0', 'az0', 'ay1', 'az1', 'gx', 'gy', 'gz', 'flex', 'hold', 'hold0', 'kn', 'kn1', 'splay', 'turn'];
     const cloth = { tail: 0, vtail: 0, pony: 0, vpony: 0 };
     const pose = {}, want = {}; let fresh = true, wheel = 0, flut = 0, squash = 0, squashV = 0;
     const qBody = new THREE.Quaternion(), qWant = new THREE.Quaternion(), lv = V(), qT = new THREE.Quaternion(), eul = new THREE.Euler();
@@ -798,7 +821,7 @@
     function boneHit(b, ox, oy) {
       const e = b.mesh.matrixWorld.elements; if (solid(e[12] + ox, e[13] + oy) > 1) return;
       const p = nearTube(e[12] + ox, e[13] + oy) ? b.q : b.p;
-      for (let k = 0; k < p.length; k += 3) note(solid(e[0] * p[k] + e[4] * p[k + 1] + e[8] * p[k + 2] + e[12] + ox, e[1] * p[k] + e[5] * p[k + 1] + e[9] * p[k + 2] + e[13] + oy) - MARGIN, b.name);
+      for (let k = 0; k < p.length; k += 3) note(solid(e[0] * p[k] + e[4] * p[k + 1] + e[8] * p[k + 2] + e[12] + ox, e[1] * p[k] + e[5] * p[k + 1] + e[9] * p[k + 2] + e[13] + oy) - (fall.kind === 'tumble' ? .025 : MARGIN), b.name);   // a tumbling head is round, its probes are not
     }
     // Rolls one skate on the surface: every axle end is dropped onto the ground below it, the plate follows the four of them.
     function fitFoot(f, i) {
@@ -832,6 +855,44 @@
     const CAMZ = V(0, 0, 1), qBase = new THREE.Quaternion(), qI1 = new THREE.Quaternion(), rootWas = V(), qWas = new THREE.Quaternion(), footWas = [V(), V()], footQ = [new THREE.Quaternion(), new THREE.Quaternion()];
     const smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
     let turnFrom = 0, trickWas = '';
+    // A landing that went wrong. 'stumble': wheels down but crooked, the body turns the missing degrees back within 0.4 s.
+    // 'tumble': the rotation the rider still had goes on, over the back or around the knees, and dies out into the knee slide.
+    const fall = { kind: '', t: 0, T: .4, fresh: false, side: 1, flip: false, yaw: 0, pitch: 0, over: 0, k: 0, n: V(), root: V(), off: V(), rel: new THREE.Quaternion() }, spun = { yaw: 0, pitch: 0 };
+    const qStand = new THREE.Quaternion(), qTurn = new THREE.Quaternion(), fA = V(), fB = V(), away = (v, m) => v - Math.round(v / m) * m;
+    function startFall(kind) { fall.kind = kind; fall.fresh = true; fall.t = fall.k = 0; }
+    function stageFall(st, dt) {   // leaves the orientation in qWant and the root shift in fall.off
+      ride(rootPos.x, rootPos.y); const n = fall.n.set(SD.x, SD.y, 0), gap = SD.d, bail = st.mode === 'bail';
+      fA.set(num(st.vel.x, 0), num(st.vel.y, 0), 0); if (fA.lengthSq() < .04) fA.set(num(st.fwd.x, 1), num(st.fwd.y, 0), 0); else if (st.fakie && !bail) fA.negate();
+      fA.addScaledVector(n, -fA.dot(n)).normalize(); qStand.setFromRotationMatrix(basis.makeBasis(fB.crossVectors(n, fA), n, fA));
+      const first = fall.fresh; fall.fresh = false; fall.off.set(0, 0, 0);
+      if (first) {
+        fall.rel.copy(qStand).invert().multiply(qWas);
+        const yr = spun.yaw || num(st.yaw, 0), pr = spun.pitch || num(st.pitch, 0), ye = Math.abs(away(num(st.yaw, 0), Math.PI)), pe = Math.abs(away(num(st.pitch, 0), Math.PI * 2));
+        fall.side = Math.sign(yr) || 1;
+        if (fall.kind === 'stumble') { fall.T = .4; fall.over = clamp(spun.yaw * .03, -.22, .22); }
+        else {
+          const on = (a, dir) => { if (a * dir > 0) a -= dir * Math.PI * 2; return Math.abs(a) < .6 ? a - dir * Math.PI * 2 : a; };   // the way that is left when the turn just goes on
+          fall.flip = pe > ye; fA.set(1, 0, 0).applyQuaternion(fall.rel); fall.yaw = Math.atan2(-fA.z, fA.x); fall.pitch = 0;
+          if (fall.flip) { fA.copy(Y_).applyQuaternion(qI1.setFromAxisAngle(Y_, -fall.yaw).multiply(fall.rel)); fall.pitch = on(Math.atan2(fA.z, fA.y), -Math.sign(pr) || 1); fall.side = Math.sign(pr) || 1; }
+          else fall.yaw = on(fall.yaw, fall.side);
+          fall.T = clamp(1.6 * Math.abs(fall.flip ? fall.pitch : fall.yaw) / Math.max(7, Math.abs(fall.flip ? spun.pitch : spun.yaw)), .35, .75);
+          qTurn.setFromAxisAngle(Y_, fall.yaw).multiply(qI1.setFromAxisAngle(X_, fall.pitch)); fall.rel.premultiply(qTurn.invert());
+        }
+      }
+      fall.t += dt; const u = fall.t / fall.T; if (u >= 1) { fall.kind = ''; fall.k = 0; return; }
+      if (fall.kind === 'stumble') {
+        fall.k = 1 - smooth((u - .55) / .45);
+        qTurn.setFromAxisAngle(Y_, fall.over * Math.sin(Math.PI * u)).premultiply(qStand).multiply(qI1.identity().slerp(fall.rel, 1 - smooth((u - .12) / .8))).multiply(qI1.setFromAxisAngle(Z_, Math.sin(fall.t * 30) * .15 * (1 - u)));
+        qWant.slerp(qTurn, 1 - smooth((u - .65) / .35)); return;
+      }
+      fall.k = 1 - smooth((u - .7) / .3); const left = Math.pow(1 - u, 1.6);
+      qTurn.setFromAxisAngle(Y_, fall.flip ? fall.yaw * (1 - smooth((u - .35) / .65)) : fall.yaw * left).premultiply(qStand).multiply(qI1.setFromAxisAngle(X_, fall.pitch * left)).multiply(qI1.identity().slerp(fall.rel, 1 - smooth(fall.t / .16)));
+      qWant.copy(qTurn);
+      // the body rolls around its middle, not around the skates
+      const mid = .85 * SCALE; fall.off.copy(n).multiplyScalar((fall.flip ? lerp(1.0, .72, smooth(u * 1.6)) * SCALE : mid) - gap).addScaledVector(fA.copy(Y_).applyQuaternion(qWant), -mid);
+      if (first) fall.root.copy(rootWas).sub(push).sub(rootPos).sub(fall.off);
+      fall.off.multiplyScalar(fall.k).addScaledVector(fall.root, 1 - smooth(fall.t / .2));
+    }
     function stageCoping(st, w) {
       const L = st.lip || {}, on = st.mode === 'grind' || st.mode === 'lip'; cop.on = on; if (!on) { trickWas = ''; return; }
       const g = num(st.pos.x, 1) < 0 ? -1 : 1, d = num(L.dir, 0) || (num(st.vz, num(st.vel.z, 1)) < 0 ? -1 : 1), t = num(L.t, 1), p = clamp(num(L.progress, 1), 0, 1), back = !!L.fakie, trick = L.trick || 'fifty';
@@ -857,6 +918,9 @@
         case 'fsslide': {  // back to the ramp, toes over the deck, sitting back over the drop
           face.copy(out).addScaledVector(CAMZ, .45); up.addScaledVector(I, .42); body(.84, -.16, .58, 0, .1, -.45, .4); arms(.34, 1.56, .70, -.62, 1.62, -.52);
           cop.feet = [plate(.25, out, -.42), plate(-.25, out, -.42)]; break; }
+        case 'fsstall':    // the slide's feet, standing still: tall over both plates, arms out like a scale
+          face.copy(out).addScaledVector(CAMZ, .8); up.addScaledVector(I, .10); body(1.16, -.06, .20, sway * .07, 0, -.12, .3); arms(.76, 1.52 + sway * .16, .06, -.76, 1.52 - sway * .16, .06);
+          cop.feet = [plate(.25, out, -.42), plate(-.25, out, -.42)]; break;
         case 'bsslide':    // chest to the ramp, toes over the drop, arms thrown up
           face.copy(I).addScaledVector(CAMZ, .45); up.addScaledVector(I, -.10); body(.70, -.24, .55, 0, -.15, -.35, .4); arms(.56, 1.94, .16, -.56, 1.94, .16);
           cop.feet = [plate(.25, I, .42), plate(-.25, I, .42)]; break;
@@ -864,6 +928,10 @@
           const v = L.variants || [], bs = v.lastIndexOf('bsslide') > v.lastIndexOf('fsslide'), way = bs ? I : out;
           face.copy(way).addScaledVector(CAMZ, .45); up.addScaledVector(way, -.24); body(.96, -.06, .20, 0, 0, -.2, .3); arms(.70, 1.62, -.10, -.56, 1.30, .50);
           cop.feet = [free(.16, .98, .78, -.50), plate(0, way, bs ? .42 : -.42)]; break; }
+        case 'fastslide': {   // the other half of the Backslide: chest forward over the front plate, back leg long behind
+          const v = L.variants || [], bs = v.lastIndexOf('bsslide') > v.lastIndexOf('fsslide'), way = bs ? I : out;
+          face.copy(way).addScaledVector(CAMZ, .45); up.addScaledVector(way, .10); body(.98, .02, 1.02, 0, 0, -.75, .3); arms(.52, 1.30, .84, -.66, 1.62, -.10);
+          cop.feet = [free(.16, 1.00, -.80, 1.15), plate(0, way, bs ? .42 : -.42)]; break; }
         case 'rock': case 'rocknroll': {   // one skate each side of the coping; Rock n' Roll pivots 180 on the back skate
           const from = Math.max(turnFrom, .15), turn = trick === 'rocknroll' ? smooth((p - from) / clamp(.95 - from, .05, .55)) : 0, a = Math.PI * turn, dir = V().copy(out).multiplyScalar(Math.cos(a)).addScaledVector(CAMZ, Math.sin(a));
           face.copy(dir).addScaledVector(CAMZ, .25); lead = null; up.addScaledVector(I, .30 * (1 - turn)); body(.74, -.30, .55, 0, 0, -.42, .3); arms(.44, 1.52, .52, -.72, 1.42, -.16);
@@ -902,7 +970,7 @@
         sw('lx', 'rx', -1); sw('ly', 'ry', 1); sw('lz', 'rz', 1); sw('hold', 'hold0', 1); sw('kn', 'kn1', 1); w.roll *= -1; w.twist *= -1; w.headY *= -1;
         cop.feet = [cop.feet[1], cop.feet[0]].map(f => Object.assign({}, f, f.at === 'free' ? { x: -f.x } : {}, { roll: -(f.roll || 0) }));
       }
-      if (trick === 'fsslide' || trick === 'bsslide') { const k = lx.dot(CAMZ) > 0 ? 1 : -1; cop.feet[0].z = .25 * k; cop.feet[1].z = -.25 * k; }   // legs never cross
+      if (trick === 'fsslide' || trick === 'bsslide' || trick === 'fsstall') { const k = lx.dot(CAMZ) > 0 ? 1 : -1; cop.feet[0].z = .25 * k; cop.feet[1].z = -.25 * k; }   // legs never cross
       if (trick === 'toestall') { const k = lx.dot(CAMZ) > 0 ? 1 : -1; cop.feet[0].z = .17 * k; cop.feet[1].z = -.17 * k; }
     }
     // Local point of a skate that rests on the tube: truck axle, plate between the wheels, rear truck, inside edge, toe stop.
@@ -921,6 +989,38 @@
       if (c.at === 'deck') { f.at.addScaledVector(c.dir, c.x * SCALE); f.at.y += c.lift; }
     }
 
+    // Head and arms of a turning body sweep over the coping. The flight and the turn are known, so the body makes room beforehand:
+    // the rest of the air is played ahead, and the shift toward the middle of the pipe starts early enough to stay slow.
+    const lead = { x: 0, v: 0, yr: 0, pr: 0 }, sweep = [], qAhead = new THREE.Quaternion(), qRoot = new THREE.Quaternion(), LEAD_V = 1.9, GRAV = 9.81;
+    function makeRoom(st, dt) {
+      let want = 0;
+      if (st.mode === 'air' && num(st.apex, 0) > .15) {
+        const g = num(st.pos.x, 1) < 0 ? -1 : 1, pace = num(st.pace, 1), vy = num(st.vel.y, 0), up = Math.max(0, num(st.airHeight, 0)), h = .45 + .5 * num(st.leg, 1);
+        const v0 = Math.sqrt(vy * vy + 2 * GRAV * up), end = (vy + v0) / GRAV, yaw = num(st.yaw, 0), pitch = num(st.pitch, 0), yr = num(st.yawRate, 0), pr = num(st.pitchRate, 0), gain = (now, was) => now * was >= 0 && Math.abs(now) > Math.abs(was) + .05 ? clamp((now - was) / Math.max(dt, .004) / pace, -60, 60) : 0;   // still winding up
+        const ya = gain(yr, lead.yr), pa = gain(pr, lead.pr), turned = (rate, a, T) => { const w = Math.min(T, .07); return rate * T + a * w * (T - w / 2); }, coast = (rate, T) => { const w = Math.min(T, Math.abs(rate) / 120); return rate * w - Math.sign(rate) * 60 * w * w; }; lead.yr = yr; lead.pr = pr;
+        qRoot.copy(qWant).multiply(qI1.setFromAxisAngle(Y_, -yaw)).multiply(qI1.setFromAxisAngle(X_, pitch));
+        sweep.length = 0; mB.copy(rider.matrixWorld).invert();
+        const take = b => { mT.multiplyMatrices(mB, b.mesh.matrixWorld); const e = mT.elements, q = b.p; for (let k = 0; k < q.length; k += 3) sweep.push((e[0] * q[k] + e[4] * q[k + 1] + e[8] * q[k + 2] + e[12]) * SCALE, (e[1] * q[k] + e[5] * q[k + 1] + e[9] * q[k + 2] + e[13]) * SCALE, (e[2] * q[k] + e[6] * q[k + 1] + e[10] * q[k + 2] + e[14]) * SCALE); };
+        B.core.forEach(take); B.knees.forEach(take); for (const a of B.arms) for (const b of a) if (b.mesh.visible) take(b);
+        const ends = pitch + pr * end, crash = Math.abs(away(ends, Math.PI * 2)) > .7 ? .2 : 0, stop = end / pace + crash;   // upside down at the touchdown: the tumble needs room as well
+        for (const held of yr || pr ? [1, 0] : [1]) for (let i = 0; i <= 14; i++) {   // the turn goes on, or the key is let go now
+          const t = Math.min(i * .035, stop), T = t * pace, late = Math.max(0, T - end) * (Math.sign(pr || pitch) * Math.max(0, 7 - (held ? Math.abs(pr) : 0)));   // real and physical seconds ahead
+          qAhead.copy(qRoot).multiply(qI1.setFromAxisAngle(X_, -(pitch + (held ? turned(pr, pa, T) : coast(pr, T)) + late))).multiply(qI1.setFromAxisAngle(Y_, yaw + (held ? turned(yr, ya, T) : coast(yr, T)))); mT.makeRotationFromQuaternion(qAhead);
+          const e = mT.elements, u = clamp(1 - (end - T) * GRAV / (2 * v0), 0, 1), cx = COPE - h + .24 * Math.sin(Math.PI * u) * Math.min(1, num(st.apex, 0)) - e[4] * g * h, cy = H + up + vy * T - GRAV * T * T / 2 - e[5] * h;
+          let need = 0;
+          for (let k = 0; k < sweep.length; k += 3) {
+            const y = cy + e[1] * sweep[k] + e[5] * sweep[k + 1] + e[9] * sweep[k + 2]; if (y > H + .2) continue;
+            const x = cx + g * (e[0] * sweep[k] + e[4] * sweep[k + 1] + e[8] * sweep[k + 2]) - COPE + (y > H - .12 ? .16 : .08); if (x > need) need = x;
+          }
+          want = Math.max(want, need - LEAD_V * t); if (t >= stop) break;
+        }
+        if (Math.abs(away(pitch + pr * end, Math.PI * 2)) < .75) want = Math.min(want, LEAD_V * end / pace);   // wheels first: back in place at the touchdown
+      }
+      lead.v += clamp(clamp((want - lead.x) / .045, -2.4, 2.4) - lead.v, -30 * dt, 30 * dt); lead.x += lead.v * dt;
+      if (lead.x < 0) lead.x = lead.v = 0;
+      if (st.mode !== 'air') lead.yr = lead.pr = 0;
+    }
+
     function poseRider(st, dt, snap) {
       const side = num(st.pos.x, 7) < 0 ? -1 : 1, onDeck = st.phase === 'ready' && Math.abs(num(st.pos.x, 7)) < COPE + .4;
       rootPos.set(num(st.pos.x, 0), num(st.pos.y, 0), num(st.pos.z, 0));
@@ -928,16 +1028,19 @@
       else if (snap) deck.off.set(0, 0, 0); else deck.off.multiplyScalar(1 - ease(24, dt));
       const n = tA.set(num(st.n.x, 0), num(st.n.y, 1), num(st.n.z, 0)).normalize();
       if (onDeck) n.set(0, 1, 0);
-      const f = onDeck ? tB.set(-side, 0, .25) : tB.set(num(st.fwd.x, -1), num(st.fwd.y, 0), num(st.fwd.z, 0)); f.addScaledVector(n, -f.dot(n));
+      const f = onDeck ? tB.set(-side, 0, .25 + titleMix * 2.4) : tB.set(num(st.fwd.x, -1), num(st.fwd.y, 0), num(st.fwd.z, 0)); f.addScaledVector(n, -f.dot(n));
       if (f.lengthSq() < 1e-6) f.set(0, 0, 1).addScaledVector(n, -n.z); f.normalize();
       basis.makeBasis(tC.crossVectors(n, f), n, f); qWant.setFromRotationMatrix(basis);
       const air = st.mode === 'air', bail = st.mode === 'bail', grind = st.mode === 'grind' || st.mode === 'lip', ready = st.phase === 'ready';
-      if (snap) qBase.copy(qWant); else qBase.slerp(qWant, ease(bail ? 30 : deck.off.lengthSq() > .004 ? 24 : 90, dt));
+      if (air) { fall.kind = ''; spun.yaw = num(st.yawRate, 0); spun.pitch = num(st.pitchRate, 0); }
+      if (snap || grind || ready || (fall.kind === 'tumble') !== bail) fall.kind = '';
+      if (fall.kind) stageFall(st, dt); else { fall.k = 0; fall.off.set(0, 0, 0); }
+      if (snap || fall.kind || air && deck.off.lengthSq() < .004) qBase.copy(qWant); else qBase.slerp(qWant, ease(bail ? 30 : deck.off.lengthSq() > .004 ? 24 : 90, dt));
 
       const t = U.uTime.value, leg = clamp(num(st.leg, .7), 0, 1), tuck = clamp(num(st.tuck, 0), 0, 1), lean = num(st.lean, 0), w = want;
       lv.set(num(st.vel.x, 0), num(st.vel.y, 0), num(st.vel.z, 0)); const pace = clamp(num(st.pace, 1), .5, 3), speed = lv.length() * pace;
       w.hip = lerp(.62, 1.23, leg); w.hipZ = -.24 * (1 - leg); w.pitch = lerp(1.0, .16, leg); w.roll = -lean * .25; w.twist = 0;
-      w.stag = .17; w.wide = .145; w.foot = 0; w.ay = 0; w.az = 0; w.headP = -w.pitch * .72; w.headY = 0; w.pole = w.ay0 = w.az0 = w.ay1 = w.az1 = w.hold = w.hold0 = w.kn = w.kn1 = 0;
+      w.stag = .17; w.wide = .145; w.foot = 0; w.ay = 0; w.az = 0; w.headP = -w.pitch * .72; w.headY = 0; w.pole = w.ay0 = w.az0 = w.ay1 = w.az1 = w.hold = w.hold0 = w.kn = w.kn1 = w.splay = w.turn = 0;
       w.gx = -1; w.gy = 0; w.gz = 0; w.flex = .1;   // palm direction for the left hand (mirrored for the right) and wrist flexion; default: palms to the body
       // arms: relaxed half-fists beside the hips, drawn back in the crouch and swinging forward on extension
       w.lx = lerp(.40, .44, leg); w.ly = lerp(.78, 1.10, leg); w.lz = lerp(-.34, .16, leg); w.rx = lerp(-.42, -.44, leg); w.ry = lerp(.68, 1.13, leg); w.rz = lerp(.34, .0, leg);
@@ -966,7 +1069,19 @@
         const O = B.female ? [.50, 2.02, .30, -.44, 1.12, -.46] : [.60, 1.86, .30, -.66, 1.34, -.24];
         w.lx = lerp(O[0], .27, tuck); w.ly = lerp(O[1], .58, tuck); w.lz = lerp(O[2], .27, tuck); w.rx = lerp(O[3], -.27, tuck); w.ry = lerp(O[4], .50, tuck); w.rz = lerp(O[5], .22, tuck); w.headY = lerp(-.15, 0, tuck);
         w.gx = lerp(0, -1, tuck); w.gy = lerp(-1, 0, tuck); w.gz = lerp(.45, -.35, tuck); w.flex = lerp(.22, .1, tuck);
-        if (st.grab) {
+        const T = st.legTrick;
+        if (T) {
+          w.stag = 0; w.roll = w.twist = w.headY = 0; w.gx = 0; w.gy = -1; w.gz = .2; w.flex = 0;
+          // a body that is not spinning opens a little toward the viewer, otherwise the legs hide each other; never while it turns
+          if (T !== 'straightleg') w.turn = (T === 'zen' ? .95 : .5) * tC.copy(CAMZ).applyQuaternion(qI1.copy(qWant).invert()).x * clamp(1 - Math.abs(num(st.yawRate, 0)) / 1.5, 0, 1);
+          if (T === 'straightleg') {     // pike: both legs straight out in front, chest over the knees, hands toward the skates
+            w.hip = .92; w.hipZ = -.30; w.pitch = .42; w.headP = -.2; w.wide = .12; w.ay = .60; w.az = .60; w.foot = -1.35; w.lx = .27; w.ly = 1.20; w.lz = .56; w.rx = -.27; w.ry = 1.20; w.rz = .56;
+          } else if (T === 'zen') {      // lotus: knees far out, skates crossed, back straight, hands on the knees
+            w.hip = .70; w.hipZ = -.10; w.pitch = -.06; w.headP = .05; w.wide = .04; w.stag = .08; w.ay = .16; w.az = .20; w.kn = w.kn1 = 7; w.foot = .1; w.splay = -1.1; w.lx = .55; w.ly = .79; w.lz = .03; w.rx = -.55; w.ry = .79; w.rz = .03;
+          } else {                       // straddle: a wide V to the sides, a hand toward each toe
+            w.hip = .86; w.hipZ = -.14; w.pitch = .34; w.headP = -.2; w.wide = .92; w.ay = .60; w.az = -.02; w.foot = -.5; w.splay = 1.3; w.lx = .76; w.ly = 1.20; w.lz = .16; w.rx = -.76; w.ry = 1.20; w.rz = .16;
+          }
+        } else if (st.grab) {
           w.gx = 0; w.gy = -1; w.gz = .45; w.flex = .22; w.stag = 0;   // grabbing hands are solved onto the boots below
           const G = st.grabTrick;
           if (G === 'liukang') {          // flying kick: front leg straight out, back leg folded and held, chest back
@@ -988,13 +1103,29 @@
         // right hand braces low behind the hip, left one flails overhead
         w.lx = .46; w.ly = 1.34 + wob * 2; w.lz = .02; w.rx = -.45; w.ry = .17; w.rz = -.50; w.gx = 0; w.gy = -.6; w.gz = 1; w.flex = .4;
       }
+      if (fall.k) {
+        const k = fall.k, to = (key, v) => { w[key] = lerp(w[key], v, k); };
+        if (fall.kind === 'stumble') {   // arms windmill, stance wide and wobbling, the chest arrives late
+          const a = fall.t * 20, wob = Math.sin(fall.t * 34);
+          to('hip', .84 + wob * .03); to('hipZ', -.14); to('pitch', .72 - .5 * Math.min(1, fall.t / .3)); to('roll', -fall.side * .34 + wob * .10); to('twist', fall.side * .55); to('headP', -.15); to('headY', -fall.side * .5);
+          to('wide', .31 + wob * .05); to('stag', .24 * Math.cos(fall.t * 17));
+          to('lx', .62); to('ly', 1.42 + Math.sin(a) * .56); to('lz', Math.cos(a) * .50); to('rx', -.62); to('ry', 1.42 - Math.sin(a) * .56); to('rz', -Math.cos(a) * .50); to('flex', .3);
+        } else if (fall.flip) {          // over head and heels: half a ball, limbs loose
+          to('hip', .66); to('hipZ', -.16); to('pitch', .95); to('headP', .3); to('headY', .1); to('twist', .15); to('roll', .12); to('wide', .26); to('stag', .16); to('foot', .2); to('ay', .10); to('az', .10); to('pole', 0); to('kn', .5); to('kn1', .2);
+          to('lx', .62); to('ly', 1.10); to('lz', .34); to('rx', -.56); to('ry', .78); to('rz', .46);
+        } else {                         // around the seat: legs and arms flung out by the spin
+          to('hip', .50); to('hipZ', -.20); to('pitch', -.30); to('roll', -fall.side * .55); to('twist', -fall.side * .35); to('headP', .3); to('headY', fall.side * .5); to('wide', .44); to('stag', .10); to('foot', -.5); to('ay', .04); to('az', .50); to('pole', 0); to('kn', .3); to('kn1', .3);
+          to('lx', .72); to('ly', 1.26); to('lz', -.10); to('rx', -.72); to('ry', 1.20); to('rz', -.10);
+        }
+      }
+      if (snap || cop.on || ready || fall.kind === 'tumble') lead.x = lead.v = 0; else if (air || lead.x) makeRoom(st, dt);   // a tumble and the coping take over from the drawn place
       stageCoping(st, w);
       // Every change of stance (on, off, or variant) carries the drawn pose over and lets it die out within 0.11 s.
       const key = cop.on ? cop.trick : 'free';
       if (cop.on) { basis.makeBasis(tC.crossVectors(cop.up, cop.face), cop.up, cop.face); qBase.setFromRotationMatrix(basis); }
       const was = mixer.key, swap = !snap && key !== was && (cop.on || mixer.cop); mixer.key = key; mixer.cop = cop.on;
       if (snap) mixer.k = 0; else if (swap) { mixer.k = 1; mixer.fresh = true; mixer.q.copy(qWas).multiply(qI1.copy(qBase).invert()); } else mixer.k = Math.max(0, mixer.k - dt / .11);
-      const carry = smooth(mixer.k); qBody.identity().slerp(mixer.q, carry).multiply(qBase); if (!carry) qBody.copy(qBase);
+      const carry = smooth(mixer.k); qBody.identity().slerp(mixer.q, carry).multiply(qBase); if (!carry) qBody.copy(qBase); if (Math.abs(num(pose.turn, 0)) > .002) qBody.multiply(qI1.setFromAxisAngle(Y_, pose.turn));
       rider.quaternion.copy(qBody); qInv.copy(qBody).invert();
       for (const k of PK) pose[k] = snap || pose[k] === undefined ? w[k] : pose[k] + (w[k] - pose[k]) * ease(k === 'hip' ? 60 : k[0] === 'l' || k[0] === 'r' ? 28 : 32, dt);
       const sub = steps(dt), h = dt / sub;
@@ -1012,7 +1143,7 @@
       if (!ready && !air && !bail && !grind && leg < .3) state[0] = state[1] = 'fist';
       const HANDS = ['fist', 'curl', 'open', 'grab'];
       for (let i = 0; i < 2; i++) for (const k of HANDS) B[k][i].visible = state[i] === k;
-      faceMat.uniforms.uMap.value = B.faces[bail ? 'pain' : st.mode === 'lip' ? (cop.trick === 'toestall' ? 'cool' : 'focus') : air ? (st.grab || tuck < .5 ? 'grin' : 'focus') : grind ? 'grin' : !ready && leg < .45 ? 'focus' : 'cool'];
+      faceMat.uniforms.uMap.value = B.faces[bail ? 'pain' : st.mode === 'lip' ? (cop.trick === 'toestall' ? 'cool' : 'focus') : fall.k ? 'pain' : air ? (st.legTrick === 'zen' ? 'cool' : st.grab || tuck < .5 ? 'grin' : 'focus') : grind ? 'grin' : !ready && leg < .45 ? 'focus' : 'cool'];
       const r = lv.z * pace * dt / WHEEL; wheel = (wheel + (cop.on ? 0 : air ? speed * dt * 5 : r)) % 6.2832;
 
       const now = onDeck ? 'deck' : cop.on ? 'coping' : st.mode === 'ground' && deck.off.lengthSq() < .01 ? 'ramp' : null;
@@ -1021,7 +1152,7 @@
       hop.multiplyScalar(snap ? 0 : Math.exp(-dt / .035)); if (arc) { ride(rootPos.x, rootPos.y); hop.set(SD.x, SD.y, 0).multiplyScalar(arc * (pv180.kind === 'kickturn' ? .07 : .12)); }
 
       function solve() {
-        rider.position.copy(rootPos).add(deck.off).add(hop);
+        rider.position.copy(rootPos).add(deck.off).add(hop).add(fall.off); rider.position.x -= side * lead.x;
         if (cop.on) {
           rider.position.set(cop.g * COPE, H, rootPos.z); const n = (cop.plant[0] ? 1 : 0) + (cop.plant[1] ? 1 : 0);
           if (n) {   // hang the body on the planted arm: the shoulder stands over the hand, everything else follows
@@ -1035,7 +1166,7 @@
         hipJ.set(-lean * .05, hipY, P.hipZ);
         for (let i = 0; i < 2; i++) {   // skates first: free pose, blended onto the ground, then lifted clear of coping and walls
           const s = i ? -1 : 1, f = feet[i];
-          qF.setFromEuler(eul.set(P.foot + (air ? .05 + s * .12 : 0) - (i ? P.az1 : P.az0) * 1.6, s * (air ? .12 : .03), 0));
+          qF.setFromEuler(eul.set(P.foot + (air ? .05 + s * .12 : 0) - (i ? P.az1 : P.az0) * 1.6, s * (air ? .12 : .03), s * P.splay));
           if (grip01 > 0) cop.on ? fitCoping(f, i) : fitFoot(f, i);
           if (grip01 < 1) {
             tA.set(0, -ANK, 0).applyQuaternion(qF); tA.x += s * P.wide; tA.y += ANK + P.ay + (i ? P.ay1 : P.ay0); tA.z += s * P.stag + P.az + (i ? P.az1 : P.az0);
@@ -1077,7 +1208,7 @@
             const both = cop.plant[0] && cop.plant[1] ? (shoulders[i].dot(tB.copy(CAMZ).applyQuaternion(qInv)) > 0 ? .34 : -.34) : 0;
             toBody(goal.copy(cop.hand).addScaledVector(cop.wall, .125).addScaledVector(CAMZ, both * SCALE)); goal.addScaledVector(tB.copy(Y_).applyQuaternion(qInv), .04);
           } else if (!ready && !bail && !cop.on) goal.y += (hipY - P.hip) * .6;
-          const hold = pin ? 0 : i ? P.hold : P.hold0, arm = B.arms[i], brace = bail && i ? Math.min(1, num(st.bail && st.bail.t, 1) * 6) : 0;
+          const hold = pin ? 0 : i ? P.hold : P.hold0, arm = B.arms[i], brace = bail && i ? Math.min(1, num(st.bail && st.bail.t, 1) * 6) * (1 - fall.k) : 0;
           for (let n = 0; n < 5; n++) {   // a hand that would reach into the ramp slides along it instead; the bracing hand is laid onto it
             const ha = tA.copy(goal); pole.set(s * .7, -.5, -.8); grip.set(s * P.gx, P.gy, P.gz); if (pin) { grip.copy(cop.wall).applyQuaternion(qInv); pole.copy(cop.wall).multiplyScalar(-.6).addScaledVector(CAMZ, .5).applyQuaternion(qInv); }
             ik(sh, ha, A1, A2, pole, tC);
@@ -1101,9 +1232,9 @@
         for (const b of B.knees) place(b.mesh, rider);
       }
       // Root clearance: relax the old offset, then project the whole body out of whatever it still touches. Never lags a contact.
-      const keep = snap ? 0 : Math.exp(-dt / (bail ? .15 : .06)); tA.copy(feet[0].raise).add(feet[1].raise).multiplyScalar(snap ? 0 : .5 * (1 - keep)); push.multiplyScalar(keep).add(tA);
-      const slide = bail ? Math.min(1, num(st.bail && st.bail.t, 1) * 4) : 0;
-      for (let pass = 0; pass < 5; pass++) {
+      const keep = snap ? 0 : Math.exp(-dt / (bail ? .15 : .06)); tA.copy(feet[0].raise).add(feet[1].raise).multiplyScalar(snap ? 0 : .5 * (1 - keep)); push.multiplyScalar(bail ? keep : Math.max(keep, 1 - 2.4 * dt / Math.max(1e-6, push.length()))).add(tA);
+      const slide = bail ? Math.min(1, num(st.bail && st.bail.t, 1) * 4) * (1 - fall.k) : 0;
+      for (let pass = 0, last = bail ? 11 : 4; pass <= last; pass++) {
         solve(); let ox = 0, oy = 0;
         if (slide && !pass) { hit.d = 1; for (const b of B.knees) boneHit(b, 0, 0); if (hit.d < 1) { ox = -hit.x * hit.d * slide; oy = -hit.y * hit.d * slide; } }   // knee pads glide on the surface
         for (let k = 0; k < 8; k++) {
@@ -1112,7 +1243,7 @@
           if (hit.d > -1e-4) break; ox -= hit.x * hit.d; oy -= hit.y * hit.d;
         }
         const far = Math.hypot(ox, oy); if (far < 5e-4) break;
-        push.x += ox; push.y += oy; if (pass === 4) { rider.position.x += ox; rider.position.y += oy; }
+        push.x += ox; push.y += oy; if (pass === last) { rider.position.x += ox; rider.position.y += oy; }
       }
       drawn.subVectors(rider.position, rootPos); rootWas.copy(rider.position); qWas.copy(qBody); for (let i = 0; i < 2; i++) { footWas[i].copy(feet[i].at); footQ[i].copy(feet[i].q); }
     }
@@ -1232,8 +1363,11 @@
           size * (.6 + Math.random() * .8), life * (.6 + Math.random() * .6), colors[i % colors.length], grav, long);
       }
     }
-    let sparkAcc = 0, jumpT = 0;
+    let sparkAcc = 0, dustAcc = 0, jumpT = 0;
     function updateFx(st, dt) {
+      if (fall.kind === 'stumble' && fall.t < .3) for (dustAcc += dt * (low ? 30 : 60); dustAcc > 1; dustAcc--) {   // skates scrubbing sideways
+        const f = feet[Math.random() < .5 ? 0 : 1], n = fall.n; emit(f.at.x + n.x * .05, f.at.y + n.y * .05, f.at.z + rr(.12), n.x * .9 + rr(.7), n.y * .9 + rr(.5), rr(1.6), .06 + Math.random() * .05, .38, Math.random() < .6 ? 0xe9b98a : C.ui, 1);
+      }
       if (st.mode === 'grind' && cop.on) {   // only where metal or plate really touches the tube
         const vz = num(st.vel.z, 0) * num(st.pace, 1); sparkAcc += dt * Math.min(1, Math.abs(vz) / 2.5) * (low ? .5 : 1) * 60;
         while (sparkAcc > 1) {
@@ -1316,7 +1450,8 @@
       o[v] = (o[v] - w * t) * e; o[k] = target + (c + t) * e;
     }
     const pv = V(), PORTRAIT_SAFE = { top: 130, right: 0, bottom: 300, left: 0 }, NO_SAFE = { top: 0, right: 0, bottom: 0, left: 0 };
-    let safe = null;
+    let safe = null, title = null, titleMix = 0, pullback = 0;
+    const titleAim = V(COPE + .74, H + 1.32, 0), titleEye = V(8.43, 6.65, 5.75);
     // Portrait look-ahead by place, not by speed: the shot starts back while the skater still falls and is at the far wall when they get there.
     const TRAVEL = 2.15;
     function follow(st) {
@@ -1338,8 +1473,16 @@
       const dist = portrait ? 36 : 18, y = midY + cam.over * (portrait ? .85 : .55), jolt = cam.bump > 0 ? .025 * Math.sin(cam.bump * 40) * cam.bump / .3 : 0;
       camera.fov = 2 * Math.atan(HH / ppm * (1 + (portrait ? 0 : cam.over * .45 / half)) / 2 / dist) * 180 / Math.PI;
       camera.position.set((portrait ? cam.pan : 0) + .8, midY + dist * .17, cam.z + dist); aim.set(cam.pan, y + jolt, cam.z);
+      // Frame the idle skater in the space left by the menu, then pull back to the broadcast shot.
+      let cx = a.left + fw / 2, cy = a.top + fh / 2;
+      if (titleMix) {
+        const fov = 2 * Math.atan(HH * 1.55 / title.height / titleEye.distanceTo(titleAim)) * 180 / Math.PI;
+        camera.fov = lerp(camera.fov, fov, titleMix);
+        camera.position.lerp(titleEye, titleMix); aim.lerp(titleAim, titleMix);
+        cx = lerp(cx, title.x, titleMix); cy = lerp(cy, title.y, titleMix);
+      }
       camera.up.set(0, 1, 0); camera.lookAt(aim); camera.updateMatrixWorld(true);
-      camera.setViewOffset(W, HH, W / 2 - (a.left + fw / 2), HH / 2 - (a.top + fh / 2), W, HH);   // the aim sits in the centre of the area free of controls
+      camera.setViewOffset(W, HH, W / 2 - cx, HH / 2 - cy, W, HH);   // the aim sits in the centre of the area free of controls
       pv.set(0, 0, 0).project(camera); U.uAnchor.value.set((pv.x * .5 + .5) * W * U.uDpr.value, (pv.y * .5 + .5) * HH * U.uDpr.value);
       lines.material.uniforms.uCtr.value.set((a.left + fw / 2) / W, 1 - (a.top + fh / 2) / HH);
     }
@@ -1361,14 +1504,23 @@
       },
       setSlowmo() {},   // slow motion is the shell's clock; the picture stays still
       setSafeArea(a) { safe = a ? { top: num(a.top, 0), right: num(a.right, 0), bottom: num(a.bottom, 0), left: num(a.left, 0) } : null; },
-      setCharacter(c) { buildRider(c === 'female' ? 'female' : 'male'); fresh = true; },
-      reset() {
+      setCharacter(c) {
+        if (B.female === (c === 'female')) return;
+        buildRider(c === 'female' ? 'female' : 'male'); fresh = true;
+      },
+      setPlayerName,
+      setTitle(frame) { title = frame; titleMix = 1; pullback = 0; },
+      reset(st, fromMenu) {
+        if (fromMenu && title && !calm) pullback = .5;
+        else { title = null; titleMix = pullback = 0; }
         fresh = true; cam.init = false; squash = squashV = 0; cam.top = 0; jumpT = starT = starK = 0; lines.material.uniforms.uAmt.value = 0;
         trails.forEach(t => { t.pts.length = 0; }); parts.forEach(p => { p.life = 0; }); rings.forEach(r => { r.t = r.dur; });
       },
       event(ev, st) {
         if (!ev || !st || !st.pos) return;
         const imp = clamp(num(ev.impact, 0), 0, 1), z = num(st.pos.z, 0);
+        if (ev.type === 'land') { if (ev.quality === 'sketchy') startFall('stumble'); else fall.kind = ''; }
+        if (ev.type === 'bail') { if (ev.reason === 'rotation') startFall('tumble'); else fall.kind = ''; }
         switch (ev.type) {
           case 'land':
             ring(surfaceAt(st), z, 1 + imp * 1.4, .5, ev.quality === 'clean' ? C.lime : C.orange);
@@ -1395,6 +1547,11 @@
       },
       frame(st, dt, hitstop) {
         if (!st || !st.pos) return;
+        if (pullback > 0) {
+          pullback = Math.max(0, pullback - dt);
+          titleMix = sstep(0, .5, pullback);
+          if (!pullback) title = null;
+        }
         dt = clamp(num(dt, 1 / 60), 0, .05); frameDt = dt; U.uTime.value += dt; U.uHype.value += (clamp(num(st.hype, 0), 0, 1) - U.uHype.value) * ease(1.2, dt); U.uBeat.value += dt * (2.2 + 2 * U.uHype.value);
         const snap = fresh; fresh = false;
         starT = Math.max(0, starT - dt); starK += ((starT > 0 ? 1 : 0) - starK) * ease(7, dt);
@@ -1402,7 +1559,7 @@
         const air = st.mode === 'air' ? Math.max(0, num(st.airHeight, 0)) : 0, p = surfaceAt(st), k = 1 / (1 + air * .22), along = Math.abs(num(st.fwd.z, 0)) > .7;
         decalMatrix(shadow.matrix, p, st.pos.z, (along ? .75 : 1.15) * k, (along ? 1.15 : .75) * k); shadow.matrixWorldNeedsUpdate = true;
         shadow.material.uniforms.uA.value = lerp(.82, .6, clamp(air / 3, 0, 1));
-        const bh = num(st.bestHeight, 0); best.visible = bh > .02; best.position.y = H + bh;
+        const bh = num(st.bestHeight, 0); best.visible = !titleMix && bh > .02; best.position.y = H + bh;
         clouds.position.x = Math.sin(U.uTime.value * .02) * 14;
         const amt = st.phase === 'ready' || calm ? 0 : clamp((num(st.speed, 0) * num(st.pace, 1) - 11) / 4, 0, 1), lu = lines.material.uniforms;
         jumpT = Math.max(0, jumpT - dt); U.uJump.value += ((jumpT > 0 ? 1 : 0) - U.uJump.value) * ease(5, dt);
@@ -1427,6 +1584,7 @@
         });
         return { depth, probe: name };
       },
+      debugTitle: () => ({ mix: titleMix, sign: signText, character: B.female ? 'female' : 'male' }),
       // Test only: where the camera stands, what it looks at, its field of view and roll in degrees.
       debugCamera: () => ({ position: camera.position.toArray(), target: aim.toArray(), fov: camera.fov, roll: Math.asin(clamp(tA.set(1, 0, 0).applyQuaternion(camera.quaternion).y, -1, 1)) * 180 / Math.PI }),
       info: () => renderer.info.render,

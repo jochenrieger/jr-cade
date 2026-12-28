@@ -1,24 +1,74 @@
-<section id="menu" aria-label="jr.doing’s roller skate shop: main menu">
-  <img class="shop-art" src="@@DATA(image/png|assets/images/jr-rollershop-v5-clean.png)@@" alt="jr.doing with a black NY cap and short beard gives you a thumbs-up from behind the counter of a pixel-art roller skate shop.">
-  <div class="shop-heading"><h1>HEUSI ROLLERSKATE 2</h1><p>Real physics. Real pump. The comic vert by jr.doing.</p></div>
-  <aside id="hallBoard" class="hall-board" aria-label="Your best runs">
-    <div class="hall-board-head"><span class="hall-board-eyebrow">THIS BROWSER</span><h2>YOUR BESTS</h2></div>
-    <ol id="hallBoardList" class="hall-list hall-board-list"></ol>
-    <button class="text-button book-open">TRICK BOOK <b class="book-count"></b></button>
-  </aside>
-  <blockquote class="shop-bubble" aria-label="jr.doing says"><span>Ei gude!</span><span>Skates on.</span><span>The ramp is calling!</span></blockquote>
-  <span class="shop-sign">JR.DOING <small>Wheels. Ramp. Rock'n Roll.</small></span>
-  <div class="shop-controls">
-    <div class="session-options">
-    <div class="character-selector" role="group" aria-label="Choose your skater">
-      <button class="character-choice" data-character="male" aria-pressed="true" aria-label="Male skater"><svg class="character-portrait" viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ff8a3d" d="M0 0h48v48H0z"/><path fill="#2a3140" d="M8 35h32v13H8z"/><path fill="#c38c77" d="M15 14h20v19H15zM20 30h10v7H20z"/><path fill="#b9b09a" d="M14 17h4v9h-4zM32 17h4v9h-4z"/><path fill="#8f8272" d="M17 26h16v8H17z"/><path fill="#16181a" d="M13 7h22v12H13zM18 18h23v4H18zM19 23h3v3h-3zM29 23h3v3h-3z"/><path fill="#f5f4f1" d="M24 10h3v6h-3zM21 38h5v10h-5zM22 29h7v2h-7z"/><path fill="#ff8a3d" d="M10 44h28v3H10z"/></svg><span>Male<small>Cap & Orange</small></span><span class="character-check" aria-hidden="true">✓</span></button>
-      <button class="character-choice" data-character="female" aria-pressed="false" aria-label="Female skater"><svg class="character-portrait" viewBox="0 0 48 48" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ff6f9a" d="M0 0h48v48H0z"/><path fill="#43302c" d="M11 12h25v22H11zM33 23h9v19h-9z"/><path fill="#853f62" d="M8 35h32v13H8z"/><path fill="#c38c77" d="M16 15h18v16H16zM20 30h10v7H20z"/><path fill="#e14f89" d="M12 7h24v14H12z"/><path fill="#f5f4f1" d="M22 7h5v14h-5zM12 41h26v4H12z"/><path fill="#25272b" d="M19 23h3v3h-3zM28 23h3v3h-3z"/><path fill="#9c515c" d="M22 29h6v2h-6z"/><path fill="#ff8a3d" d="M33 27h9v4h-9z"/></svg><span>Female<small>Helmet & Pink</small></span><span class="character-check" aria-hidden="true">✓</span></button>
+<section id="menu" aria-label="Main menu">
+  <div class="masthead">
+    <h1 aria-label="Heusi Rollerskate 2">
+      <span class="heusi">HEUSI</span>
+      <span class="rollerskate">ROLLERSKATE</span>
+      <span class="issue">2</span>
+    </h1>
+    <p>EARN YOUR ALTITUDE</p>
+  </div>
+
+  <div id="showcase" aria-hidden="true"></div>
+  <div class="rider-picker">
+    <div class="characters" role="group" aria-label="Choose your skater">
+      <button data-character="male" aria-pressed="true" aria-label="Male skater, black cap">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path fill="#3559a8" d="M5 66Q6 48 32 48T59 66"/>
+          <path fill="#e8a578" d="M13 26Q8 23 9 32Q9 37 15 38Q17 52 33 53Q48 52 49 37Q56 37 55 29Q54 24 50 26L49 16H13Z"/>
+          <path fill="#aaa0a0" d="m13 26 1-7h36l1 7-5 5-1-8H19l-1 8Z"/>
+          <path d="M22 30h5m10 0h5M28 43q6 4 11-2"/>
+          <path stroke-width="4" d="M25 34v1m14-1v1"/>
+          <path fill="#231c38" d="M11 24Q10 3 30 3T52 21L59 25Q62 29 44 26L19 24Z"/>
+          <path stroke="none" fill="#fffdf5" d="M30 9h6v4l5 2v3H30Z"/>
+          <path stroke="#fffdf5" d="M32 20h.5m6 0h.5"/>
+        </svg>
+      </button>
+      <button data-character="female" aria-pressed="false" aria-label="Female skater, pink helmet">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path fill="#ff3b6b" d="M6 66Q8 48 32 48T58 66"/>
+          <path fill="#7a2f3a" d="M42 20Q62 19 59 39Q58 48 63 50Q48 56 43 41H12V18Z"/>
+          <path fill="#e9a57c" d="M14 25Q8 23 9 31Q9 37 15 37Q19 50 30 53Q44 52 48 37Q55 37 54 28Q54 24 48 25V16H14Z"/>
+          <path d="M21 29h5m9 0h5m-14 14q5 3 10-2M13 25Q17 51 30 53Q45 52 49 25"/>
+          <path stroke-width="4" d="M23 33v1m14-1v1"/>
+          <path fill="#ff3b6b" d="M9 29Q3 3 30 3Q56 2 53 29L46 23Q29 19 14 24Z"/>
+          <path stroke="#fffdf5" stroke-width="5" d="M29 6q-3 6-3 13"/>
+          <path stroke-width="3" d="m18 10-2 4m21-4 2 4"/>
+        </svg>
+      </button>
     </div>
-    <div class="mode-selector" role="group" aria-label="Game mode"><button class="mode" data-mode="ruhm" aria-pressed="true" aria-label="75 Seconds of Fame"><span class="mode-label-full">75 Seconds of Fame</span><span class="mode-label-short" aria-hidden="true">75 sec</span></button><button class="mode" data-mode="hoehe" aria-pressed="false">Height Hunt</button><button class="mode" data-mode="frei" aria-pressed="false">Free Skate</button></div>
+    <label class="player" for="playerName">
+      <span>Your name</span>
+      <input id="playerName" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Optional" dir="auto">
+      <svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>
+    </label>
+  </div>
+
+  <div class="session">
+    <div class="modes" role="group" aria-label="Game mode">
+      <button data-mode="ruhm" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 8 3-4m3-2 2-2"/></svg>
+        <span>75 Seconds of Fame</span>
+      </button>
+      <button data-mode="hoehe" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 8-7 8 7M4 10l8-7 8 7M12 12v10"/></svg>
+        <span>Height Hunt</span>
+      </button>
+      <button data-mode="frei" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12C-2-8-2 32 12 12S26 32 12 12Z"/></svg>
+        <span>Free Skate</span>
+      </button>
     </div>
-    <button id="startBtn" class="primary" disabled><span>BUILDING THE SPOT…</span><svg class="start-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg></button>
-    <div class="menu-meta"><span id="modeNote">75 seconds. Every metre counts.</span><button class="text-button hall-button" id="hallBtn" aria-label="Open your best runs" hidden>YOUR BESTS · HI <b id="menuBest">000000</b><svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-    <div class="menu-links"><button class="text-button" id="howBtn">How to play</button><button class="text-button book-open" id="bookBtn">Trick book <b class="book-count"></b></button><button class="text-button" id="settingsBtn">Sound & settings</button><button class="text-button" id="referenceBtn">Our spot <svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></button></div>
+    <p id="modeNote" aria-live="polite"></p>
+    <button id="startBtn" class="primary" disabled>
+      <svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor" d="M1 1h11l11 15-11 15H1l11-15Zm16 0h11l11 15-11 15H17l11-15Z"/></svg>
+      <span>START RUN</span><kbd>Enter ↵</kbd>
+    </button>
+    <nav class="menu-links" aria-label="Off the ramp">
+      <button id="howBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 3h.1"/></svg>How to play</button>
+      <button class="book-open" id="bookBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Trick book</button>
+      <button id="hallBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5q0 7-5 7T7 8Zm0 2H2q0 7 6 7m9-7h5q0 7-6 7m-4 3v6m-4 0h8"/></svg>Your bests</button>
+      <button id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Sound &amp; settings</button>
+    </nav>
     <p id="loadError" hidden role="alert"></p>
   </div>
 </section>

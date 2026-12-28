@@ -13,8 +13,9 @@ An air is worth `100 × height²` (height in metres above the coping) plus its t
 | Backflip or Frontflip | 800 |
 | Double Backflip or Double Frontflip | 2000 |
 | Safety Grab / Cannonball / Liu Kang / Method | 150 / 220 / 250 / 280 per second held, from 0.2 s |
+| Straddle Air / Straight Leg Air / Zen Air | 200 / 240 / 260 per second held, from 0.2 s |
 
-Within one air only the largest spin counts, and only the largest flip. Flow assist may complete a rotation that is a few degrees short, and the trick then counts.
+Within one air only one spin and one flip count: the half turns and full flips the rider lands with, rounded to the nearest.
 
 On landing the sum is multiplied by 1.25 if clean or 0.6 if sketchy, then by the current multiplier. With Flow assist an absorbed landing (`land.absorb`) adds another 10%. The multiplier rises after the points are awarded. A bail forfeits the pending points.
 
@@ -23,9 +24,9 @@ On landing the sum is multiplied by 1.25 if clean or 0.6 if sketchy, then by the
 | Trick | Points |
 | --- | --- |
 | 50-50 / Axle Grind / 5-0 / Soul | 200 / 300 / 380 / 340 per metre |
-| Frontside Slide / Backside Slide / Backslide | 260 / 280 / 400 per metre |
-| Each new variant in a grind | 150, once per variant |
-| Rock to Fakie / Rock n' Roll / Toe Stop Stall | 250 / 350 / 350 |
+| Frontside Slide / Backside Slide / Fastslide / Backslide | 260 / 280 / 380 / 400 per metre |
+| Each new variant in a grind or slide, also by switching between Grind and Legs | 150, once per variant |
+| Rock to Fakie / Frontside Stall / Rock n' Roll / Toe Stop Stall | 250 / 300 / 350 / 350 |
 | Handplant 180 | 450 |
 | Invert | 850, plus 300 per second; let go before green, only the elapsed share of it |
 | Death Drop | 1800, on top of its Invert |
@@ -40,16 +41,14 @@ A `gut` pump adds a flat 50, a `perfekt` pump 75, an `auto` pump nothing. Ground
 
 ### Repeats
 
-Some airs and coping tricks are worth half (grab points in the third case a quarter):
+Some airs and coping tricks are worth half (grab and leg trick points in the third case a quarter):
 
-- An air with the same spin and flip as the last rotation. Front and back flips count as the same, single and double do not. Grabs do not make it different, and airs without rotation in between do not clear it.
+- An air with the same spin and flip as the last rotation. Front and back flips count as the same, single and double do not. Grabs and leg tricks do not make it different, and airs without rotation in between do not clear it.
 - An air without any trick.
-- An air with only a grab, from the second one since the last rotation or coping trick. Its height counts half and its grab points a quarter.
+- An air with only grabs or leg tricks, from the second one since the last rotation or coping trick. Its height counts half and the points of the held tricks a quarter.
 - Every coping trick that was already part of the previous visit, unless a rotation was landed in between. New tricks in the same visit count in full.
 
 A coping visit clears the memory of the last rotation. A bail clears everything.
-
-With Flow assist on, a spin of 360 or more, or a flip, in an air without a tuck pays 40% (`UNTUCKED`) of its own points; the height points stay whole. A lone 180 always pays in full. An untucked air with both a spin and a flip pays 40% as a whole. This stacks with the repeat rule.
 
 ## Multiplier, line and Flow
 
@@ -58,7 +57,7 @@ With Flow assist on, a spin of 360 or more, or a flip, in an air without a tuck 
 | Clean landing from at least 0.25 m | +0.5, up to ×5 | +1 | rises with height and multiplier |
 | Grind of at least 1 m, stall or plant, not let go early or sketchy | +0.5, up to ×5 | +1 | +10% |
 | Pump: `auto`, `gut`, `perfekt` | unchanged | unchanged | +1%, +1.5%, +3% |
-| Sketchy landing or coping exit | rounded down, then halved; at least ×1 | 0 | −8% |
+| Sketchy landing or coping exit | −0.5, at least ×1 | 0 | −8% |
 | Bail | ×1 | 0 | keeps 35% |
 
 Flow (`hype`, 0 to 1) also fades slowly. It drives music and visuals only, never points.
@@ -67,13 +66,21 @@ Flow (`hype`, 0 to 1) also fades slowly. It drives music and visuals only, never
 
 | Mode | Id | Ends | A bail also costs |
 | --- | --- | --- | --- |
-| 75 Seconds of Fame | `ruhm` | after 75 s (`RUN_TIME`) | 2 s |
+| 75 Seconds of Fame | `ruhm` | after 75 s (`RUN_TIME`) | 1 s |
 | Height Hunt | `hoehe` | after 3 bails (`LIVES`) | one try |
 | Free Skate | `frei` | when the player ends it from the pause panel | nothing |
 
 When time is up, the rider rides on until the next landing or for 3 s, and that landing still scores. An air or coping trick in progress is never cut off.
 
-Medals exist in `ruhm` only: bronze from 8,000, silver (`silber`) from 30,000, gold from 140,000 points. As a guide with Flow assist: no input earns none, a crouch key that is always held earns bronze, one timed pump per crossing silver. Gold also needs at least one landed spin or flip in the run. Without one the medal stops at silver and `result.goldBlocked` is `true`. The results panel names the distance to the next medal, or the missing rotation for gold.
+Medals exist in `ruhm` only: bronze from 8,000, silver (`silber`) from 40,000, gold from 130,000 points. The thresholds follow whole runs of players with normally distributed timing errors, help `real`:
+
+- A beginner (80 ms) who never lets go of the crouch key and taps 180s earns bronze, not silver
+- The same beginner letting go of it in every air mostly earns silver
+- An intermediate (80 ms) with one timed pump per crossing, 360s and some grinds mostly earns silver, never gold in the test
+- An expert (40 ms) who pumps both curves and mixes tucked spins, flips, grabs, leg tricks and coping tricks mostly earns gold
+- Keys pressed at random never earn gold
+
+Gold also needs at least one landed spin or flip in the run. Without one the medal stops at silver and `result.goldBlocked` is `true`. The results panel names the distance to the next medal, or the missing rotation for gold.
 
 ## Line card
 
@@ -93,6 +100,6 @@ A height record needs at least 5 cm (`RECORD_STEP`) over the saved best, and aga
 
 ## Saved bests
 
-`src/main.js` stores one object in `localStorage` under `heusi-rollerskate-2:v1`: the best score per mode, the highest air and longest line across all modes, medal counts, the run count, the cleared line card tiers, volumes, mute, assist, character, last mode, the ids of all tricks ever landed (trick book) and the progress of the coach lessons. Blocked or damaged storage falls back to defaults.
+`src/main.js` stores one object in `localStorage` under `heusi-rollerskate-2:v1`: the best score per mode, the highest air and longest line across all modes, medal counts, the run count, the cleared line card tiers, volumes, mute, landing help, character, last mode, the ids of all tricks ever landed (trick book) and the progress of the coach lessons. Blocked or damaged storage falls back to defaults.
 
 Bests other than the line card are written when the results panel opens. Landed tricks and lesson progress are saved at once. Restarting a run, or leaving `ruhm` or `hoehe` early, discards that run. Ending a `frei` run opens the results and saves it. Nothing is sent over the network.

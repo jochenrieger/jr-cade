@@ -8,7 +8,7 @@ The simulation runs in fixed physics ticks of 1/120 s with gravity 9.81 m/s². `
 
 ### Pace
 
-`PACE` (1.3) is the number of physics seconds per real second; `state.pace` publishes it. Motion, rotation and air time run at that pace. `state.time`, the run clock, the 2 s bail penalty, the slide after a bail, cooldowns, the ending and all input windows count real seconds. In this document a time is a physics time unless it says real. A crossing from takeoff to takeoff takes 2.4 s real at 1 m of air and 2.5 s at 2.5 m.
+`PACE` (1.3) is the number of physics seconds per real second; `state.pace` publishes it. Motion, rotation and air time run at that pace. `state.time`, the run clock, the 1 s bail penalty, the slide after a bail, cooldowns, the ending and all input windows count real seconds. In this document a time is a physics time unless it says real. A crossing from takeoff to takeoff takes 2.4 s real at 1 m of air and 2.5 s at 2.5 m.
 
 Signed arc length `s` follows the ramp profile; the sign is the wall.
 
@@ -73,7 +73,7 @@ Reaching the lip restarts the count.
 
 ## Flow assist
 
-`opts.assist` is the settings switch, on by default, and applies from the next run. Flow assist is help on top of the physics: it adds speed and forgives timing. Switched off, the game is the pure simulation described in the other sections, with no help at the lip, in the air or on landing. Pace, ground 180s, the flip gate, the coping tricks and the arrow rules are the same in both; only the windows on the coping are wider with assist.
+Flow assist is the pump help on top of the physics: it adds speed and forgives timing. `opts.help` decides about it together with the [landing help](#landing-help): on for `easy` and `real`, off for `pure`. Without it the game is the pure simulation described in the other sections. Pace, ground 180s, rotation, judging, the coping tricks and the arrow rules are the same in both; only the grind and plant windows on the coping are wider with assist.
 
 | Help | Constant | Effect |
 | --- | --- | --- |
@@ -91,8 +91,6 @@ Reaching the lip restarts the count.
 | Launch limit | `LAUNCH_MAX` 9.9 m/s | No air above 5 m |
 
 Crouching again in a rising curve, for the pop, does not cost the pump: a release that lasted `STROKE_MIN` (0.18 s real) is paid and rated as if the stroke had been completed.
-
-Rotation is steered by a goal instead of momentum, see [Turning with Flow assist](#turning-with-flow-assist). At landing `ASSIST` (12°) is forgiven: clean up to 30°, survived up to 52°.
 
 | Riding style | Settles near |
 | --- | --- |
@@ -130,21 +128,24 @@ A fresh Left / Right press on the ramp turns the rider right then or not at all.
 
 There is no 180 on the coping or in a bail. At a takeoff a running 180 completes at once and the pose follows.
 
-## Arrow keys
+## Letters and arrows
 
-`arrow` is the one place that decides what a fresh arrow press means. Every press is used once.
+The letters choose the body part, the arrows the version. `arrow` is the one place that decides what a fresh arrow press means. A press is used once and keeps its meaning while it is held.
 
 | Situation | Left / Right | Up / Down |
 | --- | --- | --- |
-| Grinding | slide variants | Axle Grind, 5-0 / Soul |
+| Grind on the trucks | none | Axle Grind, again 5-0 / Soul |
+| Slide on the plates | Frontside Slide / Backside Slide | Backslide / Fastslide |
 | Rock to Fakie | Rock n' Roll | none |
 | Invert | none | Up: Death Drop |
-| Grind or Plant held, not on the coping | none | carving only |
+| A lock is pending (`lip.pending`) | kept for the lock: the version it starts with | the same |
+| Grind or Plant held without a pending lock | none | carving only |
 | Grab held | as without | Liu Kang / Method in the air, never a flip |
-| In the air, also after a hop off a grind | a half turn | a flip |
+| Legs held | as without | Straight Leg Air / Zen Air in the air, never a flip |
+| In the air, also after a hop off a grind | spin | flip |
 | On the ramp | 180, or a spin within 0.3 s real of the lip | carving, or a flip within 0.3 s real of the lip |
 
-Held Left / Right keep adding half turns in the air and start a spin at the lip, however long they were held. Held Up / Down only carve once they are older than `LIP_WINDOW` at the lip. An arrow that was pressed on the coping, or held through a grind or plant key, has to be pressed again.
+A turn that began before a letter was pressed goes on. Held Left / Right start a spin at the lip, however long they were held. Held Up / Down only carve once they are older than `LIP_WINDOW` at the lip. An arrow that was pressed on the coping, or held on the ramp together with Grind or Plant, has to be pressed again.
 
 ## Lip and pop
 
@@ -159,64 +160,64 @@ Pop is `POP` (0.3) times the leg extension rate at that instant. A leg still ext
 
 With Flow assist a crouch released in the last `TIMED` (0.12 s real) before the lip is a timed pop: `perfekt` within `TIMED_PERFEKT` (0.07 s real), otherwise `gut`. `takeoff.pop` carries the grade and `takeoff.bonus` the speed it added. The legs must still be bent, and only one crouch press since the flat may have come in the curve. Hammering the key earns nothing.
 
-## Air and angular momentum
+## Air and rotation
 
 Height is ballistic: `H + v0 · t − g · t² / 2`. The rider lands on the wall they left, and `vz` carries through the air.
 
-Up and Down together, or both pressed within `LIP_WINDOW` before the lip, throw nothing. A flip needs a predicted apex of at least `FLIP_MIN_APEX` (1.5 m) and enough time. A press that has neither raises `flipBlocked { need, late }` once; `late` tells that only the time was missing.
+Hold to turn, let go to stop, land straight. The same model applies to every help level:
 
-A full tuck or opening takes `TUCK_TIME` (0.15 s).
+- Held Left / Right spin, held Up / Down flip, for as long as the key is down. No press is refused for lack of time and nothing ends by itself.
+- A release brakes with `TURN_DOWN` (120 rad/s²). That takes another 10° from an open spin and 29° from a tucked one.
+- A spin press shorter than `SPIN_TAP` (0.25 s real, counted from the takeoff at the earliest) finishes its 180, open or tucked. This needs a rider who is not turning and stands straight. More taps during that 180 change nothing.
+- A flip released before 90° swings back upright.
 
-### Turning with Flow assist
-
-The rider commits to whole half turns or whole flips and always finishes them:
-
-- Tap Left or Right: one 180. Every further tap adds one.
-- Hold: another half turn follows as long as it fits. Let go and the current one is the last.
-- Tap Up or Down: one flip. Held and tucked: a second one.
-- The other direction adds nothing while the rider spins. Once the spin has settled it turns back.
-
-| Rate | Open | Tucked |
+| Rate per physics second | Open | Tucked |
 | --- | --- | --- |
-| Spin, `SPIN_OPEN` 6.5 rad/s, `SPIN_TUCK` 0.41 | 6.5 rad/s (8.5 per real second) | 11 rad/s (14.3 per real second) |
-| Flip, `FLIP_OPEN` 0.7 turns/s, `TUCK_FLIP` 0.65 | 0.7 turns/s | 2 turns/s |
+| Spin, `SPIN_OPEN`, `SPIN_TUCK` 0.41 | 6.5 rad/s, 372° | 11 rad/s, 631° |
+| Flip, `FLIP_OPEN`, `FLIP_TUCK` 0.425 | 1.15 turns/s, 414° | 2 turns/s, 720° |
 
-`SPIN_UP` (80 rad/s²) brings a spin up to speed in 0.06 s real and slows it down at the goal. A key pressed within `LIP_WINDOW` before the lip, or held over it, starts at the full open rate.
+A real second is `PACE` times as much. `TURN_UP` (80 rad/s²) brings a turn up to speed in about 0.06 s real. An arrow held over the lip starts at the full rate, and a tap within `LIP_WINDOW` before the lip has its 180 coming. A full tuck or opening takes `TUCK_TIME` (0.15 s).
 
-A turn starts only if it fits the air time that is left at 15% above the current rate (`CATCH_UP`), with `SETTLE` (0.14 s) to spare. The first 180 may run 50% faster (`CATCH_UP_180`), the first flip at up to `FLIP_CATCH_UP` (8 rad/s), and the first turn may still miss `SPIN_SHORT` (0.35 rad). A press that does not fit raises `spinLate`. A turn once begun arrives in time: when the rider opens too early it runs faster than the open rate.
+A flip needs a fresh press and a predicted apex of at least `FLIP_MIN_APEX` (1.5 m); below it `flipBlocked { need }` reports the press. Up and Down together, or both pressed within `LIP_WINDOW` before the lip, turn nothing.
 
-Reachable with the key held from 0.05 s real after the takeoff, tucked until 0.2 s real before the touchdown:
+### Landing help
 
-| Spin | Open from | Tucked from |
-| --- | --- | --- |
-| 180 | 0.2 m | 0.2 m |
-| 360 | 1.7 m | 1 m |
-| 540 | 3.5 m | 1.7 m |
-| 720 | not reached | 2.5 m |
-| 900 | not reached | 3.5 m |
-| 1080 | not reached | 4.8 m |
+While a turn brakes, a magnet pulls it towards the nearest half turn or full flip, at `MAGNET_V` (4 rad/s) and by no more than its reach (`MAGNET`):
 
-`state.spin` holds `dir`, `target` and `done` in degrees since the current direction began, `aligned` (a landing now would be clean) and `late` (a press was refused in the last 0.5 s real). `state.flipTarget` counts the flips the rider is committed to. `spinGoal { target }` marks each added half turn.
+| `opts.help` | Reach below 540° | Reach from 540° | Pump help |
+| --- | --- | --- | --- |
+| `easy` | 40° | 25° | on |
+| `real` (default) | 18° | 0° | on |
+| `pure` | 0° | 0° | off |
 
-### Turning without Flow assist
+`opts.assist` is still read when `help` is missing: `false` means `pure`, anything else `real`. `state.help` publishes the level.
 
-An arrow adds angular momentum while it is held: `THROW_FULL` (0.18 s) for a full throw of `YAW_OPEN` (0.75 turns/s) or `FLIP_OPEN` (0.7 turns/s), which is also the limit. The last 0.25 s before the lip (`THROW_BUF`) count for a spin. Released, the rider keeps turning; the opposite arrow takes momentum away. Tucking divides the rate by the remaining inertia (`TUCK_YAW` 0.55, `TUCK_FLIP` 0.65 removed). Nothing settles by itself. `spin.target` is the half turn in progress.
+### Needle
+
+`state.spin` and `state.flip` tell what the landing would be if every key were let go now. The simulation runs the same motion ahead to the touchdown, coast, magnet and remaining air included.
+
+- `dir`: sign of the turn so far; the angles below count in this direction
+- `done`, `rate`: degrees turned, degrees per real second
+- `stop`: angle at which the turn would stop, or at the touchdown if that comes first
+- `err`, `grade`: degrees off the nearest straight landing at `stop`, and `clean`, `sketchy` or `bail`
+
+`spin.target` (`stop` rounded to 180), `spin.aligned` (`grade` is `clean`) and `state.flipTarget` (flips at `stop`) are derived from them.
 
 ## Landing
 
-The spin is measured against the nearest half turn, the flip against the nearest full turn. The larger error decides, after the Flow assist allowance.
+The spin is measured against the nearest half turn, the flip against the nearest full turn. The larger error decides. Only the turns counted at the touchdown are paid.
 
 | Condition at touchdown | Result |
 | --- | --- |
 | Error up to `CLEAN` (18°) | clean |
-| Error up to `SKETCHY` (40°) | sketchy |
+| Error up to `SKETCHY` (40°), or still turning | sketchy |
 | Larger error | bail, `rotation` |
-| Grab held for at least 0.1 s | bail, `grab`, above 1 m or while tucked over 0.6; otherwise sketchy |
+| Grab or leg trick held for at least 0.1 s | bail, `grab`, above 1 m or while tucked over 0.6; otherwise sketchy |
 | Tuck over 0.6 | bail, `tuck`, above 3.2 m; otherwise sketchy |
 
-The rider keeps `RET_BASE` (97%) to `RET_BEST` (99.5%) of the takeoff speed, more with longer legs, or `RET_TUCK` (94%) when still tucked. A sketchy landing loses another 5 points. An odd number of half turns swaps the facing. `fakie` is the facing relative to travel; it changes the look, not speed or points.
+`land` carries `spinErr`, `flipErr`, the larger one as `angleErr`, and `turning`.
 
-`land.fakie` tells whether the rider rolls away backwards.
+The rider keeps `RET_BASE` (97%) to `RET_BEST` (99.5%) of the takeoff speed, more with longer legs, or `RET_TUCK` (94%) when still tucked. A sketchy landing loses another 5 points. An odd number of half turns swaps the facing. `fakie` is the facing relative to travel; it changes the look, not speed or points. `land.fakie` tells whether the rider rolls away backwards.
 
 ### Landing with Flow assist
 
@@ -225,15 +226,18 @@ The rider keeps `RET_BASE` (97%) to `RET_BEST` (99.5%) of the takeoff speed, mor
 - Without rotation a tucked landing is not punished.
 - Airs above 1.5 m lose extra speed: `RET_HARD` (0.04) times the square of the metres above it, as a share of the takeoff speed. An absorbed landing takes 80% (`gut`) or 60% (`perfekt`) of that loss.
 
-### Grabs
+### Grabs and leg tricks
 
-`state.grabTrick` names the grab while the key is held: `safety` by default, `cannonball` when tucked, `liukang` or `method` after a fresh Up or Down. Up or Down may come in the same tick as Grab. Each grab counts for itself from 0.2 s. The key must be released before the touchdown; the time it was held runs on through a change of pose.
+`state.grabTrick` names the grab while Grab is held: `safety` by default, `cannonball` when tucked, `liukang` or `method` after a fresh Up or Down. `state.legTrick` does the same for Legs: `straddle`, `straightleg` after Up, `zen` after Down. The arrow may come in the same tick as the letter. Only one of the two is active: of two held letters the later press counts, and letting go of it brings back the other one.
+
+Each trick counts for itself from 0.2 s. The letter must be released before the touchdown; the time it was held runs on through a change of pose. A Legs press in the last `LIP_BUFFER` (0.28 s real) of the air is no leg trick but locks a slide. A Legs key still held from the coping does nothing until it is pressed again.
 
 ## Coping tricks
 
 `mode` is `grind` for grinds and slides and `lip` for stalls and plants. `state.lip` describes the trick:
 
 - `kind`: `grind`, `stall`, `plant`, or `null` away from the coping
+- `pending`: the lock that is about to happen, see [Getting on](#getting-on)
 - `trick`, `name`, `variants`: current id, its name with the prefix "Fakie" where it applies, and all ids of this visit
 - `t`, `progress`, `green`, `inGreen`: real seconds, release timeline from 0 to 1, the green strip on it (`null` when the exit is automatic)
 - `dir`, `fakie`, `fromAir`: travel along `z`, approach with the chest away from the wall, start out of an air
@@ -243,7 +247,9 @@ The rider keeps `RET_BASE` (97%) to `RET_BEST` (99.5%) of the takeoff speed, mor
 
 ### Getting on
 
-A grind or plant press counts at the contact when it came at most `LIP_BUFFER` (0.28 s real, without Flow assist `LIP_BUFFER_PURE` 0.12 s) before. With Flow assist a key that is still held counts however early it was pressed. Each press starts one trick at most; of two waiting keys the later one wins. Grind works from below and out of an air, whose landing is judged and paid first. Plant works from below only, with less than 1.5 m/s sideways (`PLANT_VZ`) and a climb of 1.8 to 9 m/s (`PLANT_V`), without assist 2.5 to 8 m/s, measured without the pop.
+A grind or plant press counts at the contact when it came at most `LIP_BUFFER` (0.28 s real, without Flow assist `LIP_BUFFER_PURE` 0.12 s) before. With Flow assist a key that is still held counts however early it was pressed. A Legs press always counts for `LIP_BUFFER` and never longer: an older hold is a leg trick. Each press starts one trick at most; of several waiting keys the latest one wins. Grind and Legs work from below and out of an air, whose landing is judged and paid first. Plant works from below only, with less than 1.5 m/s sideways (`PLANT_VZ`) and a climb of 1.8 to 9 m/s (`PLANT_V`), without assist 2.5 to 8 m/s, measured without the pop.
+
+`lip.pending` is `slide`, `grind` or `plant` from the moment the contact is at most `LIP_BUFFER` away and such a press will catch it, otherwise `null`. The contact time is exact in the air and an estimate on the way up. The lock is decided before the arrows are read: a fresh arrow no longer spins, flips or changes a leg trick. The first one is the version the grind or slide starts with, or the turn out of a rock; a second one follows after `SWITCH_GAP`. A pending plant drops them. A turn that is already running goes on.
 
 A key released within `TAP` (0.18 s real) of the contact was a tap. The visit starts as the held trick and turns into the tapped one:
 
@@ -251,15 +257,18 @@ A key released within `TAP` (0.18 s real) of the contact was a tap. The visit st
 | --- | --- | --- |
 | Grind, from below | 50-50 | Rock to Fakie |
 | Grind, out of an air | 50-50 | Toe Stop Stall |
+| Legs | Frontside Slide | Frontside Stall |
 | Plant | Invert | Handplant 180 |
 
 ### Grinds and slides
 
 The rider travels with the sideways drift, else with the carve, else towards the middle, and away from an end closer than 1.5 m. The speed is at least `GRIND_PUSH` (2.2 m/s), without assist 1 m/s. Friction is `GRIND_MU` (0.07) times the factor `mu` of the variant in `TRICKS`. The grind is over at `GRIND_STOP` (0.4 m/s) or at `RIDE_W`. `progress` is the share of that predicted travel and stays steady when a variant changes the friction. There is no balance; `state.grind.balance` is always 0.
 
-Every grind starts as a 50-50. Up gives Axle Grind, then 5-0. Down gives Soul. Left gives Frontside Slide, Right Backside Slide, and the arrow of the current slide again Backslide.
+Grind rides on the trucks: it starts as a 50-50, Up gives Axle Grind, then 5-0, Down gives Soul. Legs rides on the plates: it starts as a Frontside Slide, Right gives Backside Slide, Left goes back, Up gives Backslide, Down Fastslide.
 
-Two variants are at least `SWITCH_GAP` (0.15 s real) apart. Up to two faster presses wait for their turn.
+Pressing the other letter during the ride switches between trucks and plates, to the 50-50 or the Frontside Slide. The letter pressed last rules. Letting go of it returns to the other one if that is still held, otherwise it is the exit.
+
+Two variants, family switches included, are at least `SWITCH_GAP` (0.15 s real) apart. Up to two faster arrow presses wait for their turn.
 
 A crouch press hops off with `HOP_V`: 3.4 m/s (0.59 m of air) the first time, 2.6 m/s (0.34 m) the second. The landing returns the banked speed. A grind can catch the coping again. `lip.hop` tells whether another hop is left.
 
@@ -329,19 +338,15 @@ Flow assist on:
 | One timed pump | 2.6 to 3.2 m, silver |
 | Timed on both curves | 3.5 to 4.2 m |
 | No input, hammering, held, 120 ms early, 60 ms early, one timed pump, both curves, pop and absorb | each settles higher and scores more than the one before |
-| Mashing arrows, holding one, or alternating spin and flip with the crouch key held | below 100,000 points |
-| Holding one arrow, with or without a grab, one timed pump per crossing | below 100,000 points |
-| Random Left / Right, one timed pump per crossing | no gold |
-| Taps and holds in turn, one timed pump per crossing | gold |
+| Mashing every key, or holding arrows into the ground, with the crouch key held | fewer points than the held key alone |
 | Two pumps, pop, absorb | 3.8 to 4.5 m, silver and `goldBlocked`; gold with spins |
 | 160 mixes of pump, pop and absorb timing | nobody above 5 m |
 | Hammering the crouch key | stays below the held key |
 | Timed pop and absorb | pay; a mistimed pop costs at most 10 cm, a mistimed absorb nothing |
 | Pop after a perfekt pump | the pump stays `perfekt` |
 | Release inside `cue.zone` / past it | `perfekt` / not `perfekt` |
-| Any press from 0.3 s real before the lip to the touchdown, 0.2 to 4.8 m, open or tucked | lands clean, no turn on the ramp afterwards |
-| Spin heights | as in [Turning with Flow assist](#turning-with-flow-assist) |
-| Random presses in the air, three runs of 40 s | no 180 on the ramp without a press on the ramp |
+| Players with timing errors over 75 s | bronze, silver and gold as in [SCORING](SCORING.md#modes-and-medals) |
+| Random keys, also on a timed pump | no gold |
 
 Both:
 
@@ -351,25 +356,43 @@ Both:
 | 180 hop | one per press, toggles `fakie`, speed within 1% |
 | A press after a fakie landing, from the lip down | turns at once, forwards after `HOP_T` |
 | Kickturn, key held or tapped for 100 ms | rolls down forwards |
-| Flip throw below / above the gate | one `flipBlocked` / flips |
+| Flip press below / above the gate | one `flipBlocked` / a flip |
 | Up / Down held for carving through the lip | no flip, no `flipBlocked` |
-| 2 m air | a tucked 540 and a tucked Backflip land clean; an open spin gives at most 360°, a tap with assist 180 |
-| 1.7 m air | an open Backflip bails without assist only |
+| Held key | turns at the rates above until the touchdown, mostly a bail and never clean |
+| Release | coasts 10° and 29°; a tap lands a 180; a flip under 90° swings back |
+| Needle, 0.6 to 4.8 m, all help levels | grade equals the landing, `err` within 2° |
+| Sketchy landing, bail | −0.5 on the multiplier, ×1 and 1 s |
 | Coping tricks from below, 0.6 to 9.5 m/s (plants 3 and 7.5) | all reachable |
 | Grind and Toe Stop Stall out of an air | reachable, a plant is not |
 | Early, green, overheld grind | returns 80%, 94%, 80% with assist and 70% without |
-| Each arrow in each situation | exactly the meaning in [Arrow keys](#arrow-keys) |
+| Each arrow in each situation, each pair of letter and arrow | exactly the meaning in [Letters and arrows](#letters-and-arrows) |
+| Grind and Legs in one visit | family switch both ways, back on release, each bonus once |
+| Legs 230 ms and an arrow 160 ms before the contact, from the air and from below | the slide of that arrow, no turn |
 | A coping trick on every wall | lip speed within 25 cm of air of the same rider without them |
 | Hop, 180 with a Method, back onto the coping | two hops per visit, under a third of a mixed line's score |
 | One coping trick only | no gold, no bail |
-| Alternating 360 and tucked 540 | above airs without rotation and above untucked spin and flip combos |
+| Alternating open and tucked spins | above airs without rotation |
 | Release time sweep at 7 to 9 m/s | `perfekt` window 120 to 250 ms real |
 | Bail from 1.5 to 3 m, then naive riding | back in the air after 1.5 to 5.5 s real |
+
+Landings of players who aim for a straight stop and let go with a normally distributed error (standard deviation 80 ms, help `real`, airs of 1 to 4 m, open where the turn fits, otherwise tucked). Every release tick is flown and weighted, so the numbers carry no noise:
+
+| Turn | Landed, clean or sketchy |
+| --- | --- |
+| 180 as a tap | 95 to 100% |
+| 360 | 80 to 92% |
+| 540 | 58 to 76% |
+| 720 | 40 to 60% |
+| Flip | 72 to 88% |
+| Double flip | 32 to 55% |
+| 720 tucked, error 40 ms | at least 70% |
+
+The suite prints the whole table, also for errors of 40 and 130 ms and for `easy` and `pure`.
 
 ## When changing physics
 
 - State the unit and the intended effect of the constant.
 - Run the Node suite first. If a bot target must move, change the target and this table on purpose, in the same change.
-- Try both walls, low and high speed, lateral motion, assist on and off, pause, and the clock running out in the air, on the coping and in a bail.
+- Try both walls, low and high speed, lateral motion, all help levels, pause, and the clock running out in the air, on the coping and in a bail.
 - Keep the ramp copy in `src/render.js`, the HUD load limit in `src/main.js`, the help modal, [CONTROLS](CONTROLS.md) and [SCORING](SCORING.md) in step.
 - Follow [TESTING](TESTING.md) for the browser suite and the visual checks.

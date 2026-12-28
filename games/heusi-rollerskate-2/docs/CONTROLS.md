@@ -1,28 +1,60 @@
 # Heusi Rollerskate 2 controls
 
-Input is a set of nine held flags: `crouch`, `left`, `right`, `up`, `down`, `grab`, `grind`, `plant` and `brake`. `src/main.js` merges keyboard and touch into them, and `src/sim.js` interprets them. The simulation detects fresh crouch presses itself, so key repeat has no effect.
+Input is a set of ten held flags: `crouch`, `left`, `right`, `up`, `down`, `legs`, `grab`, `plant`, `grind` and `brake`. `src/main.js` merges keyboard and touch into them, and `src/sim.js` interprets them. The simulation detects fresh crouch presses itself, so key repeat has no effect.
 
 | Input | Keyboard | Touch |
 | --- | --- | --- |
 | Crouch / tuck / hop | Space | PUMP (reads TUCK in the air, HOP in a grind while a hop is left) |
 | Left / Right | ← → | ← → (read 180 on the ramp, SPIN in the air) |
 | Up / Down | ↑ ↓ | ↑ ↓ (read CARVE on the ramp, FLIP in an air high enough) |
-| Grab | S or G | GRAB |
-| Grind / stall | F or X | GRIND |
+| Legs | A | LEGS |
+| Grab | S | GRAB |
 | Plant | D | PLANT |
+| Grind / stall | F or X | GRIND |
 | Brake (toe stop) | Shift | none |
 | Pause, or close a panel | Escape | pause button |
 | Restart | R | restart buttons in the pause and results panels |
 | Mute | B | sound button |
 | Start from the menu or results | Enter | start button |
 
+## Main menu
+
+Choose a skater and a mode, then press **Enter** or tap **Start Run**. The first crouch still drops you in. **Main Menu** on the results page returns to the deck. **Again** starts a fresh run without the camera move.
+
+**Your name** accepts up to 14 characters. It is optional and saved locally as `playerName` in `heusi-rollerskate-2:v1`. While editing, **Enter** starts the selected run and all game shortcuts stay inactive. Clearing the field restores the crowd’s "GO!" sign. Changing the name keeps the same personal bests.
+
+The speaker button toggles sound. During play on phones, open **Pause** and **Sound & settings** to mute. The camera button saves the ramp as a PNG.
+
+## Letters choose the body part, arrows choose the version
+
+| Key | Body part | On the coping | In the air |
+| --- | --- | --- | --- |
+| Space | Spring of the legs | Hop off | Tuck |
+| ← → | | Truck or plate versions | Spin |
+| ↑ ↓ | | Versions | Flip; with A or S held, the version |
+| A | Legs, plates | Tap: Frontside Stall. Hold: Frontside Slide, → Backside Slide, ↑ Backslide, ↓ Fastslide | Hold: Straddle Air, ↑ Straight Leg Air, ↓ Zen Air |
+| S | Hand to skate | | Hold: Safety Grab, ↑ Liu Kang, ↓ Method, with Space Cannonball |
+| D | Hand to coping | Tap: Handplant 180. Hold: Invert, ↑ in green Death Drop | |
+| F or X | Trucks | Tap: Rock to Fakie, ← → Rock n' Roll; out of an air Toe Stop Stall. Hold: 50-50, ↑ Axle Grind, ↑ again 5-0, ↓ Soul | |
+
+Release A and S before landing. Timing, in real time:
+
+- A spin tap is a press shorter than 250 ms from a straight stand. It finishes its 180
+- A flip released before 90° swings back
+- A coping tap lasts up to 180 ms
+- A pressed within 280 ms of the coping is a slide, an older hold is a leg trick
+- ← and → do nothing during a truck grind. Slides are on A
+- Holding the other of A and F switches between trucks and plates, releasing it returns to the held one
+- A and S turn fresh ↑ and ↓ presses into versions. A flip already running continues
+
 ## What each input does
 
 | Input | Ramp | At the lip | Air | Coping |
 | --- | --- | --- | --- | --- |
-| Crouch | Held: go low. Released: extend. With Flow assist, a key held through the curve strokes automatically | Released just before the lip: pop | Tuck, spin faster. Pressed just before touchdown: soft landing | Fresh press in a grind: hop off, at most twice per visit |
-| Left / Right | Fresh press: 180 at once, or nothing when too high on the wall | Held: the spin starts at full speed | Tap: 180. Hold: keep spinning. Let go: the current half turn finishes | Change the trick |
-| Up / Down | Carve to the back / front lane | Fresh press: Backflip / Frontflip. A held carve never flips | Fresh press: one flip, hold and tuck for a double, from 1.5 m predicted apex. With Grab held: change the grab | Change the trick |
+| Crouch | Held: go low. Released: extend. With pump help, a key held through the curve strokes automatically | Released just before the lip: pop | Tuck, turn faster. Pressed just before touchdown: soft landing | Fresh press in a grind or slide: hop off, at most twice per visit |
+| Left / Right | Fresh press: 180 at once, or nothing when too high on the wall | Held: the spin starts at full speed | Spin while held, stop on release. A tap under 250 ms finishes a 180 | Change the trick |
+| Up / Down | Carve to the back / front lane | Fresh press: Backflip / Frontflip. A held carve never flips | Fresh press: flip while held, stop on release, from 1.5 m predicted apex. Released before 90° it swings back. With Legs or Grab held: change that trick | Change the trick |
+| Legs | none | Held: slide. Tapped: Frontside Stall | Held: leg trick, release before landing. Pressed right before the coping: slide | Release in the green zone |
 | Grab | none | none | Hold for a grab, release before landing | none |
 | Grind | none | Held: grind. Tapped: stall | Held to the coping: grind. Tapped at the coping: Toe Stop Stall | Release in the green zone |
 | Plant | none | Tapped: Handplant 180. Held: Invert | none | Invert: release in the green zone |
@@ -30,28 +62,11 @@ Input is a set of nine held flags: `crouch`, `left`, `right`, `up`, `down`, `gra
 
 In the ready state the first crouch press drops in. A rider at rest on the flat drops in again on a fresh crouch press. The exact conditions are in [PHYSICS](PHYSICS.md).
 
-No arrow press is stored: one made in the air never turns the rider on the ramp. With Flow assist a half turn that no longer fits the air is refused. With Flow assist off, letting go does not settle the spin.
+No arrow press is stored: one made in the air never turns the rider on the ramp. Only a tapped 180 is finished for the player; no other turn is refused or completed. At touchdown the larger error of spin (to the nearest 180) and flip (to the nearest full turn) decides: clean up to 18°, sketchy up to 40°, else a bail. A turn still running at touchdown is sketchy at best.
 
-While Grind or Plant is held, and on the coping, arrows only change tricks: no spin, flip or 180.
+**Landing help** in the settings is saved as `help` and applies from the next run. `easy` and `real` (default) include pump help; `pure` has no help at all. The magnet that straightens the last degrees is in [PHYSICS](PHYSICS.md). A save with the former `assist` switch loads as `real` or `pure`.
 
-## Coping and grab tricks
-
-| Trick | Input |
-| --- | --- |
-| 50-50 | Hold Grind at the coping |
-| Axle Grind, then 5-0 | ↑, then ↑ again in a grind |
-| Soul | ↓ in a grind |
-| Frontside Slide / Backside Slide | ← / → in a grind |
-| Backslide | ← or → again in a slide |
-| Rock to Fakie | Tap Grind at the coping from below |
-| Rock n' Roll | ← or → during the rock |
-| Toe Stop Stall | Tap Grind when landing on the coping out of an air |
-| Handplant 180 | Tap Plant at the coping |
-| Invert | Hold Plant at the coping, release in green |
-| Death Drop | ↑ during an Invert, in green |
-| Safety Grab | Hold Grab in the air |
-| Liu Kang / Method | Grab, then ↑ / ↓ |
-| Cannonball | Grab while tucked |
+While Grind or Plant is held, during a late press of Legs, and on the coping, arrows only change tricks: no spin, flip or 180.
 
 Points, limits and time windows are in [PHYSICS](PHYSICS.md) and [SCORING](SCORING.md).
 
@@ -59,7 +74,7 @@ Points, limits and time windows are in [PHYSICS](PHYSICS.md) and [SCORING](SCORI
 
 PUMP adds no speed by itself. Like Space, it only holds the crouch; the release does the work.
 
-The buttons appear while a run is active on coarse pointers and on screens up to 700 px wide. Directions sit under the left thumb, actions under the right. The left thumb can slide from one direction to another without lifting. Several buttons work at once. On the coping, and in the air with GRAB held, the direction buttons name the trick they start.
+The buttons appear while a run is active on coarse pointers and on screens up to 700 px wide. Directions sit under the left thumb, actions under the right. The left thumb can slide from one direction to another without lifting. Several buttons work at once. The four letter buttons sit above PUMP in keyboard order: LEGS, GRAB, PLANT, GRIND. On the coping, and in the air with LEGS or GRAB held, the direction buttons name the trick they start. They also do so before the contact while `state.lip.pending` names an armed coping key.
 
 Losing window focus or changing the screen releases all inputs. Hiding the tab during a run pauses it.
 
@@ -70,14 +85,15 @@ The page reads the inputs in the same frame in which it steps the simulation. A 
 ## HUD hints
 
 - On the coping a ring beside the rider fills up to the end of the trick. Its green arc is the release window; the ring pulses while a release counts as perfect. The trick name sits above it. A short release hint shows until three perfect exits.
-- When a coping trick ends, a line names every trick of the visit with length, points and exit: PERFECT EXIT, EARLY, SKETCHY, HOP, or AUTO when Flow assist ends an overheld grind. On screens up to 700 px wide in portrait the ring also shows the points, and the height meter hides on the coping.
+- When a coping trick ends, a line names every trick of the visit with length, points and exit: PERFECT EXIT, EARLY, SKETCHY, HOP, or AUTO when pump help ends an overheld grind. On screens up to 700 px wide in portrait the ring also shows the points, and the height meter hides on the coping.
 - The trick book lists every trick of `RS2.Sim.TRICKS` with its input and ticks the landed ones. It opens from the splash and the results. Trick ids are stored in the browser.
 - The legs panel shows leg length and load. In a curve its band becomes a timing strip from `state.cue`: a marker for the rider, a lime zone that grades as perfect and a tick on the best release. Elsewhere, or without a cue, the band shows text.
 - Pump chips read AUTO, GOOD, PERFECT, WEAK or WRONG with the speed change. AUTO explains the lime zone during the first three runs.
-- In a spin or flip a readout below the rider shows the turn so far and the committed goal, such as "↺ 360° → 540°" or "FLIP 1 → 2". It is amber while turning and lime once the whole turn is done and a landing would be clean. A spin or flip refused for lack of time shows TOO LATE, once per air, also past the touchdown.
+- In a spin a ring beside the rider shows where the turn would stop if the key were let go now: the needle is `state.spin.stop`, the small dot the current angle. Green and amber arcs mark clean and sketchy around every landing position. The centre is lime, amber or pink after `state.spin.grade` and shows the landing the needle points at, such as 360. A flip has its own smaller ring from `state.flip`, with one landing position per full turn.
+- A clean landing after a turn reads CLEAN!. A sketchy one names its reason beside the rider, such as SKETCHY 27° OFF or SKETCHY STILL TURNING, and so does a bail.
 - Tags beside the rider name a 180, a pop, a soft landing and a flip refused for lack of height (at most once per 6 s). A perfect pump since the last landing, then a perfect pop and a perfect landing show FULL SEND.
 - FAKIE appears beside the multiplier while the rider rolls backwards.
-- The coach teaches pump, lime zone, grind, grind variants, plant, 180 and pop on the ramp, and spin, tucked spin, flip and soft landing in the air, each group in this order, one bubble at a time. A lesson ends after two successes or ten showings, stored in the browser. One showing lasts at most 4 s, a lesson shows at most three times per run, and the bubble hides while the player already does what it asks or rides fakie, where the FAKIE badge gives the hint. The grind lesson waits for the second time at the lip, the plant lesson for the first grind. The tuck and flip lessons wait for two landed spins, the tuck lesson also for a running spin, the flip lesson for an air that allows one. The soft landing lesson hides during spins and flips. Grind variants appear only in a grind. Pop and soft landing need Flow assist. During the pump lessons, and after the last one, climbs that keep missing the coping bring up "Release earlier, just as the curve starts" or "Hold the crouch into the curve, then extend".
+- The coach teaches pump, lime zone, grind, grind variants, plant, 180 and pop on the ramp, and spin, needle, tucked spin, flip, leg tricks and grabs, and soft landing in the air, each group in this order, one bubble at a time. A lesson ends after two successes or ten showings, stored in the browser. One showing lasts at most 4 s, a lesson shows at most three times per run, and the bubble hides while the player already does what it asks or rides fakie, where the FAKIE badge gives the hint. The grind lesson waits for the second time at the lip, the plant lesson for the first grind. The needle, tuck, flip and trick lessons wait for two landed spins, needle and tuck also for a running spin, the flip lesson for an air that allows one. The soft landing lesson hides during spins and flips. Grind variants appear only in a grind or slide. Pop and soft landing need pump help. During the pump lessons, and after the last one, climbs that keep missing the coping bring up "Release earlier, just as the curve starts" or "Hold the crouch into the curve, then extend".
 - The ready prompt and the coach name the PUMP button for touch players and the space bar for keyboard players.
 - At the apex a tag shows the height. A second tag compares it with the previous landed air, from 0.05 m difference; a bail clears the comparison.
 - The line card sits under the score. On small screens it is three pips beside the multiplier, and a finished goal is named for 1.5 s. The goals are in [SCORING](SCORING.md).

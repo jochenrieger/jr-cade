@@ -19,10 +19,13 @@
     <svg viewBox="0 0 100 100"><circle class="lip-edge" cx="50" cy="50" r="38"/><circle class="lip-track" cx="50" cy="50" r="38" pathLength="100"/><circle id="lipGreen" cx="50" cy="50" r="38" pathLength="100"/><circle id="lipFill" cx="50" cy="50" r="38" pathLength="100"/><path id="lipHead" d="M76 50h24"/></svg>
     <small id="lipHint"></small><span id="lipSum"></span><em id="lipBonus"></em>
   </div>
-  <div id="spinOut" hidden aria-hidden="true"><b id="spinTurn"></b><em id="spinLate" hidden>TOO LATE</em></div>
+  <div id="needles" hidden aria-hidden="true">
+    <div id="spinRing" class="ring" hidden><svg viewBox="0 0 120 120"><circle class="ring-edge" cx="60" cy="60" r="43"/><circle class="ring-track" cx="60" cy="60" r="43"/><circle class="ring-ok" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-good" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-face" cx="60" cy="60" r="31"/><circle id="spinAt" class="ring-at" cx="60" cy="17" r="6"/><path id="spinNeedle" class="ring-needle" d="M60 34V2"/></svg><b id="spinCount"></b></div>
+    <div id="flipRing" class="ring" hidden><svg viewBox="0 0 120 120"><circle class="ring-edge" cx="60" cy="60" r="43"/><circle class="ring-track" cx="60" cy="60" r="43"/><circle class="ring-ok" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-good" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-face" cx="60" cy="60" r="31"/><circle id="flipAt" class="ring-at" cx="60" cy="17" r="6"/><path id="flipNeedle" class="ring-needle" d="M60 34V2"/></svg><b id="flipCount"></b></div>
+  </div>
   <div id="lipLine" hidden role="status"><span id="lipNames"></span><strong id="lipPoints"></strong><em id="lipExit"></em></div>
   <div id="coachBubble" hidden aria-live="polite"><kbd id="coachKey"></kbd><span id="coachText"></span></div>
-  <div id="readyPrompt" hidden><kbd id="readyKey">␣</kbd><span id="readyText">SPACE: DROP IN</span></div>
+  <div id="readyPrompt" hidden><bdi id="readyName"></bdi><kbd id="readyKey">␣</kbd><span id="readyText">SPACE: DROP IN</span></div>
   <div id="countdown" aria-hidden="true"></div>
   <div id="tags" aria-hidden="true"></div>
   <div id="words" aria-hidden="true"></div>
