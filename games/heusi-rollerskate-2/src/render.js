@@ -551,10 +551,151 @@
       contour(m);
       rider.add(m); return m;
     }
+    // ───────── head variants (?face=1|2|3). One lofted head carries skin, hair, beard and expression; hats, ears and nose are solid parts.
+    // Head units: 1 = half head height, a = angle from the front, u = a * .86 is the arc coordinate shared by relief and drawing.
+    const FACE = clamp(parseInt(new URLSearchParams((root.location || {}).search || '').get('face'), 10) || 0, 0, 3);
+    const flatHead = FACE ? toon({ vc: 1, mul: FACE === 2 ? 0xb890a8 : 0xc8a4b8, light: RIDER_LIGHT, hatch: FACE === 2 ? .42 : .001 }) : null;
+    const UA = .86, sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    // [y, half width, front depth, back depth, squareness]
+    const HEADS = {
+      m1: [[-1, 0, .10, 0, 2.3], [-.97, .30, .50, .12, 2.4], [-.86, .55, .74, .36, 2.6], [-.6, .76, .86, .62, 2.7], [-.25, .85, .88, .84, 2.6], [.15, .87, .86, .95, 2.4], [.5, .82, .82, .93, 2.3], [.8, .60, .60, .70, 2.1], [.95, .31, .30, .36, 2], [1, 0, 0, 0, 2]],
+      f1: [[-1, 0, .22, 0, 2.1], [-.97, .20, .46, .10, 2.1], [-.86, .40, .68, .32, 2.2], [-.6, .64, .82, .60, 2.3], [-.25, .80, .86, .84, 2.3], [.15, .85, .85, .95, 2.3], [.5, .81, .81, .93, 2.3], [.8, .60, .60, .70, 2.1], [.95, .31, .30, .36, 2], [1, 0, 0, 0, 2]],
+      m2: [[-1, 0, .20, 0, 2.4], [-.97, .34, .62, .10, 2.7], [-.84, .50, .80, .34, 3], [-.6, .65, .84, .58, 3], [-.3, .72, .82, .80, 2.8], [.05, .78, .80, .92, 2.6], [.5, .75, .80, .93, 2.5], [.8, .56, .60, .70, 2.2], [.95, .30, .30, .36, 2], [1, 0, 0, 0, 2]],
+      f2: [[-1, 0, .30, 0, 2.1], [-.97, .17, .54, .08, 2.2], [-.84, .35, .72, .30, 2.4], [-.6, .54, .80, .56, 2.5], [-.25, .70, .81, .80, 2.5], [.1, .76, .80, .92, 2.4], [.5, .74, .79, .93, 2.4], [.8, .56, .60, .70, 2.2], [.95, .30, .30, .36, 2], [1, 0, 0, 0, 2]],
+      m3: [[-1, 0, .15, 0, 2.6], [-.97, .46, .62, .14, 3], [-.86, .70, .84, .40, 3.2], [-.6, .80, .90, .64, 3.1], [-.25, .81, .87, .84, 2.9], [.15, .82, .84, .95, 2.6], [.5, .78, .80, .93, 2.4], [.8, .58, .60, .70, 2.1], [.95, .31, .30, .36, 2], [1, 0, 0, 0, 2]],
+      f3: [[-1, 0, .24, 0, 2.2], [-.97, .24, .50, .10, 2.4], [-.86, .43, .70, .32, 2.6], [-.6, .63, .82, .60, 2.6], [-.25, .76, .85, .84, 2.5], [.15, .82, .84, .95, 2.4], [.5, .79, .80, .93, 2.3], [.8, .58, .60, .70, 2.1], [.95, .31, .30, .36, 2], [1, 0, 0, 0, 2]],
+    };
+    function headKit(rows, K, hy) {
+      const at = y => {   // Hermite rows
+        let i = 1; while (i < rows.length - 1 && rows[i][0] < y) i++;
+        const a = rows[i - 1], b = rows[i], p = rows[Math.max(0, i - 2)], q = rows[Math.min(rows.length - 1, i + 1)], h = b[0] - a[0], t = clamp((y - a[0]) / h, 0, 1), t2 = t * t, t3 = t2 * t;
+        return [1, 2, 3, 4].map(k => { const m0 = (b[k] - p[k]) / (b[0] - p[0] || 1) * h, m1 = (q[k] - a[k]) / (q[0] - a[0] || 1) * h; return Math.max(0, (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * m1); });
+      };
+      const surf = (a, y, d) => { const [w, zf, zb, n] = at(y), sx = Math.sin(a), cz = Math.cos(a), z = cz > 0 ? zf : zb; if (w < .001 || z < .001) return [0, y, w < .001 && cz ? zf * .5 : 0]; const r = Math.pow(Math.pow(Math.abs(sx) / w, n) + Math.pow(Math.abs(cz) / z, n), -1 / n) + (d || 0); return [r * sx, y, r * cz]; };
+      const grid = (nu, nv, fn, uvf) => {
+        const P = [], T = [], I = [];
+        for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = fn(i / nu, j / nv); P.push(q[0], q[1], q[2]); const t = uvf ? uvf(i / nu, j / nv) : [0, 0]; T.push(t[0], t[1]); if (i < nu && j < nv) { const k = j * (nu + 1) + i, l = k + nu + 1; I.push(k, l, k + 1, k + 1, l, l + 1); } }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+      };
+      const P = (g, c, x, y, z, rx, ry, rz, sx, sy, sz) => part(g, c, (x || 0) * K, hy + (y || 0) * K, (z || 0) * K, rx, ry, rz, (sx || 1) * K, (sy || sx || 1) * K, (sz || sx || 1) * K);
+      const ang = t => { t = t * 2 - 1; return Math.PI * (t - .15 * Math.sin(Math.PI * t)); };
+      return { surf, P,
+        head: relief => P(grid(low ? 40 : 56, low ? 30 : 44, (i, j) => { const a = ang(i), y = Math.cos(j * Math.PI); return surf(a, y, relief(a * UA, y)); }, (i, j) => [clamp(.5 + ang(i) / 4.18879, .004, .996), .5 + Math.cos(j * Math.PI) / 2.04]), 0xffffff),
+        // hat shell: grows off the skull by d, ends at yb(angle), folds its rim back in
+        shell: (c, d, yb, up, sx) => P(grid(32, 11, (i, v) => { const j = Math.round(v * 11), a = ang(i), e = yb(Math.abs(a)), t = Math.min(1, j / 10), y = e + (.999 - e) * Math.cos(t * Math.PI / 2), q = surf(a, y, j > 10 ? 0 : d); return [q[0] * (sx || 1), e + (y - e) * up + (j > 10 ? .01 : 0) + d * .6 * (1 - t), q[2]]; }), c),
+        band: (c, a0, a1, d, y0, y1, th) => P(grid(28, 5, (i, v) => { const j = Math.round(v * 5), a = lerp(a0, a1, i), t = [0, 0, .33, .66, 1, 1][j]; return surf(a, lerp(y0(a), y1(a), t), j === 0 || j === 5 ? 0 : d + (th || 0)); }), c),
+        brim: (c, y0, span, L, bend, drop, d) => P(grid(20, 9, (i, v) => { const j = Math.round(v * 9), t = i * 2 - 1, r = (j < 5 ? j : 9 - j) / 4, q = surf(t * span, y0, d - .03), k = Math.pow(1 - Math.pow(Math.abs(t), 2.6), .6); return [q[0] * (1 + .10 * r * (1 - t * t)), y0 - bend * t * t - drop * r * k + (j < 5 ? .028 : -.028), q[2] + L * r * k + .02 * r]; }), c),
+      };
+    }
+    const BEARD = { 1: [-.40, -.30, -.02], 2: [-.42, -.30, .0], 3: [-.36, -.22, .02] };   // [moustache top, cheek start, cheek end] of the beard's upper edge
+    const beardTop = (v, u) => { const b = BEARD[v]; u = Math.abs(u); return u < .34 ? b[0] + .07 * Math.cos(u / .34 * 1.5708) - .02 : u < 1.02 ? lerp(b[0] - .02, b[2] - .2, Math.pow((u - .34) / .68, v === 3 ? .8 : 1.7)) : lerp(b[2] - .2, .7, sstep(1.02, 1.26, u)); };
+    const hairLow = (f, u) => f ? lerp(.55, -.52, sstep(.98, 1.28, Math.abs(u))) : lerp(.7, -.42, sstep(1.26, 1.62, Math.abs(u)));
+    // shades: distance > 0 inside the lens; he wears one wide shield, she two upswept lenses
+    const lensPts = f => f ? [[.07, .20], [.40, .27], [.78, .34], [.70, .02], [.50, -.15], [.24, -.15], [.10, -.02]] : [[0, .27], [.45, .29], [.94, .24], [.92, .02], [.62, -.14], [.30, -.16], [.13, -.02], [0, .03]];
+    function buildHead(v, f, skin, hair) {
+      const K = (v === 1 ? .184 : v === 2 ? .172 : .180) * (f ? .95 : 1), hy = .012 + K, kit = headKit(HEADS[(f ? 'f' : 'm') + v], K, hy), P = kit.P, hd = [], CAP = 0x231c38;
+      const thick = v === 1 ? .035 : v === 2 ? .15 : .075;
+      const relief = (u, y) => {
+        const n = Math.abs(u); let d = 0;
+        if (!f) d += thick * sstep(-.02, .16, beardTop(v, u) - y) * sstep(-1, -.8, y) * (1 - sstep(1.12, 1.36, n));
+        d += (f ? .055 : .03) * sstep(0, .14, y - hairLow(f, u));
+        if (v === 2) {
+          d += (f ? .045 : .11) * sstep(.12, .24, y) * (1 - sstep(.34, .5, y)) * (1 - sstep(.5, .72, n));            // brow ridge
+          d -= .085 * Math.exp(-(((n - .30) / .17) ** 2) - ((y - .06) / .10) ** 2);                                    // sockets
+          d += .035 * Math.exp(-(((n - .50) / .20) ** 2) - ((y + .17) / .13) ** 2);                                    // cheekbones
+          if (!f) d += .016 * Math.sin(u * 30 + y * 5) * sstep(.05, .2, beardTop(v, u) - y) * sstep(-1, -.8, y) * (1 - sstep(1.12, 1.36, n));        // carved strands
+          d += (f ? .05 : .07) * Math.exp(-((u / .2) ** 2) - ((y + .84) / .12) ** 2);                                 // chin
+        }
+        if (v === 3 && f) d += .03 * Math.exp(-((u / .22) ** 2) - ((y + .52) / .12) ** 2);
+        return d;
+      };
+      // nose
+      if (v === 1) hd.push(P(ball(f ? .105 : .142, 1.0, f ? .8 : .86, 1.0, 14), f ? 0xf0a884 : 0xe99a74, 0, f ? -.17 : -.15, .90));
+      else { const w = f ? .75 : 1, L = v === 2 ? 1 : .86, g = new THREE.BufferGeometry(), y0 = v === 2 ? .24 : .02, q = [[-.055 * w, y0, .76], [.055 * w, y0, .76], [-.075 * w, -.16, .80 + .30 * w * L], [.075 * w, -.16, .80 + .30 * w * L], [-.17 * w, -.23, .80], [.17 * w, -.23, .80], [-.06 * w, -.26, .80 + .24 * w * L], [.06 * w, -.26, .80 + .24 * w * L], [0, -.27, .74]], t = [0, 2, 1, 1, 2, 3, 0, 4, 2, 1, 3, 5, 2, 6, 3, 3, 6, 7, 2, 4, 6, 3, 7, 5, 6, 4, 8, 6, 8, 7, 7, 8, 5];
+        g.setAttribute('position', new THREE.Float32BufferAttribute(t.flatMap(i => q[i]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(t.length * 2), 2)); g.computeVertexNormals(); hd.push(P(g, skin)); }
+      if (v === 2) for (const s of [-1, 1]) {   // solid brows and moustache, no paint
+        const bar = (a, b, r0, r1, c) => { const m = beam(a.map(n => n * K), b.map(n => n * K), r0 * K, r1 * K, c, 7); m.g.translate(0, hy, 0); hd.push(m); }, on = (a, y, d) => kit.surf(s * a, y, d);
+        if (f) { bar(on(.16, .26, .05), on(.42, .33, .05), .036, .034, 0x5c1f2e); bar(on(.42, .33, .05), on(.70, .25, .03), .034, .012, 0x5c1f2e); }
+        else { bar(on(.15, .25, .12), on(.40, .30, .13), .055, .058, 0x4a4049); bar(on(.40, .30, .13), on(.70, .19, .06), .058, .024, 0x4a4049); bar(on(.05, -.35, .13), on(.26, -.39, .14), .062, .058, 0xa39a9e); bar(on(.26, -.39, .14), on(.46, -.48, .10), .058, .020, 0xa39a9e); }
+      }
+      // ears: one clear D with a darker bowl
+      for (const s of [-1, 1]) { const e = kit.surf(s * 1.68, -.02, .07), k = v === 2 ? .95 : 1; hd.push(P(ball(.20 * k, .42, 1.18, .82, 12), skin, e[0], -.04, e[2], .12, s * -.35), P(ball(.115 * k, .3, 1.2, .8, 10), 0xc77a5e, e[0] + s * .068 * k, -.03, e[2] + .035, .12, s * -.35)); if (f) hd.push(P(torus(.075, .025, 12), C.skyTop, e[0] + s * .05, -.35, e[2] + .02, 0, Math.PI / 2)); }
+      if (f) {   // classic vert helmet: deep shell, cut high over the brow and low behind the ears
+        const cut = a => lerp(v === 3 ? .42 : .46, -.12, sstep(1.95, 2.6, a)) - .16 * sstep(.7, 1.3, a) * (1 - sstep(1.9, 2.4, a));
+        hd.push(kit.shell(C.helmet, .15, cut, 1.10), kit.shell(C.ui, .175, a => cut(a) + .05, 1.10, .15));
+        hd.push(kit.band(C.ink, -Math.PI, Math.PI, .165, a => cut(Math.abs(a)) + .07, a => cut(Math.abs(a)) - .03));
+        for (const s of [-1, 1]) { for (const z of [.34, -.22]) hd.push(P(ball(.13, .55, .35, 1.3, 10), C.ink, s * .40, z > 0 ? 1.03 : 1.06, z, z > 0 ? .35 : -.25, 0, s * -.42)); const q = [[1.38, .36], [1.30, -.2], [1.12, -.62], [.62, -.93], [0, -1.0]].map(([a, y]) => kit.surf(s * a, Math.max(y, -.965), .05)); for (let i = 1; i < q.length; i++) { const m = beam(q[i - 1].map(n => n * K), q[i].map(n => n * K), .030 * K, .030 * K, C.ink, 6); m.g.translate(0, hy, 0); hd.push(m); } }
+      } else {   // black baseball cap with the white skate, curved peak
+        const low3 = v === 1 ? .10 : v === 3 ? -.02 : .05, cut = a => lerp(.40 + low3, .10, sstep(.8, 2.6, a));
+        hd.push(kit.shell(CAP, .10, cut, 1.16), kit.brim(CAP, .44 + low3, 1.12, v === 1 ? .62 : v === 2 ? .56 : .66, v === 1 ? .19 : .20, v === 3 ? .11 : .05, .10), P(ball(.065, 1.2, .6, 1.2, 8), C.ui, 0, 1.23, 0));
+        const lg = new THREE.Shape(); lg.moveTo(-.5, 0); lg.lineTo(.42, 0); lg.quadraticCurveTo(.64, .04, .60, .28); lg.quadraticCurveTo(.5, .42, .16, .44); lg.lineTo(.10, .95); lg.lineTo(-.46, .95); lg.closePath();
+        const ly = .66 + low3 * .6, zz = kit.surf(0, ly - .03, .05)[2], eg = new THREE.ExtrudeGeometry(lg, { depth: .12, bevelEnabled: false, curveSegments: 5 }); eg.translate(-.04, -.3, 0);
+        const m = new THREE.Matrix4().makeRotationX(-.50), S = .34; eg.applyMatrix4(m); hd.push(P(eg, C.ui, 0, ly + .06, zz, 0, 0, 0, S));
+        for (const px of [-.36, .32]) { const w = cyl(.17, .17, .12, 12); w.rotateX(Math.PI / 2); w.translate(px, -.50, .06); w.applyMatrix4(m); hd.push(P(w, C.ui, 0, ly + .06, zz, 0, 0, 0, S)); }
+      }
+      return { hd, skin: kit.head(relief), hy, K };
+    }
+    // Sheet spans ±120° by the full head height; everything is drawn in head units (y up).
+    function drawHead(x, v, f, mood, skin, hair) {
+      const ink = hex(C.ink), white = '#fffdf5', dark = f ? '#5c1f2e' : v === 1 ? '#4a4048' : '#3d343f';
+      x.fillStyle = skin; x.fillRect(0, 0, 1024, 768); x.translate(512, 384); x.scale(1024 / (4.18879 * UA), -768 / 2.04); x.lineCap = x.lineJoin = 'round';
+      const line = (w, c, ...q) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 4) x.quadraticCurveTo(q[i], q[i + 1], q[i + 2], q[i + 3]); x.stroke(); };
+      const oval = (c, a, b, rx, ry, r) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, rx, ry, r || 0, 0, 7); x.fill(); };
+      const poly = (c, q) => { x.fillStyle = c; x.beginPath(); q.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fill(); };
+      const edge = fn => { const q = []; for (let i = -90; i <= 90; i++) q.push([i * .0205, fn(i * .0205)]); return q; };
+      // hair and beard
+      poly(hair, edge(u => Math.max(-1.1, hairLow(f, u))).concat([[1.9, 1.1], [-1.9, 1.1]]));
+      if (!f) {
+        poly(v === 2 ? '#8d8287' : '#948a8e', edge(u => Math.min(beardTop(v, u), .22)).concat([[1.9, -1.1], [-1.9, -1.1]])); poly(hair, edge(u => Math.max(-1.1, hairLow(f, u))).concat([[1.9, 1.1], [-1.9, 1.1]]));
+        if (v === 2) { x.strokeStyle = '#c9c2c6'; x.lineWidth = .022; x.beginPath(); for (let i = -9; i <= 9; i++) for (let j = 0; j < 2; j++) { const u = i * .085 + j * .04, y = -.70 - j * .13 + Math.abs(u) * .30; x.moveTo(u, y); x.lineTo(u * .97, y - .08); } x.stroke(); }
+        else { if (v === 1) poly('#b3aaae', [[-.20, -.74], [.20, -.74], [.15, -1.05], [-.15, -1.05]]); for (const s of [-1, 1]) for (const [a, b] of [[.42, -.62], [.60, -.48], [.74, -.62], [.56, -.78], [.90, -.36]]) line(.026, '#c9c2c6', s * a, b, s * a, b, s * a * .98, b - .05); }
+      }
+      if (f || v === 1) for (const s of [-1, 1]) oval(f ? 'rgba(236,84,100,.42)' : 'rgba(226,96,72,.18)', s * .56, -.20, .13, .085);
+      // eyes and brows
+      const happy = mood === 'grin', pain = mood === 'pain', focus = mood === 'focus';
+      if (v !== 3) for (const s of [-1, 1]) {
+        x.save(); x.translate(s * (v === 1 ? .33 : .30), v === 1 ? .06 : .05); x.scale(s, 1);
+        if (pain) { line(.055, ink, -.10, .09, 0, .05, .10, .0); line(.055, ink, -.10, -.09, 0, -.05, .10, .0); }
+        else if (v === 1) {
+          if (happy) line(.062, ink, -.12, -.04, 0, .16, .13, -.04);
+          else { const h = focus ? .085 : .125; oval(ink, 0, 0, .078, h); oval(white, -.024 * s, h * .42, .024, .030); if (!focus) { poly(skin, [[-.13, .20], [.13, .20], [.13, .075], [-.13, .10]]); line(.045, ink, -.105, .092, 0, .115, .12, .07); } }
+          if (f) { line(.045, ink, .06, .07, .13, .08, .18, .15); line(.036, ink, .08, .01, .15, .02, .20, .07); }
+        } else {
+          const h = focus ? .05 : happy ? .055 : .08;
+          x.save(); x.beginPath(); x.moveTo(-.145, -.02); x.quadraticCurveTo(-.02, h * 1.7, .155, .015); x.quadraticCurveTo(.03, -h * 1.45, -.145, -.02); x.fillStyle = white; x.fill(); x.clip(); oval(f ? '#2f6b5a' : '#4d5a66', 0, .004, .066, .070); oval(ink, 0, .004, .036, .040); oval(white, -.022 * s, .028, .014, .014); x.restore();
+          line(f ? .050 : .042, ink, -.15, -.02, -.02, h * 1.8, .16, .015); if (f) line(.042, ink, .15, .01, .19, .03, .22, .08);
+          line(.016, '#8f4b3c', -.09, -.095, .02, -.13, .13, -.07);
+        }
+        const by = (v === 1 ? .24 : .20) + (happy ? .035 : 0) - (focus || pain ? .035 : 0), tilt = focus || pain ? -.075 : happy ? .01 : .0, bw = f ? .055 : v === 1 ? .088 : .085;
+        if (v === 1) line(bw, dark, -.14, by + tilt, .0, by + .075, .17, by - .01 + (f ? .04 : 0) - tilt * .4); x.restore();
+      } else {
+        const L = lensPts(f), full = L.concat(L.slice().reverse().map(p => [-p[0], p[1]]));
+        for (const s of [-1, 1]) line(.075, ink, s * .8, .20, s * 1.1, .18, s * 1.55, .10);
+        const shape = f ? [L, L.map(p => [-p[0], p[1]])] : [full];
+        if (f) line(.06, ink, -.12, .12, 0, .16, .12, .12);
+        for (const q of shape) {
+          const path = () => { x.beginPath(); const n = q.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; x.moveTo(...m(q[n - 1], q[0])); q.forEach((p, i) => x.quadraticCurveTo(p[0], p[1], ...m(p, q[(i + 1) % n]))); x.closePath(); };
+          path(); x.strokeStyle = ink; x.lineWidth = .13; x.stroke(); x.save(); x.clip(); x.fillStyle = f ? '#ffd166' : '#ff8a3d'; x.fillRect(-2, -1, 4, 2); x.fillStyle = f ? '#ff8a3d' : '#ff3b6b'; x.fillRect(-2, -1, 4, 1.09); x.fillStyle = f ? '#c22f6d' : '#7a2a78'; x.fillRect(-2, -1, 4, 1.0);
+          for (const [o, w] of [[-.60, .10], [-.44, .035], [.36, .10], [.52, .035]]) poly(white, [[o, -.3], [o + w, -.3], [o + w + .22, .4], [o + .22, .4]]); x.restore();
+        }
+        for (const s of [-1, 1]) { const up = happy ? .06 : focus || pain ? -.03 : s > 0 ? .05 : 0; if (f) line(.05, dark, s * .16, .33 + up - (focus || pain ? .03 : 0), s * .4, .44 + up, s * .66, .42 + up); }
+      }
+      if (v === 2) line(.02, '#8f4b3c', -.05, -.285, 0, -.30, .05, -.285);
+      // mouth
+      const my = happy && !f ? (v === 2 ? -.58 : -.54) : f ? -.50 : v === 1 ? -.60 : v === 2 ? -.62 : -.58, big = v === 3 ? 1.25 : v === 1 ? 1.1 : .9, red = f ? '#b8264e' : ink;
+      if (happy || pain) {
+        const w = .27 * big, h = happy ? (f ? .19 : .17) * big : .11; x.beginPath(); x.moveTo(-w, my + .06); x.quadraticCurveTo(0, my + (happy ? .0 : .05), w, my + .06 + (happy ? .03 : -.02)); x.quadraticCurveTo(w * .75, my - h, 0, my - h); x.quadraticCurveTo(-w * .75, my - h, -w, my + .06);
+        x.strokeStyle = red; x.lineWidth = .096; x.stroke(); x.fillStyle = happy ? '#6b1a33' : white; x.fill(); x.save(); x.clip(); if (happy) { x.fillStyle = white; x.fillRect(-1, my - h * .35, 2, 1); oval('#ff6f7d', .02, my - h * 1.05, w * .5, h * .42); } else { line(.022, ink, -w, my - .01, 0, my - .02, w, my - .01); for (let i = -2; i <= 2; i++) line(.02, ink, i * .1, my + .1, i * .1, my, i * .1, my - .2); } x.restore();
+      } else if (focus) line(f ? .075 : .058, red, -.13, my, 0, my + .025, .15, my);
+      else {
+        if (f) { line(.085, red, -.15, my, .02, my - .07, .21, my + .055); line(.022, ink, -.15, my, .02, my - .06, .22, my + .06); line(.03, ink, .235, my + .10, .27, my + .06, .245, my + .02); }
+        else { const w = .21 * big; line(.060, ink, -w, my + .03, .0, my - .10, w * 1.1, my + .055); line(.040, ink, w * 1.1 - .02, my + .10, w * 1.1 + .035, my + .06, w * 1.1 + .02, my + .01); }
+      }
+    }
     function buildRider(ch) {
       rider.children.slice().forEach(m => { rider.remove(m); m.traverse(o => o.geometry && o.geometry.dispose()); });
       const f = ch === 'female', K = f ? .9 : 1;
-      const skin = f ? 0xe9a57c : 0xe8a578, jacket = f ? C.pink : 0x3559a8, trim = f ? C.ui : C.orange, pants = f ? 0x2f3f86 : 0xd8cbb8, hair = f ? 0x7a2f3a : 0x8a7a78, sock = C.ui, pad = f ? C.pink : C.orange, seam = f ? 0xb8264e : 0x223c78;
+      const skin = f ? 0xe9a57c : 0xe8a578, jacket = f ? C.pink : 0x3559a8, trim = f ? C.ui : C.orange, pants = f ? 0x2f3f86 : 0xd8cbb8, hair = f ? 0x7a2f3a : FACE ? 0x5b525c : 0x8a7a78, sock = C.ui, pad = f ? C.pink : C.orange, seam = f ? 0xb8264e : 0x223c78;
       B = { female: f, thigh: [], shin: [], skate: [], ax: [], up: [], fore: [], fist: [], curl: [], open: [], grab: [] };
       B.hips = bone([part(ball(.168, 1.08, .86, .8), pants), part(lathe([[-.05, .150], [.0, .166], [.09, .172]], 18, .74), pants, 0, .02, 0), part(torus(.168, .024, 20, 8), C.ink, 0, .085, 0, Math.PI / 2, 0, 0, 1, .74, 1.1), part(box(.055, .045, .03), C.skyTop, 0, .085, .128)]);
       // jacket: broad shoulders, waist, elastic hem; shirt panel or zip, collar and a back patch
@@ -572,6 +713,17 @@
       B.torso = bone(tp);
       B.tail = bone([part(lathe([[-.15, .222 * K], [-.14, .226 * K], [-.02, .200 * K], [0, .192 * K]], 10, .66, Math.PI - 1.1, 2.2), jacket, 0, 0, .07), part(lathe([[-.155, .229 * K], [-.12, .227 * K]], 10, .665, Math.PI - 1.1, 2.2), trim, 0, 0, .07)]);
 
+      const setFaces = (w, h, draw, opt) => {
+        B.faces = {}; for (const m of ['cool', 'focus', 'grin', 'pain']) B.faces[m] = tex(low ? w / 2 : w, low ? h / 2 : h, (x, cw, ch2) => { x.scale(cw / w, ch2 / h); draw(x, m); });
+        if (faceMat) for (const k in faceMat.userData.tex) faceMat.userData.tex[k].dispose();
+        faceMat = toon(Object.assign({ map: B.faces.cool, light: RIDER_LIGHT, rim: 0 }, opt)); faceMat.userData.tex = B.faces;
+      };
+      if (FACE) {
+        const H = buildHead(FACE, f, skin, hair);
+        B.head = bone(H.hd, flatHead); B.head.name = 'head'; B.torso.name = 'torso';
+        setFaces(1024, 768, (x, m) => drawHead(x, FACE, f, m, hex(skin), hex(hair)), { mul: FACE === 2 ? 0xc89c98 : 0xdcb0a8, hatch: FACE === 2 ? .42 : .001 });
+        const face = new THREE.Mesh(merge([H.skin], true), faceMat); face.frustumCulled = false; B.head.add(face); contour(face);
+      } else {
       // head: sculpted skull, nose, ears, drawn face patch, then the character pieces (HS scales Flow-sized coordinates)
       const HS = f ? .69 : .71, hy = .185, hp = (g, c, x, y, z, rx, ry, rz, sx, sy, sz) => part(g, c, x * HS, hy + y * HS, z * HS, rx, ry, rz, (sx || 1) * HS, (sy || sx || 1) * HS, (sz || sx || 1) * HS);
       const hd = [part(skull(new THREE.SphereGeometry(1, 20, 14), HS), skin, 0, hy, 0), ...(f ? [hp(cyl(.010, .026, .08, 6), skin, 0, -.018, .214, -.20), hp(ball(.017, 1.2, .8, .9, 8), skin, 0, -.056, .224)] : [hp(cyl(.012, .034, .10, 5), skin, 0, -.022, .222, -.26, Math.PI / 5), hp(ball(.022, 1.25, .8, .9, 8), skin, 0, -.066, .232)])];
@@ -586,12 +738,11 @@
       }
       B.head = bone(hd, headMat); B.head.name = 'head'; B.torso.name = 'torso';
       const patch = part(skull(new THREE.SphereGeometry(1, 14, 14, Math.PI / 2 - 1, 2, .75, 1.7), HS * 1.014), 0xffffff, 0, hy, 0);
-      B.faces = {}; for (const m of ['cool', 'focus', 'grin', 'pain']) B.faces[m] = tex(low ? 256 : 512, low ? 256 : 512, (x, w, h) => { x.scale(w / 512, h / 512); drawFace(x, f, m, hex(skin), hex(hair)); });
-      if (faceMat) for (const k in faceMat.userData.tex) faceMat.userData.tex[k].dispose();
-      faceMat = toon({ map: B.faces.cool, mul: 0xf0d0c4, light: RIDER_LIGHT, hatch: .08, rim: 0 }); faceMat.userData.tex = B.faces;
+      setFaces(512, 512, (x, m) => drawFace(x, f, m, hex(skin), hex(hair)), { mul: 0xf0d0c4, hatch: .08 });
       // his hair and beard share the face material, so all of it shades as one; their uv samples the sheet's plain hair colour
       const shells = f ? [] : [[Math.PI / 2 - 1.3, 2.6, 2.2, Math.PI - 2.2], [Math.PI / 2 + 1.0, 4.283, 1.0, 1.23]].map(a => { const q = part(skull(new THREE.SphereGeometry(1, 20, 7, ...a), HS * 1.02), 0xffffff, 0, hy, 0); q.g.attributes.uv.array.fill(.02); return q; });
       const face = new THREE.Mesh(merge([patch, ...shells], true), faceMat); face.frustumCulled = false; B.head.add(face); if (!f) contour(face);
+      }
       B.pony = f ? bone([part(ball(.06, 1, 1, 1), hair, 0, -.03, 0), part(torus(.04, .016, 10), C.skyTop, 0, -.02, 0, Math.PI / 2), part(lathe([[-.46, .008], [-.38, .045], [-.24, .076], [-.1, .066], [0, .036]], 10, .8), hair)]) : null;
 
       const boot = new THREE.Shape();
