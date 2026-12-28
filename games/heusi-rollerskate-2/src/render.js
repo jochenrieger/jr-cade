@@ -538,6 +538,7 @@
     const rider = new THREE.Group(); scene.add(rider);
     rider.scale.setScalar(SCALE);
     const riderMat = toon({ vc: 1, mul: 0x9c74b4, light: RIDER_LIGHT, hatch: .9 });
+    const headMat = toon({ vc: 1, mul: 0xcda4b0, light: RIDER_LIGHT, hatch: .45 });   // lifted shade keeps face and beard readable
     const handMat = toon({ vc: 1, mul: 0xb8849c, light: RIDER_LIGHT, hatch: .32, rim: 0 });
     const wheelMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     let B = {};
@@ -550,7 +551,7 @@
     function buildRider(ch) {
       rider.children.slice().forEach(m => { rider.remove(m); m.traverse(o => o.geometry && o.geometry.dispose()); });
       const f = ch === 'female', K = f ? .9 : 1;
-      const skin = f ? 0xe9a57c : 0xe8a578, jacket = f ? C.pink : 0x3559a8, trim = f ? C.ui : C.orange, pants = f ? 0x2f3f86 : 0xd8cbb8, hair = f ? 0x7a2f3a : 0x5a4a55, sock = C.ui, pad = f ? C.pink : C.orange, seam = f ? 0xb8264e : 0x223c78;
+      const skin = f ? 0xe9a57c : 0xe8a578, jacket = f ? C.pink : 0x3559a8, trim = f ? C.ui : C.orange, pants = f ? 0x2f3f86 : 0xd8cbb8, hair = f ? 0x7a2f3a : 0x8a7a78, sock = C.ui, pad = f ? C.pink : C.orange, seam = f ? 0xb8264e : 0x223c78;
       B = { female: f, thigh: [], shin: [], skate: [], ax: [], up: [], fore: [], fist: [], curl: [], open: [], grab: [] };
       B.hips = bone([part(ball(.168, 1.08, .86, .8), pants), part(lathe([[-.05, .150], [.0, .166], [.09, .172]], 18, .74), pants, 0, .02, 0), part(torus(.168, .024, 20, 8), C.ink, 0, .085, 0, Math.PI / 2, 0, 0, 1, .74, 1.1), part(box(.055, .045, .03), C.skyTop, 0, .085, .128)]);
       // jacket: broad shoulders, waist, elastic hem; shirt panel or zip, collar and a back patch
@@ -578,13 +579,14 @@
       } else {
         hd.push(hp(dome(.208, .97, .90, 1.08, .5), 0x1d1830, 0, .106, -.008, -.05), hp(torus(.203, .011, 26), C.orange, 0, .110, -.008, Math.PI / 2 - .05, 0, 0, .985, 1.08, 1.2), hp(cyl(.150, .156, .016, 18), 0x1d1830, 0, .116, .190, .13, 0, 0, 1.0, 1, 1.08), hp(torus(.153, .010, 20, 5), C.skyTop, 0, .116, .190, Math.PI / 2 + .13, 0, 0, 1.0, 1.08, 1), hp(ball(.018, 1.3, .6, 1.3, 8), C.orange, 0, .285, -.02),
           part(skull(new THREE.SphereGeometry(1, 18, 6, Math.PI / 2 - 1.3, 2.6, 2.2, Math.PI - 2.2), HS * 1.03), hair, 0, hy, 0), part(skull(new THREE.SphereGeometry(1, 18, 6, Math.PI / 2 + 1.3, 3.68, 1.0, 1.15), HS * 1.03), hair, 0, hy, 0),
+          ...[-1.3, 1.0].map(a => part(skull(new THREE.SphereGeometry(1, 4, 6, Math.PI / 2 + a, .3, 1.45, .78), HS * 1.03), hair, 0, hy, 0)),
           hp(box(.038, .075, .012), C.ui, -.018, .205, .196, -.5), hp(box(.078, .032, .012), C.ui, .004, .180, .208, -.5), hp(ball(.0135, 1, 1, .6, 8), C.ui, -.020, .150, .222), hp(ball(.0135, 1, 1, .6, 8), C.ui, .029, .150, .220));
       }
-      B.head = bone(hd); B.head.name = 'head'; B.torso.name = 'torso';
+      B.head = bone(hd, headMat); B.head.name = 'head'; B.torso.name = 'torso';
       const patch = part(skull(new THREE.SphereGeometry(1, 14, 14, Math.PI / 2 - 1, 2, .75, 1.7), HS * 1.014), 0xffffff, 0, hy, 0);
       B.faces = {}; for (const m of ['cool', 'focus', 'grin', 'pain']) B.faces[m] = tex(low ? 256 : 512, low ? 256 : 512, (x, w, h) => { x.scale(w / 512, h / 512); drawFace(x, f, m, hex(skin), hex(hair)); });
       if (faceMat) for (const k in faceMat.userData.tex) faceMat.userData.tex[k].dispose();
-      faceMat = toon({ map: B.faces.cool, mul: 0xe8bcae, light: RIDER_LIGHT, hatch: .12, rim: 0 }); faceMat.userData.tex = B.faces;
+      faceMat = toon({ map: B.faces.cool, mul: 0xf0d0c4, light: RIDER_LIGHT, hatch: .08, rim: 0 }); faceMat.userData.tex = B.faces;
       const face = new THREE.Mesh(merge([patch], true), faceMat); face.frustumCulled = false; B.head.add(face);
       B.pony = f ? bone([part(ball(.06, 1, 1, 1), hair, 0, -.03, 0), part(torus(.04, .016, 10), C.skyTop, 0, -.02, 0, Math.PI / 2), part(lathe([[-.46, .008], [-.38, .045], [-.24, .076], [-.1, .066], [0, .036]], 10, .8), hair)]) : null;
 
@@ -655,7 +657,7 @@
       }
       x.strokeStyle = x.fillStyle = ink; x.lineWidth = 9; x.beginPath(); x.moveTo(cx - 28, 308); x.lineTo(cx - 10, 318); x.moveTo(cx + 28, 308); x.lineTo(cx + 10, 318); x.stroke();
       if (!f) { x.fillStyle = hair; x.beginPath(); x.moveTo(cx, 326); x.quadraticCurveTo(cx - 70, 318, cx - 112, 372); x.quadraticCurveTo(cx - 50, 352, cx, 356); x.quadraticCurveTo(cx + 50, 352, cx + 112, 372); x.quadraticCurveTo(cx + 70, 318, cx, 326); x.fill(); x.lineWidth = 6; x.stroke();
-        x.strokeStyle = '#c9bec6'; x.lineWidth = 7; x.beginPath(); for (let i = 0; i < 13; i++) { const a = -1.15 + i * .19, q = cx + Math.sin(a) * 150, u = 330 + Math.cos(a) * 118; x.moveTo(q, u - 14); x.lineTo(q - Math.sin(a) * 10, u + 20); } for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { x.moveTo(cx + s * (26 + i * 30), 338 + i * 6); x.lineTo(cx + s * (40 + i * 30), 352 + i * 6); } x.stroke(); x.strokeStyle = ink; }   // salt in the pepper
+        x.strokeStyle = '#ded5d6'; x.lineWidth = 7; x.beginPath(); for (let i = 0; i < 13; i++) { const a = -1.15 + i * .19, q = cx + Math.sin(a) * 150, u = 330 + Math.cos(a) * 118; x.moveTo(q, u - 14); x.lineTo(q - Math.sin(a) * 10, u + 20); } for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { x.moveTo(cx + s * (26 + i * 30), 338 + i * 6); x.lineTo(cx + s * (40 + i * 30), 352 + i * 6); } x.stroke(); x.strokeStyle = ink; }   // salt in the pepper
       x.lineWidth = 13;
       if (mood === 'focus' || (f && mood === 'cool')) {
         x.beginPath(); if (mood === 'focus') { x.moveTo(cx - 54, my + 2); x.lineTo(cx + 58, my - 6); } else { x.moveTo(cx - 58, my + 2); x.quadraticCurveTo(cx + 12, my + 22, cx + 72, my - 24); }

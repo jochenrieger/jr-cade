@@ -9,10 +9,17 @@
   const pilot = setInterval(() => {
     const s = g.state();
     if (s.phase === 'ready') { tap = !tap; I.crouch = tap; return; }
-    if (s.mode === 'ground') { I.crouch = Math.abs(s.s) < 3; I.grab = false; }
-    else if (s.mode === 'air') { I.crouch = false; I.grab = s.apex > 0.6 && s.vel.y > -1.5; }
-    const hero = s.mode === 'air' && s.wall < 0 && s.airHeight > 1.7 && s.vel.y < 0.8;
-    if (hero || performance.now() - t0 > 60000) {
+    // Pump every wall, then brake on the way up the right wall so the skates reach the coping slowly, carving
+    // sideways: that is the entry for a coping grind, the one pose where the skater stands upright above the ramp.
+    const rising = s.mode === 'ground' && s.s > 3 && s.u > 0;
+    const lip2 = s.u * s.u - 2 * 9.81 * (4.5 - s.pos.y);
+    I.crouch = s.mode === 'ground' && Math.abs(s.s) < 3;
+    I.brake = rising && lip2 > 24;
+    I.down = rising && s.z < 4.5;
+    I.grind = rising || s.mode === 'grind';
+    I.grab = false;
+    const hero = s.mode === 'grind' && s.wall > 0 && s.grind.length > 0.5;
+    if (hero || performance.now() - t0 > 55000) {
       clearInterval(pilot);
       g.sim.step = () => {};
       const style = document.createElement('style');
@@ -26,7 +33,7 @@
       title.innerHTML = 'HEUSI ROLLERSKATE <b>2</b><small>EARN YOUR ALTITUDE · REAL PUMP PHYSICS</small>';
       document.getElementById('stage').appendChild(title);
       window.dispatchEvent(new Event('resize'));
-      setTimeout(() => { window.__cover = `staged at ${s.airHeight.toFixed(2)} m`; }, 500);
+      setTimeout(() => { window.__cover = `staged ${s.mode} ${s.grind.length.toFixed(2)} m`; }, 500);
     }
   }, 4);
   return 'piloting';
