@@ -33,7 +33,20 @@
       title.innerHTML = 'HEUSI ROLLERSKATE <b>2</b><small>EARN YOUR ALTITUDE · REAL PUMP PHYSICS</small>';
       document.getElementById('stage').appendChild(title);
       window.dispatchEvent(new Event('resize'));
-      setTimeout(() => { window.__cover = `staged ${s.mode} ${s.grind.length.toFixed(2)} m`; }, 500);
+      // Close in on the skater: render at double density, then scale the canvas around the point that puts the
+      // skates at 66 % / 62 % of the frame, so the hero fills the cover without losing sharpness.
+      setTimeout(() => {
+        const stage = document.getElementById('stage'), world = document.getElementById('world');
+        const w = stage.clientWidth, h = stage.clientHeight, k = 1.5;
+        g.render.resize(w, h, 2);
+        const at = g.render.project(s.pos);
+        const clamp = (v, max) => Math.max(0, Math.min(max, v)); // keep the scaled canvas covering the frame
+        const ox = clamp((0.66 * w - k * at.x) / (1 - k), w), oy = clamp((0.62 * h - k * at.y) / (1 - k), h);
+        stage.style.overflow = 'hidden';
+        world.style.transformOrigin = `${ox}px ${oy}px`;
+        world.style.transform = `scale(${k})`;
+        setTimeout(() => { window.__cover = `staged ${s.mode} ${s.grind.length.toFixed(2)} m`; }, 400);
+      }, 900);
     }
   }, 4);
   return 'piloting';
