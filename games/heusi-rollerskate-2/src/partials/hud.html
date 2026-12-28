@@ -1,0 +1,21 @@
+<div id="ghud" hidden>
+  <div id="scoreBox" class="badge"><small>SCORE</small><strong id="gScore">0</strong><span id="gPending"></span></div>
+  <div id="gMult" class="badge" aria-label="Multiplier">x1</div>
+  <div id="hypeBar" class="badge" role="meter" aria-label="Flow" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="hypeFill"></i><span>FLOW</span></div>
+  <div id="lineCard" class="badge" role="group" aria-label="Line card"><small id="lcTier">LINE CARD · ROOKIE</small><ul id="lcGoals" class="goals"></ul></div>
+  <div id="lcPop" role="status" hidden></div>
+  <div id="chase" class="badge" hidden></div>
+  <div id="timerBox" class="badge"><strong id="gTimer">75</strong><small id="gTimerLabel">SECONDS</small></div>
+  <div id="heightMeter" aria-hidden="true"><div class="hm-track"><i id="hmFill"></i><b id="hmMax" class="hm-mark" hidden><span>MAX</span></b><b id="hmBest" class="hm-mark" hidden><span>♛</span></b></div><strong id="hmNow">0.0 m</strong></div>
+  <div id="trickStrip" aria-live="polite"></div>
+  <div id="pumpChips" aria-hidden="true"></div>
+  <div id="legs" class="badge" aria-hidden="true">
+    <svg viewBox="0 0 44 60"><path id="legPath" d=""/><use href="#legPath"/><circle id="hipDot" r="6"/><path class="boot" d="M12 44h12l9 5v3H12z"/><circle class="wheel" cx="16" cy="55" r="3.5"/><circle class="wheel" cx="29" cy="55" r="3.5"/></svg>
+    <div class="legs-main"><div id="legsBand">GET LOW</div><div class="load"><i id="loadFill"></i><b></b></div><div class="legs-foot"><span>LEG LOAD<em id="loadHint" hidden>g-force on your legs</em></span><span id="loadNum">1.0 g</span></div></div>
+  </div>
+  <div id="balance" hidden aria-hidden="true"><i id="balanceDot"></i></div>
+  <div id="coachBubble" hidden aria-live="polite"><kbd id="coachKey"></kbd><span id="coachText"></span></div>
+  <div id="readyPrompt" hidden><kbd id="readyKey">␣</kbd><span id="readyText">SPACE: DROP IN</span></div>
+  <div id="countdown" aria-hidden="true"></div>
+  <div id="words" aria-hidden="true"></div>
+</div>

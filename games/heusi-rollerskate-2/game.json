@@ -1,0 +1,10 @@
+{
+  "id": "heusi-rollerskate-2",
+  "template": "src/index.html",
+  "release_assets": [
+    {
+      "source": "assets/share/heusi-rollerskate-2-og-v1.jpg",
+      "filename": "heusi-rollerskate-2-og-v1.jpg"
+    }
+  ]
+}
