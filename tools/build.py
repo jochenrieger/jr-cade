@@ -176,7 +176,8 @@ def render_catalog_html(catalog):
         members = [g for g in games if g.get('series') == sid]
         if not members:
             continue
-        members.sort(key=lambda g: (g.get('episode') is None, g.get('episode') or 0, g['title'].lower()))
+        # Newest episode first, so a series always opens with its latest game.
+        members.sort(key=lambda g: (g.get('episode') is None, -(g.get('episode') or 0), g['title'].lower()))
         assigned.update(g['id'] for g in members)
         count_label = '1 game' if len(members) == 1 else f'{len(members)} games'
         cards = '\n'.join(render_game_card(g) for g in members)
