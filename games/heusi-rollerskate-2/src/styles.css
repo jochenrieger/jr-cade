@@ -155,23 +155,23 @@ header button:active,.primary:active,#startBtn:active{translate:3px 3px;box-shad
 }
 
 /* Help, records, pause and settings share the results page's paper and ink. */
-.modal-wrap{position:absolute;inset:0;z-index:6;display:flex;overflow:auto;overscroll-behavior:contain;padding:calc(22px + var(--t)) calc(22px + var(--r)) calc(26px + var(--b)) calc(22px + var(--l));background:#161224b8}
+.modal-wrap{position:absolute;inset:0;z-index:6;display:flex;overflow:auto;overscroll-behavior:contain;padding:calc(22px + var(--t)) calc(22px + var(--r)) calc(26px + var(--b)) calc(22px + var(--l));background:#0e0a1cb8}
 .modal{margin:auto;position:relative;width:min(100%,530px);padding:clamp(16px,2.4vw,25px);background:var(--cp);border:4px solid var(--ink);box-shadow:8px 8px var(--hot);font-size:15px}
 .modal h2,.modal h3{margin:0;font:400 clamp(29px,3.8vw,40px)/1.15 var(--comic);overflow-wrap:anywhere}
 .modal p{margin:10px 0 16px}
 .modal .primary{margin-top:20px}
 .modal-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin-top:12px}
 .text-button{font-weight:700;min-height:44px;text-decoration:underline;text-underline-offset:4px}
-.settings label{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:46px;font-weight:700;border-top:2px solid #16122433}
+.settings label{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:46px;font-weight:700;border-top:2px solid #0e0a1c33}
 .settings input{accent-color:var(--ink);height:44px;margin:0;width:42%}
 .settings [type=checkbox]{width:24px;flex:none}
-.settings fieldset{margin:0;padding:10px 0 0;border:0;border-top:2px solid #16122433}
+.settings fieldset{margin:0;padding:10px 0 0;border:0;border-top:2px solid #0e0a1c33}
 .settings legend{float:left;width:100%;padding:0;font-weight:700}
 .settings fieldset label{clear:both;justify-content:flex-start;min-height:44px;border:0;font-weight:400}
 .settings [type=radio]{width:24px;flex:none}
 .settings-note{font-size:13px}
 .hall-list{list-style:none;padding:0}
-.hall-list li{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:2px solid #16122433;font-weight:700}
+.hall-list li{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:2px solid #0e0a1c33;font-weight:700}
 .hall-list .score{margin-left:auto;font:400 20px/1.2 var(--comic);text-align:right}
 .hall-list .rank{color:var(--hot)}
 .controls-v2,.book-modal{width:100%;max-width:1300px;padding-block:18px}

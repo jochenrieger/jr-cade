@@ -1,5 +1,5 @@
 /* Comic HUD, touch pads and results. The title screen lives in styles.css. */
-:root{--ink:#161224;--cp:#fffdf5;--lime:#c8ff2e;--aqua:#2ce8f5;--hot:#ff3b6b;--sun:#ffd166;--comic:Anton,Impact,sans-serif}
+:root{--ink:#0e0a1c;--cp:#f6efdf;--lime:#c3ea2c;--aqua:#3fc4cc;--hot:#e8315f;--sun:#f6b64a;--comic:Anton,Impact,sans-serif}
 #stage{touch-action:none}
 #menu,.modal-wrap{touch-action:pan-y}
 #muteBtn[aria-pressed=true] .mute-waves,#muteBtn[aria-pressed=false] .mute-cross{display:none}
@@ -46,7 +46,7 @@
 .load{position:relative;height:14px;margin-top:7px;border:2.5px solid var(--ink);background:#e3ddcd}
 #loadFill{position:absolute;inset:0;background:var(--aqua);transform-origin:left;transform:scaleX(.25)}
 #loadFill.over{background:var(--hot)}
-.load:before{content:'';position:absolute;inset:0 0 0 80%;background:#ff3b6b66}
+.load:before{content:'';position:absolute;inset:0 0 0 80%;background:#e8315f66}
 .load b{position:absolute;left:80%;top:-5px;bottom:-5px;width:3px;background:var(--ink)}
 .legs-foot{display:flex;justify-content:space-between;margin-top:5px;font:700 11px/1 var(--mono);font-variant-numeric:tabular-nums}
 #pumpChips{z-index:1;position:absolute;left:50%;bottom:122px}
@@ -142,11 +142,11 @@
 @media(pointer:coarse),(max-width:700px){body.running #pads{display:flex}}body.touch.running #pads{display:flex}
 
 /* Results */
-#results{background:#161224b8;backdrop-filter:none;outline:0}
+#results{background:#0e0a1cb8;backdrop-filter:none;outline:0}
 .comic-panel{position:relative;margin:auto;width:100%;max-width:560px;padding:26px 32px 28px;background:var(--cp);color:var(--ink);border:4px solid var(--ink);outline:4px solid var(--cp);box-shadow:14px 14px 0 var(--hot);font-family:var(--comic);animation:panel .15s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes panel{from{transform:translateY(50px) rotate(-3deg) scale(.85);opacity:0}}
 /* The results read as a page of a comic issue: halftone corner, burst, tilted stat cards. */
-.comic-panel{background:radial-gradient(circle at 100% 100%,#fffdf500 0,#fffdf500 90px,var(--cp) 250px),radial-gradient(circle,#ff3b6b 32%,#0000 36%) 0 0/11px 11px,var(--cp)}
+.comic-panel{background:radial-gradient(circle at 100% 100%,#f6efdf00 0,#f6efdf00 90px,var(--cp) 250px),radial-gradient(circle,#e8315f 32%,#0000 36%) 0 0/11px 11px,var(--cp)}
 .res-issue{display:flex;justify-content:space-between;margin:-26px -32px 18px;padding:9px 32px 8px;background:var(--ink);color:var(--cp);font-size:17px;line-height:1.2}.res-issue b{font-weight:400;color:var(--sun)}
 #resMode{font:700 12px/1 var(--mono);letter-spacing:.06em;margin:0 0 8px}
 #resTitle{overflow-wrap:anywhere;font-size:43px;font-weight:400;line-height:1.05;margin:0 130px 16px 0}
@@ -249,7 +249,7 @@
 /* Trick book */
 .book-modal h2 b{font-weight:400;color:var(--ink);margin-left:8px}
 #bookList{columns:3 250px;column-gap:26px}#bookList section{break-inside:avoid;margin-bottom:16px}#bookList h3{margin:0 0 5px;font:400 18px/1.2 var(--comic);color:var(--ink)}
-#bookList ul{list-style:none;margin:0;padding:0}#bookList li{position:relative;padding:5px 0 5px 24px;border-top:1px solid #16122444;font-size:12px;line-height:1.35;color:#51465c}
+#bookList ul{list-style:none;margin:0;padding:0}#bookList li{position:relative;padding:5px 0 5px 24px;border-top:1px solid #0e0a1c44;font-size:12px;line-height:1.35;color:#51465c}
 #bookList li:before{content:'';position:absolute;left:0;top:7px;width:13px;height:13px;border:2px solid #51465c}#bookList li.done:before{content:'✓';border-color:var(--lime);background:var(--lime);color:#16181a;font:900 11px/13px system-ui,sans-serif;text-align:center}
 #bookList strong,#bookList span{display:block}#bookList strong{font-size:14px}#bookList li.done strong{color:var(--ink)}
 @media(max-height:500px) and (min-width:560px){

@@ -563,7 +563,7 @@ function updateSafeArea(){
   if(render&&typeof render.setSafeArea==='function')call(render,'Render','setSafeArea',{...safe});
 }
 
-const WORD_COLORS={good:'#c8ff2e',big:'#ff3b6b',warn:'#ffd166',air:'#2ce8f5'};
+const WORD_COLORS={good:'#c3ea2c',big:'#e8315f',warn:'#f6b64a',air:'#3fc4cc'};
 // Screen box of the whole rider: in the air the body lies far from the skates.
 function riderBox(){
   const s=sim.state,a=riderPoint(0),n=s.n||{x:0,y:1,z:0},ends=[-.2,1.85].map(k=>call(render,'Render','project',{x:s.pos.x+n.x*k,y:s.pos.y+n.y*k,z:s.pos.z+n.z*k})).filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y));
@@ -847,7 +847,7 @@ function boot(){
     render=RS2.Render.create($('world'),{character:save.character,playerName:save.playerName,quality:(navigator.hardwareConcurrency||8)<=4?'low':'high'});
   }catch(error){
     console.error(error);$('startBtn').hidden=true;$('loadError').hidden=false;
-    $('loadError').textContent='The ramp could not start. Enable WebGL and reload the page.';
+    $('loadError').textContent='The ramp could not start. Enable WebGL 2 and reload the page.';
     if(!TEST)return;
   }
   sim=makeSim();resize();
@@ -855,5 +855,6 @@ function boot(){
   $('startBtn').disabled=false;
   last=performance.now();requestAnimationFrame(frame);
 }
-requestAnimationFrame(()=>setTimeout(boot,0));
+// The world is painted with the title lettering, so the font has to be there first.
+Promise.race([document.fonts?document.fonts.load('40px Anton').catch(()=>{}):null,new Promise(r=>setTimeout(r,1500))]).then(boot);
 })(typeof window!=='undefined'?window:globalThis);

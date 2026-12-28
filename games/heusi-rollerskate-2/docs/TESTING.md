@@ -23,7 +23,7 @@ The last command runs the Node suite and then the browser suite; `--sim-only` st
 - `start(mode)` starts `ruhm`, `hoehe` or `frei`.
 - `input` holds the ten input flags; set them to `true` or `false`.
 - `state()` returns the live simulation state.
-- `sim`, `render`, `audio` and `ui` give access to the modules and the current screen. `render.debugTitle()` reports the title camera mix (1 on the menu, 0 in play), crowd sign and selected skater.
+- `sim`, `render`, `audio` and `ui` give access to the modules and the current screen. `render.debugTitle()` reports the title camera mix (1 on the menu, 0 in play), crowd sign and selected skater. `render.debugStage({ yaw, rise, dist, fov, y, x, at, upright })` puts a free camera on the skater, `null` returns to the game shot; the cover scene uses it.
 
 ## What the suites cannot tell
 

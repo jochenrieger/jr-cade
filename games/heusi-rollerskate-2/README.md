@@ -24,6 +24,7 @@ Build with `python3 tools/build.py heusi-rollerskate-2` from the repository root
 | --- | --- |
 | `src/sim.js` | Positions, velocities, rotation, score, timers, lives, medals and coach hints. Deterministic, no DOM; it also runs in Node. |
 | `src/render.js` | The three.js scene, rider pose, camera and effects. It only consumes state and events. |
+| `src/ink.js` | The ink printer: scene materials, the two render targets and the print pass that draws every line. Needs WebGL 2. |
 | `src/audio.js` | Synthesised music and effects, driven by the same state and events. |
 | `src/main.js` | Input, screens, HUD, hit-stop, saved settings and bests, and the frame loop. |
 
@@ -56,12 +57,14 @@ Write the shop name as "jr.doing" in running text and "JR.DOING" on the booth. T
 
 In-game art direction:
 
-- Flat toon shading with halftone shadows and thick ink outlines (`#161224`) under a sunset sky from `#ffd166` to `#ff9f68`, on a cream ramp (`#f4e4c1`).
-- Accents: hot pink `#ff3b6b`, cyan `#2ce8f5` and lime `#c8ff2e`. Lime marks good timing and clean landings; pink marks danger and records.
-- The HUD is skewed comic panels in off-white `#fffdf5` with ink borders and hard shadows, set in Anton.
+- An engraved evening print: flat colour, violet core shadow and brush strokes that thicken into black, real cast shadows, warm rim light. Ink is `#0e0a1c`; the sky runs from `#33497c` over `#e7765c` to `#ffc67e` behind spruces and the Frankfurt skyline; the ramp is `#d9c19a`.
+- Lines come from the print pass (`src/ink.js`), not from outline meshes: thin inner lines between parts and at creases, and one heavy contour with a paper edge that only the skater gets. Parts that share an outline id have no line between them. Weight and stroke density follow the size of the figure on screen.
+- Accents: pink `#e8315f`, cyan `#3fc4cc` and lime `#c3ea2c`. Lime marks good timing, clean landings and the coping; pink marks danger and records.
+- The HUD is skewed comic panels in bone `#f6efdf` with ink borders and hard shadows, set in Anton.
+- A device that cannot hold 60 fps gets fewer pixels, never fewer frames.
 
 The three.js and font licenses are embedded in the HTML template, `src/index.html`. Keep them there.
 
-The two skaters are grown-up comic figures with jointed hands (open, fist and grab states), engraved hatching in the shadow band of body and clothes, and a heavier contour than anything else on screen. Their heads are flat "sticker" heads: bean eyes, brows, a button nose, a simple mouth and unhatched skin. The male skater is the clean-shaven shop host (black cap with a white skate mark, short grey hair, blue tee with a skate print); the female skater has a pink helmet, a ponytail and her own ready and air poses. The crowd is one merged draw and stays smaller and more muted than the skater.
+The two skaters are cool adults, not toys: sculpted heads with a wedge nose and a narrow jaw, loose clothes that hide the joints, jointed hands (open, fist and grab states) and real quads with trucks, toe stops and laces. The male skater is the shop host: black cap with a white skate mark, amber aviators, short grey hair, at most light stubble, an open blue rink shirt over a bone tee, khaki shorts, striped tube socks, black boots on orange wheels. The female skater wears a pink helmet, an oxblood ponytail, hoops, a black vest with a back patch over a cropped tank, wide teal trousers, bone boots on teal wheels, and has her own ready and air poses. The crowd shares the language in one merged draw, with calmer colours and no contour.
 
 The lobby cover (`assets/share/cover.jpg`) and the share card are staged by `assets/share/cover-scene.js`: evaluate it in the built game opened with `?test=1`, wait until `window.__cover` is set, and save the frame at 1488 × 837 (cover) or 1200 × 630 (share card).
