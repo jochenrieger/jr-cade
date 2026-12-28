@@ -49,9 +49,7 @@ Some airs and coping tricks are worth half (grab points in the third case a quar
 
 A coping visit clears the memory of the last rotation. A bail clears everything.
 
-With Flow assist on, an air that combines a spin and a flip is worth 60% if the rider never tucked in it. This stacks with the repeat rule.
-
-A single spin or flip that Flow assist trimmed by more than 20° (`SNAP`) at the throw banks 60% of its own points if the rider never tucked in that air. The height points stay whole.
+With Flow assist on, a spin of 360 or more, or a flip, in an air without a tuck pays 40% (`UNTUCKED`) of its own points; the height points stay whole. A lone 180 always pays in full. An untucked air with both a spin and a flip pays 40% as a whole. This stacks with the repeat rule.
 
 ## Multiplier, line and Flow
 
@@ -75,7 +73,7 @@ Flow (`hype`, 0 to 1) also fades slowly. It drives music and visuals only, never
 
 When time is up, the rider rides on until the next landing or for 3 s, and that landing still scores. An air or coping trick in progress is never cut off.
 
-Medals exist in `ruhm` only: bronze from 8,000, silver (`silber`) from 30,000, gold from 100,000 points. As a guide with Flow assist: no input earns none, a crouch key that is always held earns bronze, one timed pump per crossing silver. Gold also needs at least one landed spin or flip in the run. Without one the medal stops at silver and `result.goldBlocked` is `true`. The results panel names the distance to the next medal, or the missing rotation for gold.
+Medals exist in `ruhm` only: bronze from 8,000, silver (`silber`) from 30,000, gold from 140,000 points. As a guide with Flow assist: no input earns none, a crouch key that is always held earns bronze, one timed pump per crossing silver. Gold also needs at least one landed spin or flip in the run. Without one the medal stops at silver and `result.goldBlocked` is `true`. The results panel names the distance to the next medal, or the missing rotation for gold.
 
 ## Line card
 

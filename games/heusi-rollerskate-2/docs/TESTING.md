@@ -14,7 +14,7 @@ The last command runs the Node suite and then the browser suite; `--sim-only` st
 
 `tests/sim.test.cjs` covers the bot targets listed in [PHYSICS](PHYSICS.md), mirrored spins and flips, identical results for identical input, agreement between 30, 60 and 120 Hz, complete `ruhm` and `hoehe` runs, bail recovery, a grind, dropping in again from rest, repeat and record rules, coach timing, the end of the clock, pose continuity, the state fields and the absence of NaN.
 
-`tests/check-browser.js` runs in the built page at 1728 × 995 and 390 × 844. It checks the splash, starts a `ruhm` run, pilots about 10 s through the real frame loop, checks HUD and score, then finishes the run and returns from the results to the splash. It also checks the 180 and Flow assist labels, a drop-in from a key tap shorter than a frame, an air without further input, the timing strip, a ← tap that toggles `state.fakie`, the FAKIE badge, the trick book, the grind, plant and grab keys, a grind released in green with its ring and line, and the instant restart. The Python runner also fails on browser errors and failed requests, and checks that the test hook is absent on a normal load.
+`tests/check-browser.js` runs in the built page at 1728 × 995 and 390 × 844. It checks the splash, starts a `ruhm` run, pilots about 10 s through the real frame loop, checks HUD and score, then finishes the run and returns from the results to the splash. It also checks the 180 and Flow assist labels, a drop-in from a key tap shorter than a frame, an air without further input, the timing strip, a ← hold that starts in the air, spins with its readout and never turns the rider on the ramp, a ← tap on the ramp that toggles `state.fakie` within 0.5 s, the FAKIE badge, the trick book, the grind, plant and grab keys, a grind released in green with its ring and line, and the instant restart. The Python runner also fails on browser errors and failed requests, and checks that the test hook is absent on a normal load.
 
 ## Test hook
 
@@ -27,7 +27,7 @@ The last command runs the Node suite and then the browser suite; `--sim-only` st
 
 ## What the suites cannot tell
 
-Passing suites do not verify appearance, sound or feel. The browser suite pilots with input flags and dispatches key events only for the drop-in, the 180, the key map and the grind. It does not touch the buttons.
+Passing suites do not verify appearance, sound or feel. The browser suite pilots with input flags and dispatches key events only for the drop-in, the spin, the 180, the key map and the grind. It does not touch the buttons.
 
 For UI and rendering changes, look at 1728 × 995 and 390 × 844, plus a phone in landscape for touch changes. Check:
 

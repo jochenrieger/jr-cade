@@ -25,21 +25,25 @@
     MIN_AIR_V: 1.1,      // slower than this at the lip is a stall, not an air
     YAW_OPEN: 0.75 * TAU, FLIP_OPEN: 0.7 * TAU,
     TUCK_YAW: 0.55, TUCK_FLIP: 0.65, TUCK_TIME: 0.15,
-    AIR_TORQUE: 1.2,
-    THROW_FULL: 0.18, THROW_BUF: 30,
+    THROW_FULL: 0.18, THROW_BUF: 30, // pure physics: holding an arrow this long is a full throw
     CLEAN: 18, SKETCHY: 40, ASSIST: 12,
     CARVE: 8, VZ_MAX: 5, LEAN_W: 14,
     PERFEKT: 0.9, GUT: 0.45, // share of the best gain
-    HOP_Y: 2.2, HOP_T: 0.3, AIR_QUEUE: 0.15, // ground 180: highest skate position (m), duration, last moment of an air that always queues one (real s)
+    HOP_T: 0.3,          // duration of a ground 180 (real s)
     FLIP_MIN_APEX: 1.5,  // flips need at least this predicted air (m)
-    FLIP_WINDOW: 0.3,    // a spin or flip needs a fresh press this close to the lip (real s); longer is carving
+    LIP_WINDOW: 0.3,     // a press this close to the lip (real s) belongs to the air; Up / Down held longer are carving
     // Flow assist only
     FLOOR_AIR: 0.7, PUSH: 3,  // air (m) the push keeps up, and its strength (m/s²)
     AUTO: 0.88,          // share of the best gain the automatic stroke is timed for
     LEG_G_FALL: 5,       // leg force in falling curves
     GUT_SHARE: 0.4, MAU_SHARE: 0.1, // share of the gain earned just below perfekt, and at the lower end of gut
     FALL_SHARE: 0.5,     // share of the gain in falling curves
-    SNAP: 20 / DEG,      // an untucked rotation trimmed by more than this banks 60 %
+    // Rotation in the air (rad/s): the rider always finishes a half turn or a flip once begun
+    SPIN_OPEN: 6.5, SPIN_TUCK: 0.41, SPIN_UP: 80, // rate, share of the inertia a tuck removes, acceleration (rad/s²)
+    CATCH_UP: 1.15, CATCH_UP_180: 1.5, FLIP_CATCH_UP: 8, // how much faster a turn may run to fit: any, the first 180, and the rate for the first flip
+    SPIN_SHORT: 0.35, SETTLE: 0.14, // judging the fit: rad the first turn may still miss at the touchdown, time (s) to spare after any further one
+    LATE_T: 0.5,         // how long a refused press shows (real s)
+    UNTUCKED: 0.4,       // share of its points a rotation without a tuck pays, a lone 180 excepted
     GOOD_AIR: 1.9, AUTO_RELEASE_AIR: 1.75, HAMMER_AIR: 0.8, // least air (m) after a gut, after any released stroke, after hammering
     EARLY: 0.02,         // a release on the flat earlier than this before the curve (real s) is at best gut
     PUMP_BOOST: 0.35,    // extra m/s for a perfekt pump
@@ -59,7 +63,7 @@
     GRIND_GREEN: [0.45, 0.9], GRIND_GREEN_PURE: [0.55, 0.85],
     SWITCH: 150,         // bonus for each new variant in a grind
     SWITCH_GAP: 0.15,    // least time between two variants; a faster press waits
-    HOP_V: [3.4, 2.6], HOP_THROW: 0.25, // lip speed of the hops off a grind, one per entry and visit, and the time after a hop to press a spin
+    HOP_V: [3.4, 2.6], // lip speed of the hops off a grind, one per entry and visit
     STALL_T: 0.45, HANDPLANT_T: 0.55, DROP_T: 0.55,
     PLANT_V: [1.8, 9], PLANT_V_PURE: [2.5, 8], PLANT_VZ: 1.5,
     INVERT_GREEN: [0.5, 1.4], INVERT_GREEN_PURE: [0.6, 1.2], INVERT_MAX: 1.6, INVERT_RATE: 300,
@@ -95,11 +99,12 @@
   }
   for (const id in TRICKS) Object.freeze(TRICKS[id]);
   Object.freeze(TRICKS);
-  const MEDALS = Object.freeze({ bronze: 8000, silber: 30000, gold: 100000 });
+  const MEDALS = Object.freeze({ bronze: 8000, silber: 30000, gold: 140000 });
   const COACH = {
     crouch: 'Get low',
     extend: 'Extend now!',
-    tuck: 'Tuck to spin. Open to land.',
+    spin: 'Hold left or right to spin, let go to land',
+    tuck: 'Tuck to spin faster, open to land',
     early: 'Release earlier, just as the curve starts',
     late: 'Hold the crouch into the curve, then extend',
     grind: 'Hold GRIND at the top',
@@ -136,6 +141,7 @@
       leg: 1, lean: 0, load: 1, speed: 0, fakie: false,
       airTime: 0, airHeight: 0, apex: 0,
       yaw: 0, pitch: 0, yawRate: 0, pitchRate: 0, tuck: 0,
+      spin: { dir: 0, target: 0, done: 0, aligned: true, late: false }, flipTarget: 0,
       grab: false, grabTime: 0, grabTrick: null,
       lip: { kind: null, trick: null, name: '', t: 0, progress: 0, green: null, inGreen: false, dir: 1, fakie: false, fromAir: false, variants: [], hop: false, hand: null },
       grind: { active: false, balance: 0, length: 0 },
@@ -164,16 +170,19 @@
     let flipAt = -9, flipDir = 0, flipHeld = 0; // last fresh Up / Down press (real s) and how long it was held (s)
     let clashAt = -9;           // last time Up and Down contradicted each other
     let vy = 0, cy = H, v0 = 0, Lyaw = 0, Lflip = 0, apexDone = false, airPeak = 0;
-    let spinN = 0, flipN = 0, usedTuck = false, wasTucked = false, snapped = false, rotated = false;
+    let spinN = 0, flipN = 0, usedTuck = false, rotated = false;
+    // Flow assist: committed rotation in rad, signed, in whole half turns or flips; base: where the current direction began
+    const yawTurn = { goal: 0, dir: 0, base: 0 }, pitchTurn = { goal: 0, dir: 0, base: 0 };
+    const live = { yaw: 0, pitch: 0 }; // direction of the arrow that is held for a rotation; a press spent elsewhere never counts
+    let lateAt = -9;            // last refused spin (real s)
     let lastKey = null, lastGrabOnly = false; // repeat detection: rotation (or grind) and grab-only airs
     let pass = null;            // running transition pass {gain, act, ext, n, dir, s0, v0, best, autoAt, auto}
     let spent = false;          // the automatic stroke used up the held key; it counts again after a release or on the flat
     let pressAt = -9, releaseAt = -9, releaseLeg = 1, prep = false; // pump key timing (real s)
-    let turnDir = 1, turnWant = false; // a Left / Right press waiting for its 180; each press gives one at most
-    let sideAt = -9, sideDir = 0; // last Left / Right press that may throw a spin (real s)
+    let sideAt = -9, sideDir = 0; // last Left / Right press on the way to the lip (real s)
     const keyAt = { grind: -9, plant: -9 }, armed = { grind: false, plant: false }; // coping keys: last press, and whether it is still unused
     let bank = 0;               // lip speed held by the coping trick; the exit returns a share of it
-    let carry = 0, hopAt = -9;  // speed the landing after a hop returns at least, and when the hop was
+    let carry = 0;              // speed the landing after a hop returns at least
     let lipTime = 0, lipPerfekt = false, faceIn = 1, missed = false; // length of a timed coping trick, its lock, the facing it began with
     // A visit lasts until the skates are back on the transition, over all hops and new locks.
     let onVisit = false, hops = 0, paid = []; // visit open, hops off it, trick ids it has already paid
@@ -183,13 +192,12 @@
     let taps = 0;               // crouch presses since the flat; hammering the key earns no pop
     let popFloor = 0;           // lip speed the stroke would have given, kept when the player crouches again
     let knees = false;          // legs still settling after a touchdown
-    let stale = 0;              // direction key held since the takeoff; the assist ignores it in the air
     let tickAt = 0;
     let restT = 0, endT = 0, landed = false, scoreRec = false;
     let recH = best.height || 0;
     let mix = 0, mixT = 0.18, mixNew = false; const from = { pos: v3(), n: v3(), fwd: v3() };
     let climb = null, misses = 0, tooSoon = 0, rescue = null; // timing help after climbs that miss the coping
-    const taught = { crouch: 0, extend: 0, tuck: 0, grind: 0, arrows: 0, plant: 0 };
+    const taught = { crouch: 0, extend: 0, spin: 0, tuck: 0, grind: 0, arrows: 0, plant: 0 };
     const shown = { grind: 0, arrows: 0, plant: 0 }; // the coping hints come up three times at most
     let lips = 0;               // times at the lip, for the coach
     const stat = { longestLine: 0, airs: 0, cleanLandings: 0, bails: 0, grinds: 0,
@@ -459,9 +467,9 @@
     }
 
     // ---- ground 180 ---------------------------------------------------------
-    function startPivot(kind) {
+    function startPivot(kind, dir) {
       const p = S.pivot;
-      p.active = true; p.t = 0; p.dir = turnDir; p.kind = kind; turnWant = false; sideAt = -9;
+      p.active = true; p.t = 0; p.dir = dir; p.kind = kind;
     }
     function endPivot() {
       const p = S.pivot;
@@ -470,22 +478,22 @@
       p.active = false; p.t = 1; face = -face; S.fakie = S.mode === 'ground' && vc * face < 0;
       emit('pivot', { dir: p.dir, kind: p.kind, fakie: S.fakie });
     }
-    function stepPivot(inp) {
+    function stepPivot() {
       const p = S.pivot;
-      if (p.active) { p.t = Math.min(1, p.t + RT / T.HOP_T); if (p.t >= 1) endPivot(); return; }
-      if (!turnWant) return;
-      const q = rampPoint(S.s), v = Math.abs(vc), rising = vc * S.s > 0 && Math.abs(S.s) > FLAT;
-      // About to turn around below the lip: a kickturn, centred on the turning point. A rider rising
-      // backwards rolls down forwards anyway, which answers the press.
-      if (rising && v < G * Math.abs(q.ty) * T.HOP_T * pace * 0.5 && v * v / 2 < G * (H - q.y - q.ny * legH())) {
-        if (vc * face > 0) startPivot('kickturn'); else turnWant = false;
-      } else if (rising && v > 2 && S_LIP - Math.abs(S.s) < v * pace * T.FLIP_WINDOW && v * v / 2 > G * (H - q.y - q.ny * legH())) return; // this close to the lip the press is a spin throw
-      else if (q.y < T.HOP_Y) startPivot('hop'); // a press made higher up waits for this
+      if (!p.active) return;
+      p.t = Math.min(1, p.t + RT / T.HOP_T);
+      if (p.t >= 1) endPivot();
     }
-    // A press in the air is a turn for after the landing, unless it can still correct a running spin.
-    function airPress() {
-      const spinning = Math.abs(Lyaw) > 0.1 * T.YAW_OPEN;
-      turnWant = !spinning || (2 * v0 / G - S.airTime) / pace <= T.AIR_QUEUE;
+    // A fresh Left / Right press on the ramp turns the rider right now or never.
+    function turnNow(dir) {
+      const q = rampPoint(S.s), v = Math.abs(vc), rising = vc * S.s > 0 && Math.abs(S.s) > FLAT;
+      const short = v * v - 2 * G * (H - q.y - q.ny * legH()) < T.MIN_AIR_V ** 2; // turns around below the lip
+      if (rising && !short && S_LIP - Math.abs(S.s) < v * pace * T.LIP_WINDOW) { sideAt = S.time; sideDir = -dir; return; } // belongs to the air
+      if (S.pivot.active) return;
+      // Close to the turning point it is a kickturn. A rider rising backwards rolls down forwards there anyway.
+      const turning = short && Math.abs(S.s) > FLAT && v < G * Math.abs(q.ty) * T.HOP_T * pace * 0.5;
+      if (turning && rising && vc * face < 0) return;
+      startPivot(turning ? 'kickturn' : 'hop', dir);
     }
 
     function stepLateral(dt) {
@@ -514,59 +522,89 @@
       const v = flow ? Math.min(out + extra, T.LAUNCH_MAX) : out + extra;
       if (catchLip(inp, v, out)) return;
       if (v < T.MIN_AIR_V) {
-        if (!S.pivot.active && turnWant && vc * face > 0) startPivot('kickturn');
-        turnWant = false;
         vc = -w * out * (lossless ? 1 : 0.97); S.u = vc; return;
       }
       endPivot();
       launch(v, 0);
-      let ty = 0;
-      for (let i = 0; i < T.THROW_BUF; i++) ty += throwYaw[i];
-      const full = T.THROW_FULL / DT, held = sideDir > 0 ? inp.left : inp.right;
-      if (!held || S.time - sideAt <= T.FLIP_WINDOW) Lyaw = clamp(ty / full, -1, 1) * T.YAW_OPEN; // angular momentum in units of the open inertia
-      const flick = S.time - flipAt <= T.FLIP_WINDOW && S.time - clashAt > T.FLIP_WINDOW; // a key held for carving since before the window is no throw
-      Lflip = flick ? flipDir * Math.min(1, flipHeld / T.THROW_FULL) * T.FLIP_OPEN : 0;
-      flipAt = -9;
-      const blocked = S.apex < T.FLIP_MIN_APEX;
-      if (blocked) Lflip = 0;
-      if (assist) trimThrow(2 * v / G, inp.crouch && !spent);
-      if (Math.abs(Lyaw) > 0.1 * T.YAW_OPEN) turnWant = false; // the press was a spin throw
-      stale = (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
+      const flick = S.time - flipAt <= T.LIP_WINDOW && S.time - clashAt > T.LIP_WINDOW; // Up / Down held for carving since before the window throw nothing
+      const blocked = flick && S.apex < T.FLIP_MIN_APEX;
+      if (!flick || blocked) live.pitch = 0;
+      if (flow) { // an arrow held or tapped on the way to the lip starts at full rate
+        const dir = live.yaw || (S.time - sideAt <= T.LIP_WINDOW ? sideDir : 0);
+        if (dir) { S.yawRate = dir * T.SPIN_OPEN; if (!addTurn(yawTurn, dir)) { S.yawRate = 0; refuse(); } }
+        if (flick && !blocked) { S.pitchRate = flipDir * T.FLIP_OPEN; if (!addTurn(pitchTurn, flipDir)) S.pitchRate = 0; }
+      } else {
+        let ty = 0;
+        for (let i = 0; i < T.THROW_BUF; i++) ty += throwYaw[i];
+        Lyaw = clamp(ty * DT / T.THROW_FULL, -1, 1) * T.YAW_OPEN; // angular momentum in units of the open inertia
+        if (flick && !blocked) Lflip = flipDir * Math.min(1, flipHeld / T.THROW_FULL) * T.FLIP_OPEN;
+      }
+      flipAt = sideAt = -9;
       emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop, bonus: pop ? extra : 0 });
-      if (blocked && flick) emit('flipBlocked', { need: T.FLIP_MIN_APEX });
+      if (blocked) emit('flipBlocked', { need: T.FLIP_MIN_APEX });
       setCue(plan(w * S_LIP, -w * v * T.RET_BEST), false);
     }
     // Into the air from the lip. back: speed the landing returns at least, for a hop off a grind.
     function launch(v, back) {
-      S.mode = 'air'; prep = false; stale = 0; carry = back;
+      S.mode = 'air'; prep = false; carry = back;
       vy = v0 = v; cy = H; airPeak = 0; apexDone = false;
       S.airTime = 0; S.airHeight = 0; S.apex = v * v / (2 * G);
-      S.yaw = S.pitch = 0; S.tuck = 0; S.grab = false; S.grabTime = 0; S.grabTrick = null; Lyaw = Lflip = 0;
-      S.tricks = []; S.pending = 0; spinN = flipN = 0; usedTuck = wasTucked = snapped = false;
+      S.yaw = S.pitch = 0; S.tuck = 0; S.grab = false; S.grabTime = 0; S.grabTrick = null; Lyaw = Lflip = S.yawRate = S.pitchRate = 0;
+      for (const t of [yawTurn, pitchTurn]) t.goal = t.dir = t.base = 0;
+      S.tricks = []; S.pending = 0; spinN = flipN = 0; usedTuck = false;
       S.load = 0; S.pumpWindow = 0; S.lean = 0;
       stat.airs++; rescue = null;
     }
 
-    // Assist: an open throw is trimmed to meet the nearest half turn (spin) or full turn (flip).
-    // Crouch held at the lip commits to a tucked flip and keeps the full throw.
-    function trimThrow(T_air, committed) {
-      const spin = Math.abs(Lyaw), flip = Math.abs(Lflip), was = [Lyaw, Lflip];
-      if (spin < 0.2 * T.YAW_OPEN || S.apex < 0.15) Lyaw = 0;
-      else Lyaw *= (Math.max(1, Math.round(spin * T_air / PI)) * PI - 0.03) / (spin * T_air);
-      if (flip < 0.2 * T.FLIP_OPEN) Lflip = 0;
-      else if (!committed) Lflip *= (TAU - 0.03) / (flip * T_air);
-      snapped = Math.max(Math.abs(Lyaw - was[0]), Math.abs(Lflip - was[1])) * T_air > T.SNAP;
+    // ---- rotation -----------------------------------------------------------
+    // Flow assist: the rider turns towards a goal of whole half turns or flips and only adds one that fits the air.
+    const airLeft = () => 2 * v0 / G - S.airTime;
+    const spinRate = () => T.SPIN_OPEN / (1 - T.SPIN_TUCK * smooth(S.tuck));
+    const flipRate = () => T.FLIP_OPEN / (1 - T.TUCK_FLIP * smooth(S.tuck));
+    function addTurn(t, dir) {
+      const yaw = t === yawTurn, unit = yaw ? PI : TAU, at = yaw ? S.yaw : S.pitch, w = Math.abs(yaw ? S.yawRate : S.pitchRate);
+      const first = t.goal === 0, rest = Math.abs(t.goal + dir * unit - at) - (first ? T.SPIN_SHORT : 0);
+      const top = yaw ? spinRate() * (first ? T.CATCH_UP_180 : T.CATCH_UP) : Math.max(flipRate() * T.CATCH_UP, first ? T.FLIP_CATCH_UP : 0);
+      if (rest / top + Math.max(0, top - w) ** 2 / (2 * T.SPIN_UP * top) + (first ? 0 : T.SETTLE) > airLeft()) return false;
+      if (t.dir !== dir) { t.dir = dir; t.base = t.goal; }
+      t.goal += dir * unit;
+      if (yaw) emit('spinGoal', { target: Math.round(Math.abs(t.goal - t.base) * DEG) });
+      return true;
     }
-
-    // Opening from a tuck gets the same help for the time that is left, within a quarter of the speed.
-    function trimOpening() {
-      let yaw = 0, pitch = 0, tuck = S.tuck;
-      for (let left = 2 * v0 / G - S.airTime; left > 0; left -= DT) {
-        const e = smooth(tuck); tuck = Math.max(0, tuck - DT / T.TUCK_TIME);
-        yaw += Lyaw / (1 - T.TUCK_YAW * e) * DT; pitch += Lflip / (1 - T.TUCK_FLIP * e) * DT;
+    function refuse() { lateAt = S.time; emit('spinLate', {}); }
+    // One tick towards the goal. A turn once begun arrives in time, whatever the tuck does.
+    function turn(t, at, rate, held, dt) {
+      const yaw = t === yawTurn, top = yaw ? spinRate() : flipRate();
+      const near = () => { const w = Math.abs(rate); return Math.abs(t.goal - at) <= w * w / (2 * T.SPIN_UP) + w * dt * 2; };
+      if (held && near() && (held === t.dir || rate === 0) && (yaw || !t.dir || held === t.dir)) addTurn(t, held);
+      const rest = t.goal - at, need = (Math.abs(rest) - T.SPIN_SHORT / 2) / Math.max(DT, airLeft() - 0.03);
+      const cap = Math.min(Math.max(top, need), Math.sqrt(2 * T.SPIN_UP * Math.abs(rest)));
+      if (Math.abs(rest) < 0.01) return [t.goal, 0];
+      const w = Math.min(Math.abs(rate) + T.SPIN_UP * dt, cap);
+      return [at + sgn(rest) * w * dt, sgn(rest) * w];
+    }
+    // Fresh arrow presses in the air.
+    function spinPress(dir) {
+      if (!flow) return;
+      if (S.yawRate && dir !== yawTurn.dir) return; // against the spin: the current half turn is the last one
+      if (!addTurn(yawTurn, dir)) refuse();
+    }
+    function flipPress(dir) {
+      if (pitchTurn.dir && dir !== pitchTurn.dir) { live.pitch = 0; return; }
+      const low = S.apex < T.FLIP_MIN_APEX;
+      if (low || (flow && !addTurn(pitchTurn, dir))) { live.pitch = 0; emit('flipBlocked', { need: T.FLIP_MIN_APEX, late: !low }); }
+    }
+    function writeSpin() {
+      const q = S.spin, off = (a, unit) => Math.abs(a - Math.round(a / unit) * unit) * DEG - (assist ? T.ASSIST : 0);
+      const deg = v => Math.round(Math.abs(v) * DEG * 10) / 10;
+      if (S.mode !== 'air') { q.dir = q.target = q.done = S.flipTarget = 0; q.aligned = true; } else {
+        q.dir = flow ? (S.yawRate ? yawTurn.dir : 0) : Math.abs(S.yawRate) > 0.1 ? sgn(S.yawRate) : 0;
+        q.done = deg(S.yaw - yawTurn.base);
+        q.target = flow ? Math.round(Math.abs(yawTurn.goal - yawTurn.base) * DEG) : Math.ceil(q.done / 180 - 0.01) * 180;
+        S.flipTarget = Math.round(Math.abs(flow ? pitchTurn.goal : 0) / TAU);
+        q.aligned = Math.max(off(S.yaw, PI), off(S.pitch, TAU)) <= T.CLEAN;
       }
-      if (yaw) Lyaw *= clamp((Math.round((S.yaw + yaw) / PI) * PI - S.yaw) / yaw, 0.75, 1.25);
-      if (pitch) Lflip *= clamp((Math.round((S.pitch + pitch) / TAU) * TAU - S.pitch) / pitch, 0.75, 1.25);
+      q.late = S.time - lateAt < T.LATE_T;
     }
 
     // ---- air ----------------------------------------------------------------
@@ -597,16 +635,17 @@
       const tucked = inp.crouch && !spent && !prep;
       S.tuck = clamp(S.tuck + (tucked ? dt : -dt) / T.TUCK_TIME, 0, 1);
       if (S.tuck > 0.5) usedTuck = true;
-      if (tucked) wasTucked = true;
-      else if (wasTucked) { wasTucked = false; if (flow) trimOpening(); }
       stepLeg(inp.crouch && !spent ? 0 : 1, 0, dt);
-      const turn = inp.grind || inp.plant ? 0 : (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
-      if (turn !== stale) stale = 0;
-      if ((!flow || !stale) && !(turnWant && Math.abs(Lyaw) <= 0.1 * T.YAW_OPEN)) Lyaw += turn * T.AIR_TORQUE * dt;
-      const ease = smooth(S.tuck);
-      S.yawRate = Lyaw / (1 - T.TUCK_YAW * ease);
-      S.pitchRate = Lflip / (1 - T.TUCK_FLIP * ease);
-      S.yaw += S.yawRate * dt; S.pitch += S.pitchRate * dt;
+      if (flow) {
+        const both = inp.up && inp.down;
+        [S.yaw, S.yawRate] = turn(yawTurn, S.yaw, S.yawRate, live.yaw, dt);
+        [S.pitch, S.pitchRate] = turn(pitchTurn, S.pitch, S.pitchRate, S.flipTarget && !inp.grab && !both ? live.pitch : 0, dt);
+      } else { // pure physics: an arrow adds angular momentum, which stays until something takes it away
+        Lyaw = clamp(Lyaw + live.yaw * T.YAW_OPEN / T.THROW_FULL * dt, -T.YAW_OPEN, T.YAW_OPEN);
+        if (!inp.grab) Lflip = clamp(Lflip + live.pitch * T.FLIP_OPEN / T.THROW_FULL * dt, -T.FLIP_OPEN, T.FLIP_OPEN);
+        S.yawRate = Lyaw / (1 - T.TUCK_YAW * smooth(S.tuck)); S.pitchRate = Lflip / (1 - T.TUCK_FLIP * smooth(S.tuck));
+        S.yaw += S.yawRate * dt; S.pitch += S.pitchRate * dt;
+      }
       S.u = S.wall * vy;
       stepLateral(dt);
 
@@ -678,9 +717,9 @@
       const key = S.tricks.filter(t => !isGrab(t)).map(t => t.id.replace(/^(back|front)/, '')).sort().join(' ');
       if (key) {
         rotated = true;
-        if (assist && !usedTuck) { // rotation the assist brought home: a combo as a whole, a single one by its own points
-          if (key.includes(' ')) pts *= 0.6;
-          else if (snapped) pts -= 0.4 * S.tricks.reduce((sum, q) => sum + (isGrab(q) ? 0 : q.points), 0);
+        if (flow && !usedTuck && key !== 'spin180') { // the assist brought it home
+          if (key.includes(' ')) pts *= T.UNTUCKED;
+          else pts -= (1 - T.UNTUCKED) * S.tricks.reduce((sum, q) => sum + (isGrab(q) ? 0 : q.points), 0);
         }
         if (key === lastKey) pts *= 0.5;
         lastKey = key; lastGrabOnly = false; lastVisit = [];
@@ -702,6 +741,7 @@
         if (height >= 0.25) {
           S.line++; setMult(S.mult + 0.5);
           S.hype = Math.min(1, S.hype + 0.05 + 0.035 * height + 0.01 * S.mult);
+          if (halfTurns) taught.spin++;
           if (usedTuck) taught.tuck++;
         }
       }
@@ -731,7 +771,7 @@
     }
     function startLip(k, inp, v, fromAir) {
       const L = S.lip, w = S.wall, tap = !inp[k], ago = S.time - keyAt[k];
-      startMix(); endPivot(); setCue(null); turnWant = false; flipAt = sideAt = -9;
+      startMix(); endPivot(); setCue(null); flipAt = sideAt = -9; live.yaw = live.pitch = 0;
       armed.grind = armed.plant = missed = false; carry = 0; bank = v;
       if (!onVisit) { onVisit = true; hops = 0; paid = []; before = lastVisit; }
       changeAt = -9; queue = [];
@@ -823,7 +863,7 @@
       S.pending = Math.round(S.tricks.reduce((a, t) => a + t.points, extra));
 
       if (L.kind === 'grind') {
-        if (L.hop && inp.crouch && !prev.crouch) { endLip('hop'); stale = (inp.left ? 1 : 0) - (inp.right ? 1 : 0); }
+        if (L.hop && inp.crouch && !prev.crouch) endLip('hop');
         else if (released) endLip(L.inGreen ? 'perfekt' : L.progress < L.green[0] ? 'early' : flow ? 'auto' : 'sketchy');
         else if (L.progress >= 1) endLip(flow ? 'auto' : 'sketchy');
       } else if (invert) {
@@ -867,7 +907,7 @@
       if (kind === 'grind') emit('grindEnd', { length, points });
       if (exit === 'hop') {
         const v = T.HOP_V[hops++];
-        face = w; launch(v, back); hopAt = S.time; // chest to the deck like any other takeoff
+        face = w; launch(v, back); // chest to the deck like any other takeoff
         emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop: null, bonus: 0, hop: true });
       } else { S.mode = 'ground'; vc = -w * back; S.u = vc; S.fakie = vc * face < 0; }
       setCue(plan(w * S_LIP, -w * back), false);
@@ -875,7 +915,7 @@
 
     // ---- bail ---------------------------------------------------------------
     function bail(reason, impact, speed) {
-      startMix(0.35); setCue(null); spent = turnWant = false; clearLip(); lastVisit = []; onVisit = false; carry = 0;
+      startMix(0.35); setCue(null); spent = false; clearLip(); lastVisit = []; onVisit = false; carry = 0;
       S.mode = 'bail'; S.bail.t = 0; S.bail.kind = reason;
       S.s = S.wall * S_LIP; vc = -S.wall * speed; S.u = vc; face = -S.wall; S.fakie = false;
       S.yawRate = S.pitchRate = 0; S.tuck = 0; S.grab = false; S.grabTrick = null; S.pending = 0; S.pumpWindow = 0;
@@ -917,7 +957,7 @@
     }
     let crouchSeen = false;
     function stepCoach() {
-      if (S.mode === 'air') { setCoach(S.apex > 0.5 ? 'tuck' : null); return; }
+      if (S.mode === 'air') { setCoach(S.apex > 0.5 ? taught.spin < 3 ? 'spin' : 'tuck' : null); return; }
       if (S.mode === 'ground' && rescue) { setCoach(rescue); return; }
       if (S.mode === 'grind') { setCoach('arrows'); return; }
       if (S.mode !== 'ground' || Math.abs(vc) < 0.5) { setCoach(null); return; }
@@ -1023,21 +1063,19 @@
     }
     // The one place that decides what a fresh arrow press means. Each press is used once; held arrows only carve.
     function arrow(key, inp) {
-      const side = key === 'left' ? 1 : key === 'right' ? -1 : 0;
+      const side = key === 'left' ? 1 : key === 'right' ? -1 : 0, air = S.mode === 'air';
       if (S.mode === 'grind' || S.mode === 'lip') lipArrow(key);
       else if (inp.grind || inp.plant || S.mode === 'bail') return; // reserved for the coping
-      else if (!side && inp.grab) { if (S.mode === 'air') { startGrab(); setGrab(key === 'up' ? 'liukang' : 'method'); } }
-      else if (!side) {
+      else if (side) {
+        if (inp.left && inp.right && !prev.left && !prev.right) return;
+        live.yaw = side;
+        if (air) spinPress(side); else turnNow(-side);
+      } else if (inp.grab) { if (air) { startGrab(); setGrab(key === 'up' ? 'liukang' : 'method'); } }
+      else {
         const dir = key === 'up' ? 1 : -1;
-        if (S.time - flipAt <= T.FLIP_WINDOW && dir !== flipDir) clashAt = S.time;
-        flipAt = S.time; flipDir = dir; flipHeld = 0;
-      } else if (inp.left && inp.right) return;
-      else if (S.mode === 'air' && S.time - hopAt <= T.HOP_THROW) { // a spin thrown out of a hop
-        hopAt = -9; stale = side; Lyaw = side * T.YAW_OPEN;
-        if (assist) Lyaw *= PI / (T.YAW_OPEN * (2 * v0 / G - S.airTime)) * 0.99;
-      } else {
-        turnDir = -side; sideDir = side; sideAt = S.time; turnWant = S.mode === 'ground';
-        if (S.mode === 'air') airPress();
+        if (S.time - flipAt <= T.LIP_WINDOW && dir !== flipDir) clashAt = S.time;
+        flipAt = S.time; flipDir = live.pitch = dir; flipHeld = 0;
+        if (air && !(inp.up && inp.down)) flipPress(dir);
       }
     }
     function tick(inp) {
@@ -1054,10 +1092,13 @@
         spent = false;
       }
       for (const k of ['grind', 'plant']) if (inp[k] && !prev[k]) { keyAt[k] = S.time; armed[k] = true; }
+      if (S.mode === 'ground') stepPivot();
       for (const k of ['left', 'right', 'up', 'down']) if (inp[k] && !prev[k]) arrow(k, inp);
+      const taken = inp.grind || inp.plant; // an arrow held through a coping key has to be pressed again
+      if (taken || !(live.yaw > 0 ? inp.left : inp.right)) live.yaw = 0;
+      if (taken || !(live.pitch > 0 ? inp.up : inp.down)) live.pitch = 0;
       if (inp.up && inp.down) clashAt = S.time;
-      if (S.mode === 'ground') stepPivot(inp);
-      throwYaw[bufAt] = sideAt < 0 || inp.grind || inp.plant ? 0 : (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
+      throwYaw[bufAt] = live.yaw;
       if (flipDir > 0 ? inp.up : inp.down) flipHeld += DT;
       bufAt = (bufAt + 1) % T.THROW_BUF;
       S.hype = Math.max(0, S.hype - 0.012 * RT);
@@ -1074,7 +1115,7 @@
       } else restT = 0;
 
       stepCoach();
-      writePose(DT);
+      writePose(DT); writeSpin();
       prev = inp;
       if (!scoreRec && best.score > 0 && S.score > best.score) { scoreRec = true; emit('record', { kind: 'score', value: S.score }); }
       if (S.phase === 'ending') {

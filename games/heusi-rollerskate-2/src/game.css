@@ -64,6 +64,8 @@ body.playing #scanlines,body.playing #stage:after{display:none}
 .chip.perfect:before,.chip.perfect:after{content:'';position:absolute;top:-19px;width:36px;height:36px;background:var(--sun);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);filter:drop-shadow(0 0 1px var(--ink));animation:spark .5s ease-out both}
 .chip.perfect:before{left:-17px}.chip.perfect:after{right:-17px}
 @keyframes spark{0%{scale:.3;rotate:-60deg}30%{scale:1.5}100%{scale:1;rotate:30deg}}
+#spinOut{position:absolute;left:0;top:0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}
+#spinOut b,#spinOut em{display:block;padding:1px 12px 3px;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-weight:400;font-style:normal;font-size:27px;line-height:1.2;font-variant-numeric:tabular-nums;background:#ffb020}#spinOut.aligned b{background:var(--lime)}#spinOut em{background:var(--hot);color:var(--cp);font-size:19px}
 .rider-tag{position:absolute;left:0;top:0;padding:1px 9px 2px;background:var(--cp);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-weight:400;font-size:20px;line-height:1.2;white-space:nowrap}
 .rider-tag.perfect{background:var(--lime);font-size:23px}.rider-tag.info{background:var(--sun);font-size:17px}
 
@@ -176,7 +178,7 @@ body.playing #scanlines,body.playing #stage:after{display:none}
   #heightMeter{right:18px;top:112px;height:24%;width:17px}#hmNow{font-size:19px}
   .hm-mark span{font-size:9px;padding:1px 3px}
   #legs{width:230px;margin-left:-115px;bottom:calc(204px + env(safe-area-inset-bottom));padding:5px 11px 5px 7px;gap:7px}
-  #legs svg{width:34px;height:45px}#legsBand{height:21px;font-size:14px;line-height:16px}#cueStrip{height:21px}.chip.perfect{font-size:24px}.rider-tag{font-size:16px}.rider-tag.perfect{font-size:18px}.rider-tag.info{font-size:14px}.load{height:10px;margin-top:5px}.legs-foot{font-size:9px;margin-top:4px}
+  #legs svg{width:34px;height:45px}#legsBand{height:21px;font-size:14px;line-height:16px}#cueStrip{height:21px}.chip.perfect{font-size:24px}#spinOut b{font-size:21px}#spinOut em{font-size:15px}.rider-tag{font-size:16px}.rider-tag.perfect{font-size:18px}.rider-tag.info{font-size:14px}.load{height:10px;margin-top:5px}.legs-foot{font-size:9px;margin-top:4px}
   #pumpChips{bottom:calc(228px + env(safe-area-inset-bottom))}.chip{font-size:17px}
   #trickStrip{top:146px;left:14px;width:calc(100% - 90px);gap:5px}.trick{font-size:18px;padding:2px 9px 3px}
   #coachBubble{font-size:19px;max-width:236px;padding:7px 13px 8px 9px;gap:8px}#ghud kbd{font-size:13px;height:27px;min-width:34px}
@@ -216,7 +218,7 @@ body.playing #scanlines,body.playing #stage:after{display:none}
   #lineCard li{width:17px;height:17px;padding:0;overflow:hidden;text-indent:40px;white-space:nowrap}#lineCard li:before{top:0;width:17px;height:17px;text-indent:0;line-height:12px}#lineCard li.fresh{overflow:visible;color:transparent}#lineCard li.fresh:before{color:var(--ink)}
   #lineCard.cleared:after{display:none}
   #lcPop:not([hidden]){display:block;position:absolute;left:14px;top:74px;padding:3px 10px 4px;background:var(--lime);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:16px;line-height:1.2;white-space:nowrap;animation:pop .15s both}#lcPop:not([hidden])~#chase{visibility:hidden}
-  .height-tag .delta{top:14px;font-size:17px}.res-card{margin-top:12px;padding:7px 10px}.res-card .goals li{font-size:14px;line-height:1.6}#resStamps{gap:0 8px}#resStamps span{font-size:15px;margin-top:9px;padding:2px 8px 3px}#resStamps .big{font-size:20px}.comic-panel:has(#resMedal:not([hidden])) #resTitle{min-height:66px;margin-bottom:12px}.res-score{padding:3px 14px 5px}.res-actions{margin-top:15px}.res-actions button{min-height:52px}
+  .height-tag .delta{top:-50px;font-size:17px}.res-card{margin-top:12px;padding:7px 10px}.res-card .goals li{font-size:14px;line-height:1.6}#resStamps{gap:0 8px}#resStamps span{font-size:15px;margin-top:9px;padding:2px 8px 3px}#resStamps .big{font-size:20px}.comic-panel:has(#resMedal:not([hidden])) #resTitle{min-height:66px;margin-bottom:12px}.res-score{padding:3px 14px 5px}.res-actions{margin-top:15px}.res-actions button{min-height:52px}
 }
 @media(max-height:500px) and (min-width:560px){#lineCard{left:262px;top:14px}#lcPop:not([hidden]){left:252px;top:42px}}
 /* Phones held sideways: teacher between the thumbs. */
@@ -248,7 +250,7 @@ body.playing #scanlines,body.playing #stage:after{display:none}
   #timerBox{height:46px;padding:3px 14px 0}#gTimer{font-size:25px}#timerBox.text #gTimer{font-size:18px}#timerBox small{font-size:8px}#gTimer .life{width:21px;height:21px}
   #heightMeter{top:66px;height:auto;width:auto}.hm-track{display:none}#heightMeter #hmNow{display:block;position:static;margin:0;font-size:24px}#trickStrip{left:166px;top:68px;width:330px}#countdown{font-size:80px;top:58px}#loadHint{display:none}
   #pumpChips{bottom:90px}.chip{font-size:14px;padding:1px 9px 2px}.chip small{font-size:10px}.chip.perfect{font-size:19px;padding:1px 12px 3px;border-width:3px}.chip.perfect:before,.chip.perfect:after{width:26px;height:26px;top:-14px}
-  .rider-tag{font-size:14px;border-width:2px}.rider-tag.perfect{font-size:16px}.rider-tag.info{font-size:13px}
+  #spinOut b{font-size:19px;border-width:2px}#spinOut em{font-size:14px;border-width:2px}.rider-tag{font-size:14px;border-width:2px}.rider-tag.perfect{font-size:16px}.rider-tag.info{font-size:13px}
 }
 @media(max-height:500px){footer,body.playing footer{display:none}body #cabinet,body.playing #cabinet,body:not(.playing) #cabinet{grid-template-rows:52px minmax(0,1fr)}}
 @media(pointer:coarse),(max-width:700px),(max-height:500px){header .icon{min-width:44px;min-height:44px}}

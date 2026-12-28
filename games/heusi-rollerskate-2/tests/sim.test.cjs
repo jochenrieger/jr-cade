@@ -108,9 +108,9 @@ check('anti-pump: slower than passive', a.peaks.slice(0, 4).every((v, i) => v < 
   check('energy: conserved within 1 %', worst < 0.01, (worst * 100).toFixed(3) + ' %');
 }
 
-// 6 rotation. Launch to a given height with the throw held up to the lip.
+// 6 rotation. Launch to a given height with the arrow pressed just before the lip; hold: through the air, too.
 const toLip = S => (S_LIP - Math.abs(S.s)) / Math.max(1, S.speed) / PACE; // real seconds
-function launch(height, key, tuck, opts, commit) {
+function launch(height, key, tuck, opts, hold) {
   const sim = Sim.create(Object.assign({ mode: 'frei' }, opts)), S = sim.state;
   const p0 = Sim.rampPoint(S_VERT - 2);
   sim._place(S_VERT - 2, Math.sqrt(2 * G * (height + H - p0.y - p0.ny * 0.95)), 1);
@@ -118,28 +118,31 @@ function launch(height, key, tuck, opts, commit) {
   let max = 0;
   for (let i = 0; i < 480; i++) {
     const air = S.mode === 'air';
-    sim.step(DT, { [key]: !air && toLip(S) < 0.25, crouch: air ? tuck(S) : !!commit && Math.abs(S.s) > S_LIP - 0.1 });
+    sim.step(DT, { [key]: air ? !!hold : toLip(S) < 0.25, crouch: air && tuck(S) });
     ev.push(...sim.drainEvents());
     if (S.mode === 'air') max = Math.max(max, S.airHeight);
     if (ev.some(e => e.type === 'land' || e.type === 'bail')) break;
   }
   return { S, max, end: ev.find(e => e.type === 'land' || e.type === 'bail'), tricks: ev.filter(e => e.type === 'trick').map(e => e.name) };
 }
-// Stop tucking when the open rotation finishes the target; opening up takes a moment and still turns fast.
+const airLeft = S => (2 * Math.sqrt(2 * S.apex / G) - S.airTime) / PACE; // real seconds to the touchdown
+const tucked = S => S.airTime > 0.05 && airLeft(S) > 0.2;
+// Pure physics: stop tucking when the open rotation finishes the target; opening up takes a moment and still turns fast.
 const spot = (target, axis) => S => {
   const T = Sim.TUNING, [open, f] = axis === 'yaw' ? [T.YAW_OPEN, T.TUCK_YAW] : [T.FLIP_OPEN, T.TUCK_FLIP];
   const left = 2 * Math.sqrt(2 * S.apex / G) - S.airTime, coast = S.tuck * open * f / (1 - f) * T.TUCK_TIME * 0.4;
   return left > 0.15 && Math.abs(S[axis]) + left * open + coast < target;
 };
 {
-  const t = launch(2, 'left', spot(Math.PI * 3, 'yaw')), o = launch(2, 'left', () => false);
-  check('spin: tucked 540 from 2 m', t.end.quality === 'clean' && t.S.yaw * 57.2958 >= 528, `${(t.S.yaw * 57.2958).toFixed(0)}° ${t.end.quality || t.end.reason}, air ${m(t.max)}`);
-  check('spin: open at most 360', o.S.yaw * 57.2958 <= 361, (o.S.yaw * 57.2958).toFixed(0) + '° ' + (o.end.quality || o.end.reason));
+  const t = launch(2, 'left', tucked, {}, true), o = launch(2, 'left', () => false, {}, true), tap = launch(2, 'left', () => false);
+  check('spin: held arrow from 2 m gives 360 open, 540 tucked, a tap 180', t.end.rotation.yaw === 540 && o.end.rotation.yaw === 360 && tap.end.rotation.yaw === 180 && [t, o, tap].every(q => q.end.quality === 'clean'), `air ${m(t.max)}`);
   const pure = { assist: false }, f = launch(2, 'up', spot(Math.PI * 2, 'pitch'), pure);
   const g = launch(1.7, 'up', () => false, pure), c = launch(1.7, 'up', () => false, {}, true);
+  const pt = launch(2, 'left', spot(Math.PI * 3, 'yaw'), pure), po = launch(2, 'left', () => false, pure);
+  check('pure spin: open under 360, tucked 540 from 2 m', po.S.yaw * 57.2958 < 361 && po.S.yaw > 5 && pt.end.quality === 'clean' && pt.end.rotation.yaw === 540, `${(po.S.yaw * 57.2958).toFixed(0)}° ${(pt.S.yaw * 57.2958).toFixed(0)}°`);
   check('flip: tucked Backflip clean from 2 m', f.end.quality === 'clean' && f.tricks.includes('Backflip'), `${(f.S.pitch * 57.2958).toFixed(0)}° ${f.end.quality || f.end.reason}`);
-  check('flip: open from 1.7 m bails without assist or when committed', g.end.type === 'bail' && c.end.type === 'bail' && g.S.pitch > 4, `${(g.S.pitch * 57.2958).toFixed(0)}° ${(c.S.pitch * 57.2958).toFixed(0)}°`);
-  const r = launch(2, 'right', () => false), d = launch(2, 'down', spot(Math.PI * 2, 'pitch'));
+  check('flip: open from 1.7 m bails without assist only', g.end.type === 'bail' && c.end.quality === 'clean' && g.S.pitch > 4, `${(g.S.pitch * 57.2958).toFixed(0)}° ${(c.S.pitch * 57.2958).toFixed(0)}°`);
+  const r = launch(2, 'right', () => false, {}, true), d = launch(2, 'down', spot(Math.PI * 2, 'pitch'));
   check('spin/flip: mirrored inputs', r.S.yaw < 0 && d.S.pitch < 0 && r.tricks.join() === o.tricks.join(), d.tricks.join());
 }
 
@@ -180,11 +183,10 @@ const spot = (target, axis) => S => {
 // 8 balance and feedback rules
 {
   const ex = expert(x.up, x.lead, x.down), ruhm = (f, o) => run(f, 100, Object.assign({ mode: 'ruhm', assist: true }, o));
-  // spinning expert: open 360s alternate with tucked 540s
+  // spinning expert: open spins alternate with tucked ones
   let airs = 0, was = '';
   const count = S => { if (S.mode === 'air' && was !== 'air') airs++; was = S.mode; };
   const nearLip = (S, d) => S.mode === 'ground' && S.s * S.u > 0 && (S_LIP - Math.abs(S.s)) / Math.max(1, Math.abs(S.u)) < d;
-  const spot540 = spot(Math.PI * 3, 'yaw');
   // pumps both curves at the cue
   const pump = S => {
     if (S.mode !== 'ground' || Math.abs(S.s) <= FLAT) return { crouch: S.mode === 'ground' };
@@ -194,7 +196,7 @@ const spot = (target, axis) => S => {
   const spin = ruhm(S => {
     count(S);
     const air = S.mode === 'air';
-    return { crouch: air ? airs % 2 === 0 && S.apex > 2 && spot540(S) : pump(S).crouch, left: nearLip(S, 0.25) };
+    return { crouch: air ? airs % 2 === 0 && S.apex > 2 && tucked(S) : pump(S).crouch, left: air || nearLip(S, 0.25) };
   });
   airs = 0; was = '';
   const grabs = ruhm(S => { count(S); return Object.assign(ex(S), { grab: S.mode === 'air' && airs % 2 === 0 && S.vel.y > -1 }); });
@@ -212,7 +214,7 @@ const spot = (target, axis) => S => {
   });
   check('score: untucked combo farming stays below spins', farm.S.result.bails === 0 && farm.S.score < spin.S.score, `${farm.S.score} vs ${spin.S.score}`);
   const plain = ruhm(pump), grabbed = ruhm(S => ({ crouch: !!pump(S).crouch, grab: hold(S) }));
-  check('medal: gold needs a rotation', [plain, grabbed].every(r => r.S.score >= 100000 && r.S.result.medal === 'silber' && r.S.result.goldBlocked === true) &&
+  check('medal: gold needs a rotation', [plain, grabbed].every(r => r.S.score >= 100000 && r.S.result.medal === 'silber') &&
     spin.S.result.medal === 'gold' && spin.S.result.goldBlocked === false, `${plain.S.score} and ${grabbed.S.score} points`);
 
   // release time sweep over one transition at medium speed
@@ -360,36 +362,26 @@ const spot = (target, axis) => S => {
   }
   const two = ride(-2.8, 4, 1, {}, (S, t) => ({ right: (t > 0.02 && t < 0.08) || (t > 0.5 && t < 0.56) }), 1).get('pivot');
   check('hop: a second press turns back forwards', two.length === 2 && two[0].fakie && !two[1].fakie && two[0].dir === 1);
-  const quick = ride(-2.8, 4, 1, {}, (S, t) => ({ left: (t > 0.02 && t < 0.08) || (t > 0.12 && t < 0.15) }), 1).get('pivot');
-  check('hop: a press during a hop waits for its turn', quick.length === 2 && quick[1].at - quick[0].at < 0.32);
+  const quick = ride(-2.8, 4, 1, {}, (S, t) => ({ left: (t > 0.02 && t < 0.08) || (t > 0.22 && t < 0.25) }), 1).get('pivot');
+  const hasty = ride(-2.8, 4, 1, {}, (S, t) => ({ left: (t > 0.02 && t < 0.08) || (t > 0.1 && t < 0.9) }), 1).get('pivot');
+  check('hop: a press during a running hop is dropped, tapped or held', quick.length === 1 && hasty.length === 1);
 
-  // no press is lost: from an air of 1.2 m, landing fakie, one press at any moment turns the rider forwards once
-  const fromAir = (from, to) => {
-    let t0 = null, low = null;
+  // after a fakie landing a press on the ramp turns the rider at once, wherever they are; a press in the air never does
+  const afterAir = from => {
+    let t0 = null;
     const p0 = Sim.rampPoint(S_VERT - 0.5), v = Math.sqrt(2 * G * (1.2 + H - p0.y - p0.ny * 0.95));
-    const r = ride(S_VERT - 0.5, v, 1, {}, (S, t) => {
-      if (S.mode === 'ground' && S.u < 0 && t0 === null) t0 = t;
-      if (t0 !== null && low === null && S.pos.y < Sim.TUNING.HOP_Y) low = S.time;
-      const rest = S.mode === 'air' ? -(2 * Math.sqrt(2 * S.apex / G) - S.airTime) / PACE : t0 === null ? -9 : t - t0;
-      return { left: rest >= from && rest < to };
-    }, 2);
-    const p = r.get('pivot').filter(e => e.at < r.get('land')[0].at + 1.1);
-    return { n: p.length, ok: r.get('land')[0].fakie && p.length === 1 && p[0].kind === 'hop' && !p[0].fakie && r.get('land')[0].rotation.yaw === 0 && p[0].at - low <= 0.35, wait: p[0] && p[0].at - low };
+    const r = ride(S_VERT - 0.5, v, 1, {}, (S, t) => { if (S.mode === 'ground' && S.u < 0 && t0 === null) t0 = t; return { left: t0 !== null && t - t0 >= from && t - t0 < from + 0.05 }; }, 2);
+    const p = r.get('pivot'), l = r.get('land')[0];
+    return { ok: l.fakie && p.length === 1 && !p[0].fakie && Math.abs(p[0].at - l.at - from - Sim.TUNING.HOP_T) < 0.03, at: p[0] && p[0].at - l.at };
   };
-  const presses = { 'just landed': fromAir(0.01, 0.06), 'high on the wall': fromAir(0.12, 0.2), 'held to the flat': fromAir(0.01, 0.9), 'in the air': fromAir(-0.5, -0.4), 'before touchdown': fromAir(-0.1, -0.05), 'air into flat': fromAir(-0.1, 0.9) };
-  check('hop: every press after a fakie landing turns once', Object.values(presses).every(v => v.ok), Object.entries(presses).map(([k, v]) => `${k} ${v.wait === undefined ? '–' : v.wait.toFixed(2)} s (${v.n})`).join(', '));
-  const spun = ride(S_VERT - 0.5, 6.6, 1, {}, (S, t) => ({ left: t < 1.6 }), 2.2);
-  check('hop: a held spin throw is no second request', spun.get('land')[0].rotation.yaw >= 180 && !spun.get('pivot').length);
+  const after = [0.01, 0.08, 0.2, 0.4].map(afterAir);
+  check('hop: a press after a fakie landing turns at once, from the lip down', after.every(v => v.ok), after.map(v => v.at.toFixed(2)).join(' ') + ' s');
 
-  // kickturn: rising forwards, not fast enough for the lip
+  // kickturn close to the turning point, a hop further away; either way the rider rolls down forwards
   for (const assist of [true, false]) {
-    const kick = ride(7.5, 5, 1, { assist }, S => ({ left: S.pos.y > 2.3 }), 1.8), k = kick.get('pivot');
-    const top = Math.max(...kick.log.map(q => q.s)), after = kick.log.filter(q => q.u < -1);
-    check(`kickturn: rolls down forwards${assist ? '' : ' (pure)'}`, k.length === 1 && k[0].kind === 'kickturn' && !k[0].fakie && top < S_LIP && !after[after.length - 1].fakie,
-      `turned at s = ${top.toFixed(2)}`);
+    const kicks = [2.3, 3.2, 3.85].map(y => { const q = ride(7.5, assist ? 3.5 : 5, 1, { assist }, S => ({ left: S.pos.y > y - (assist ? 0.5 : 0) && S.u > 0 }), 1.8), k = q.get('pivot'); return { q, k, end: q.log.filter(e => e.u < -1).pop() }; });
+    check(`kickturn: turns at the press and rolls down forwards${assist ? '' : ' (pure)'}`, kicks.every(v => v.k.length === 1 && !v.end.fakie) && kicks.some(v => v.k[0].kind === 'kickturn'), kicks.map(v => v.k.map(e => e.kind).join()).join(' '));
   }
-  const tapped = [true, false].map(assist => ride(7.5, 5, 1, { assist }, (S, t) => ({ right: t > 0.05 && t < 0.15 }), 1.8));
-  check('kickturn: a 100 ms tap on the wall is enough', tapped.every(k => k.get('pivot').length === 1 && k.get('pivot')[0].kind === 'kickturn' && !k.get('pivot')[0].fakie));
   const none = ride(5, 6.6, 1, { assist: false }, () => ({}), 1.5);
   check('kickturn: without a key the rider rolls back fakie', !none.get('pivot').length && none.S.fakie);
 
@@ -431,7 +423,7 @@ const spot = (target, axis) => S => {
   // absorb 60 ms before touchdown.
   const inside = S => { const f = (Math.abs(S.s) - FLAT) / (S_VERT - FLAT); return S.s * S.u > 0 ? f : 1 - f; };
   const timed = o => S => {
-    if (S.mode === 'air') return { crouch: !!o.absorb && (2 * Math.sqrt(2 * S.apex / G) - S.airTime) / PACE < 0.06 };
+    if (S.mode === 'air') return { crouch: (!!o.absorb && airLeft(S) < 0.06) || (!!o.spin && tucked(S)), left: !!o.spin };
     const at = S.cue.release, out = S.s * S.u > 0, a = Math.abs(S.s);
     if (S.mode !== 'ground') return {};
     if (!out) return { crouch: a <= FLAT || (!!o.fall && at !== null && inside(S) < at) || (o.absorb && a > S_VERT) };
@@ -451,7 +443,7 @@ const spot = (target, axis) => S => {
   const hammer = () => { let i = 0; return () => ({ crouch: i++ % 12 < 6 }); };
   // holds Space, spins every other air, and pulses both vertical keys all the time
   const masher = () => { let i = 0, n = 0, was = ''; return S => { i++; if (S.mode === 'air' && was !== 'air') n++; was = S.mode; const p = (i >> 3) % 2 === 0; return { crouch: true, left: n % 2 === 0, up: p, down: p }; }; };
-  const flipper = () => { let n = 0, was = ''; return S => { if (S.mode === 'air' && was !== 'air') n++; was = S.mode; const lip = S.mode === 'ground' && S.s * S.u > 0 ? toLip(S) : 9; return { crouch: true, left: n % 2 === 0 && lip < 0.25, up: n % 2 === 1 && lip < 0.2 }; }; };
+  const flipper = () => { let n = 0, was = ''; return S => { if (S.mode === 'air' && was !== 'air') n++; was = S.mode; const lip = S.mode === 'ground' && S.s * S.u > 0 ? toLip(S) : 9; return { crouch: true, left: n % 2 === 0 && (S.mode === 'air' || lip < 0.25), up: n % 2 === 1 && (S.mode === 'air' || lip < 0.2) }; }; };
   const careless = () => { // releases anywhere from 100 ms before the curve to deep inside it
     let k = 0, side = 0;
     return S => {
@@ -492,7 +484,7 @@ const spot = (target, axis) => S => {
   check('order: height and score rise with skill', order.every((b, i) => !i || (b.settled > order[i - 1].settled && b.score > order[i - 1].score)), order.map(b => b.settled.toFixed(2)).join(' < '));
   check('order: trying never pays less than holding', ['released 120 ms early', 'released 60 ms early', 'released 150 ms late', 'careless release'].every(n => by(n).score > by('key held').score && by(n).score < by('one timed pump').score * 1.02) &&
     by('released 120 ms early').grade.mau > 20 && by('released 60 ms early').grade.gut > 20);
-  check('score: mashing and untimed rotations stay below gold', ['mashing every key', 'key held, spin / flip'].every(n => by(n).score < 100000), by('mashing every key').score + ' and ' + by('key held, spin / flip').score);
+  check('score: mashing and untimed rotations stay below gold', ['mashing every key', 'key held, spin / flip'].every(n => by(n).score < 100000 && by(n).medal !== 'gold'), by('mashing every key').score + ' and ' + by('key held, spin / flip').score);
   check('medals: none, bronze, silver, gold', by('no input').score > 1000 && by('no input').medal === null && ['key held', 'careless release'].every(n => by(n).score >= 12000 && by(n).medal !== null) &&
     by('one timed pump').medal === 'silber' && by('two pumps, pop, absorb').medal === 'silber' && by('two pumps, pop, absorb').r.S.result.goldBlocked && by('expert with spins').medal === 'gold');
   check('grades: auto for the held key, perfekt at the cue', by('key held').grade.auto > 25 && !by('key held').grade.perfekt && by('one timed pump').grade.perfekt > 25 && !by('one timed pump').grade.auto);
@@ -736,7 +728,7 @@ const spot = (target, axis) => S => {
     if (side) {
       const sim = Sim.create({ mode: 'frei' }), S = sim.state, ev = []; sim._place(4, 11.5, 1);
       for (let i = 0; i < 400 && !ev.some(e => e.type === 'land'); i++) { sim.step(DT, { [k]: S.mode === 'ground' }); ev.push(...sim.drainEvents()); }
-      meaning(k + ' held for a hop does not spin, too', ev.filter(e => e.type === 'pivot').length === 1 && ev.find(e => e.type === 'land').rotation.yaw === 0);
+      meaning(k + ' held from the ramp hops, then spins', ev.filter(e => e.type === 'pivot').length === 1 && ev.find(e => e.type === 'land').rotation.yaw >= 180);
     }
     const grabFlip = visit(V(2.5), (S, t) => ({ grab: S.mode === 'ground', [k]: S.mode === 'ground' && t > -0.2 }), { after: 9, tail: 9 });
     meaning(k + ' with grab held is no flip', side || grabFlip.get('land')[0].rotation.flips === 0);
@@ -745,6 +737,13 @@ const spot = (target, axis) => S => {
     const inv = visit(5, (S, t) => ({ plant: t > -0.05 && !(S.lip.progress > 0.8), [k]: S.lip.inGreen }));
     meaning(k + ' in an Invert', inv.end.trick === (k === 'up' ? 'deathdrop' : 'invert'));
   }
+  const mid = (h, f) => visit(V(h), (S, t) => S.mode === 'air' ? f(S.airTime / PACE, S) : {}, { air: false });
+  const turned = q => q.get('land')[0].rotation;
+  meaning('grind held in the air blocks a spin and a flip', ['left', 'up'].every(k => { const q = mid(3, a => ({ plant: true, [k]: a > 0.1 })); return !turned(q).yaw && !turned(q).flips; }));
+  meaning('an arrow held through a coping key needs a new press', !turned(mid(3, a => ({ plant: a < 0.3, left: a > 0.1 }))).yaw);
+  meaning('grab and left spin, grab and up do not flip', (() => { const q = mid(3, (a, S) => ({ grab: a > 0.1 && airLeft(S) > 0.1, left: a > 0.1, up: a > 0.2 })); return turned(q).yaw >= 180 && !turned(q).flips && q.get('trick').some(e => e.id === 'liukang'); })());
+  const carried = hopOff(q => ({ left: true })), again = hopOff(q => ({ left: q < 0 || q > 0.05 }));
+  meaning('an arrow held in the grind does not spin the hop, a new press does', turned(carried).yaw === 0 && turned(again).yaw === 180);
   const spoiled = visit(5, (S, t) => ({ plant: t > -0.05 && !(S.lip.progress > 0.8), up: (t > 0.25 && t < 0.3) || S.lip.inGreen }));
   meaning('up before the green spoils the Death Drop', spoiled.end.trick === 'invert');
   const both = visit(5, (S, t) => ({ grind: t > -0.1 && t < 0.03, plant: t > -0.05 && t < 0.03 }));
@@ -803,12 +802,115 @@ const spot = (target, axis) => S => {
   check('contract: TRICKS with name, family and points', need.every(id => TRICKS[id] && TRICKS[id].name && TRICKS[id].points > 0 && ['grind', 'slide', 'stall', 'plant', 'grab', 'spin', 'flip'].includes(TRICKS[id].family)));
 }
 
-// 11 contract
+// 11 turning
+{
+  const T = Sim.TUNING;
+  // An air of `h` m. keys(a, left): real seconds since the takeoff (negative on the way up) and until the touchdown.
+  const air = (h, keys, o) => {
+    o = Object.assign({ from: S_LIP - 0.1 }, o);
+    const sim = Sim.create({ mode: 'frei', assist: o.assist }), S = sim.state, p0 = Sim.rampPoint(o.from), ev = [], log = [];
+    sim._place(o.from, Math.sqrt(2 * G * (h + H - p0.y - p0.ny * 0.95)), 1);
+    let end = null;
+    for (let i = 0; i < 700 && (end === null || S.time - end < 0.5); i++) {
+      const up = S.mode === 'air', a = up ? S.airTime / PACE : -toLip(S), left = up ? airLeft(S) : 9;
+      sim.step(DT, end === null ? keys(a, left) : {});
+      for (const e of sim.drainEvents()) { ev.push(e); if (e.type === 'land' || e.type === 'bail') end = S.time; }
+      if (S.mode === 'air') log.push(Object.assign({ yaw: S.yaw, rate: S.yawRate, pitch: S.pitch, flips: S.flipTarget }, S.spin));
+    }
+    const e = ev.find(q => q.type === 'land' || q.type === 'bail');
+    return { S, ev, log, e, yaw: e.rotation ? e.rotation.yaw : e.reason, flips: e.rotation && e.rotation.flips, n: t => ev.filter(q => q.type === t).length };
+  };
+  const tk = (a, left) => a > 0.04 && left > 0.2, no = () => false;
+  const row = (h, tuck) => air(h, (a, left) => ({ left: a >= 0.05, crouch: tuck(a, left) })).yaw;
+  const reach = [[0.2, no, 180], [1.7, no, 360], [3.5, no, 540], [1, tk, 360], [1.7, tk, 540], [2.5, tk, 720], [3.5, tk, 900]];
+  check('spin: reachable from a hold 0.05 s after the takeoff', reach.every(([h, f, want]) => row(h, f) === want), reach.map(([h, f]) => `${h} m ${f === tk ? 'tucked' : 'open'} ${row(h, f)}`).join(', '));
+
+  // any press, any length, any tuck: clean landing, nothing happens afterwards
+  let n = 0, bad = 0, afterwards = 0;
+  const shapes = [no, tk, (a, left) => a > 0.1 && a < 0.35, (a, left) => left < 0.6 && left > 0.3];
+  for (let h = 0.2; h < 4.9; h += 0.51) for (const tuck of shapes) for (const len of [0.05, 0.3, 9]) for (let at = -0.3; at < 2 * Math.sqrt(2 * h / G) / PACE; at += 0.09) {
+    const key = n % 2 ? 'left' : 'right', q = air(h, (a, left) => ({ [key]: a >= at && a < at + len, crouch: a > 0 && tuck(a, left) }), at < 0 ? { from: S_VERT - 1.2 } : {});
+    n++; if (q.e.type === 'bail' || q.e.quality !== 'clean') bad++;
+    if (q.ev.slice(q.ev.indexOf(q.e)).some(e => e.type === 'pivot')) afterwards++;
+  }
+  check('spin: with assist no press bails, slips or turns after the landing', !bad && !afterwards, `${n} airs, ${bad} not clean, ${afterwards} late turns`);
+
+  const taps = k => air(4.5, a => ({ left: a > 0.1 && a < 0.1 + k * 0.1 && (a * 10) % 1 < 0.5 }));
+  const early = air(3, a => ({ left: a > 0.1 && a < 0.2 })), rush = air(3, a => ({ left: a < 0 }), { from: S_VERT - 1.2 });
+  check('spin: one 180 per tap', [1, 2, 3].every(k => taps(k).yaw === k * 180), [1, 2, 3].map(k => taps(k).yaw).join(' '));
+  check('spin: an arrow held over the lip starts at full rate, one in the air spins up in 0.06 s', Math.abs(rush.log[1].rate - T.SPIN_OPEN) < 0.01 && early.log.find(q => q.rate > 0.95 * T.SPIN_OPEN) &&
+    early.log.findIndex(q => q.rate > 0.95 * T.SPIN_OPEN) - early.log.findIndex(q => q.rate > 0) <= 0.07 / DT);
+  const last = air(2, (a, left) => ({ left: left < 0.15 })), lateLog = last.log[last.log.length - 1];
+  check('spin: a press without time is refused', last.yaw === 0 && last.n('spinLate') === 1 && lateLog.late && lateLog.target === 0 && last.e.quality === 'clean');
+  const st = air(3, (a, left) => ({ left: a > 0.05 && a < 0.6 })), goals = st.ev.filter(e => e.type === 'spinGoal').map(e => e.target);
+  check('spin: state and events', goals.join() === '180,360' && st.log.every((q, i) => !i || q.done >= st.log[i - 1].done) && st.log.some(q => q.dir === 1 && q.target === 180 && !q.aligned) && st.log[st.log.length - 1].done === 360 &&
+    st.log[st.log.length - 1].dir === 0 && st.log[st.log.length - 1].aligned && st.ev.filter(e => e.type === 'trick').map(e => e.id).join() === 'spin180,spin360' && st.S.spin.target === 0, goals.join(' → '));
+  const turnBack = air(4, a => ({ left: a > 0.05 && a < 0.1, right: a > 0.15 && a < 0.2 })), other = air(4, a => ({ left: a > 0.05 && a < 0.1, right: a > 0.7 && a < 0.75 }));
+  check('spin: against a running spin nothing is added, afterwards it turns back', turnBack.yaw === 180 && other.yaw === 0 && other.log.some(q => q.dir === -1 && q.target === 180));
+
+  // flips
+  const flip = (h, keys, o) => air(h, keys, o);
+  const one = flip(3, a => ({ up: a > 0.1 && a < 0.15 })), two = flip(3.5, (a, left) => ({ up: a > 0.02, crouch: tk(a, left) })), open = flip(3.5, a => ({ up: a > 0.02 }));
+  const low = flip(1.2, a => ({ up: a > 0.1 })), tooLate = flip(3, (a, left) => ({ down: left < 0.4 }));
+  check('flip: a press in the air is one flip, held and tucked two', one.flips === 1 && two.flips === 2 && open.flips === 1 && [one, two, open].every(q => q.e.quality === 'clean') && one.log.some(q => q.flips === 1) && two.log.some(q => q.flips === 2));
+  check('flip: too low or too late is blocked once', [low, tooLate].every(q => q.flips === 0 && q.n('flipBlocked') === 1 && q.e.quality === 'clean') && !low.ev.find(e => e.type === 'flipBlocked').late && tooLate.ev.find(e => e.type === 'flipBlocked').late);
+  const both = air(3.5, (a, left) => ({ left: a > 0.05, down: a > 0.1, crouch: tk(a, left) }));
+  check('flip: spins along', both.flips >= 1 && both.yaw >= 360 && both.e.quality === 'clean', `${both.flips} flips, ${both.yaw}°`);
+
+  // pure physics: momentum
+  const short = air(3, a => ({ left: a > 0.1 && a < 0.16 }), { assist: false }), tuckT = air(3, a => ({ left: a > 0.1 && a < 0.16, crouch: a > 0.4 && a < 0.7 }), { assist: false });
+  const calm = short.log.slice(-60), rates = tuckT.log.map(q => q.rate);
+  check('pure: a press adds momentum, it coasts, a tuck turns faster', calm.every(q => Math.abs(q.rate - calm[0].rate) < 1e-9) && calm[0].rate > 0.5 && Math.abs(Math.max(...rates) / calm[0].rate - 1 / (1 - T.TUCK_YAW)) < 0.02 && !short.n('spinGoal'));
+
+  // random presses in the air: the ramp stays calm
+  let seed = 5, ghosts = 0, presses = 0, airs = 0, bails = 0;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 3; i++) {
+    let key = '', until = 0, next = 0, ground = -9, was = {};
+    const r = run((S, t) => {
+      if (t >= next) { key = rnd() < 0.5 ? 'left' : 'right'; until = t + 0.05 + rnd() * 0.5; next = until + rnd() * 0.5; }
+      const o = { crouch: S.mode === 'ground' && Math.abs(S.s) < FLAT + 1.5 && S.s * S.u > 0 || Math.abs(S.s) < FLAT };
+      if (S.mode === 'air' && t < until) { o[key] = true; if (!was[key]) presses++; }
+      if (i === 2 && S.mode === 'ground' && t < until && t > until - 0.1) { o[key] = true; if (!was[key]) ground = S.time; } // one run with presses on the ramp, too
+      if (S.pivot.active && S.pivot.t < 0.05 && S.time - ground > 0.02) ghosts++;
+      was = o;
+      return o;
+    }, 40, { assist: true });
+    airs += r.airs.length; bails += r.events.filter(e => e.type === 'bail').length;
+  }
+  check('hop: no turn on the ramp without a press on the ramp', !ghosts && !bails && presses > 30, `${presses} presses in ${airs} airs`);
+
+  // farms: Space held all the time, or one timed pump per crossing, and arrows without a tuck
+  const farm = (pump, f) => { let k = -1, was = ''; return run((S, t) => {
+    if (S.mode === 'ground' && was !== 'ground') k++;
+    was = S.mode;
+    const q = (Math.abs(S.s) - FLAT) / (S_VERT - FLAT);
+    const o = { crouch: !pump || (S.mode === 'ground' && (q <= 0 || (S.s * S.u > 0 && S.cue.release !== null && q < S.cue.release))) };
+    return Object.assign(o, S.mode === 'air' ? f(k, t, S) : {});
+  }, 100, { mode: 'ruhm', assist: true }).S; };
+  const p = (t, i) => Math.floor(t * 9) % 4 === i;
+  const tap = farm(false, (k, t, S) => ({ left: S.airTime < 0.2 })), alternate = farm(true, (k, t, S) => ({ left: k % 2 === 1 || S.airTime < 0.2 }));
+  check('score: a lone 180 pays in full, alternating taps and holds on a timed pump earns gold', tap.score >= 30000 && tap.score < farm(false, () => ({ left: true })).score && alternate.result.medal === 'gold', `${tap.score}, ${alternate.score}`);
+  const wild = [];
+  for (let i = 1; i <= 8; i++) {
+    let x = i * 7919, key = null, until = 0, next = 0;
+    const r = () => (x = (x * 16807) % 2147483647) / 2147483647, keys = ['left', 'right'];
+    wild.push(farm(true, (k, t) => { if (t >= next) { key = keys[Math.floor(r() * keys.length)]; until = t + 0.06 + r() * 0.5; next = until + 0.2 + r() * 1.2; } return t < until ? { [key]: true } : {}; }));
+  }
+  check('score: random Left / Right on a timed pump stays below gold', wild.every(S => S.result.medal !== 'gold' && !S.result.bails), 'best ' + Math.max(...wild.map(S => S.score)));
+  const farms = {
+    'hold': farm(false, () => ({ left: true })), 'timed pump, hold': farm(true, () => ({ left: true })), 'hold + grab': farm(true, (k, t, S) => ({ left: true, grab: airLeft(S) > 0.08 })),
+    'spin / flip': farm(false, k => k % 2 ? { left: true } : { up: true }), 'spin / spin + flip': farm(false, k => ({ left: true, up: k % 2 === 1 })), 'mash arrows': farm(false, (k, t) => ({ left: p(t, 0), up: p(t, 1), right: p(t, 2), down: p(t, 3) }))
+  };
+  check('score: arrows without a tuck stay below gold', Object.values(farms).every(S => S.score < 97000 && S.result.medal !== 'gold' && !S.result.bails), Object.entries(farms).map(([k, S]) => k + ' ' + S.score).join(', '));
+}
+
+// 12 contract
 {
   const S = Sim.create({}).state;
   const keys = ('time phase mode wall s u z vz pos n fwd com vel leg lean load speed fakie airTime airHeight apex yaw pitch yawRate ' +
     'pitchRate tuck grab grabTime grind bail pumpWindow pumpGain score pending mult line maxHeight bestHeight timeLeft lives hype ' +
-    'tricks lastAir coach result pace pivot cue lip').split(' ');
+    'tricks lastAir coach result pace pivot cue lip spin flipTarget').split(' ');
   const missing = keys.concat('grabTrick').filter(k => S[k] === undefined);
   const flip = launch(2, 'up', spot(Math.PI * 2, 'pitch')), L = flip.end, A = flip.S.lastAir;
   check('contract: land event and lastAir', L.clean === true && L.rotation.yaw === 0 && L.rotation.flips === 1 && L.grab === false &&

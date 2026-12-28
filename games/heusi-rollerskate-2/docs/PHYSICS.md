@@ -73,7 +73,7 @@ Reaching the lip restarts the count.
 
 ## Flow assist
 
-`opts.assist` is the settings switch, on by default, and applies from the next run. Flow assist is help on top of the physics: it adds speed and forgives timing. Switched off, the game is the pure simulation described in the other sections, with no help at the lip, in the air or on landing. Pace, 180s, the flip gate, the coping tricks and the arrow rules are the same in both; only the windows on the coping are wider with assist.
+`opts.assist` is the settings switch, on by default, and applies from the next run. Flow assist is help on top of the physics: it adds speed and forgives timing. Switched off, the game is the pure simulation described in the other sections, with no help at the lip, in the air or on landing. Pace, ground 180s, the flip gate, the coping tricks and the arrow rules are the same in both; only the windows on the coping are wider with assist.
 
 | Help | Constant | Effect |
 | --- | --- | --- |
@@ -92,13 +92,7 @@ Reaching the lip restarts the count.
 
 Crouching again in a rising curve, for the pop, does not cost the pump: a release that lasted `STROKE_MIN` (0.18 s real) is paid and rated as if the stroke had been completed.
 
-Rotation help:
-
-- Every throw is trimmed at takeoff so that an open rider meets a half turn (spin, at least 180) or a full turn (flip). A spin throw counts from 20% strength and 0.15 m of air, a flip throw from 20%.
-- Opening from a tuck trims the rest of the rotation again, by at most 25%.
-- Crouch held at the lip commits to a tucked flip and keeps the full throw, unless the key is still held from an automatic stroke.
-- A direction key held since the throw does not turn the rider further in the air.
-- At landing `ASSIST` (12°) is forgiven: clean up to 30°, survived up to 52°.
+Rotation is steered by a goal instead of momentum, see [Turning with Flow assist](#turning-with-flow-assist). At landing `ASSIST` (12°) is forgiven: clean up to 30°, survived up to 52°.
 
 | Riding style | Settles near |
 | --- | --- |
@@ -127,14 +121,14 @@ Up / Down lean the rider and accelerate `vz` by at most `CARVE` (8 m/s²), limit
 
 `state.pivot` holds `active`, `t` (0 to 1), `dir` (−1 for Left, 1 for Right) and `kind`. The simulation turns `fwd` over `HOP_T` (0.3 s real) and swaps the facing at the end, with a `pivot` event. Speed, direction of travel, pumping and points do not change.
 
-A fresh Left / Right press is a request for one 180. It is never dropped on the ground and holding the key adds no second one:
+A fresh Left / Right press on the ramp turns the rider right then or not at all. Holding the key adds no second turn, and nothing is kept from the air or from high on the wall.
 
-- `hop`: starts at once with the skates below `HOP_Y` (2.2 m). A press made higher up waits until the rider is below it. A press during a running 180 waits for its end.
-- `kickturn`: a rider rising forwards without the speed for the lip turns at the turning point and rolls down forwards. A tap on the wall is enough. A rider rising backwards rolls down forwards anyway, which answers the press.
-- In the air a press is kept for after the landing when no spin is running, or in the last `AIR_QUEUE` (0.15 s real) before touchdown. Otherwise it corrects the spin.
-- A press that throws a spin at the lip is used up by the spin. A press on the rising wall within `FLIP_WINDOW` (0.3 s real) of the lip, with the speed to get there, waits for the throw instead of starting a hop.
+- Anywhere on the ramp the press starts a `hop`.
+- Close to the turning point below the lip (less than half of `HOP_T` away) it is a `kickturn`, and the rider rolls down forwards. A rider rising backwards rolls down forwards there anyway, so that press is dropped.
+- On the way up, within `LIP_WINDOW` (0.3 s real) of the lip and with the speed to leave it, the press belongs to the air.
+- While a 180 is running, a press is dropped. Nothing is buffered.
 
-There is no 180 on the coping or in a bail, and both drop a waiting request. At a takeoff a running 180 completes at once and the pose follows.
+There is no 180 on the coping or in a bail. At a takeoff a running 180 completes at once and the pose follows.
 
 ## Arrow keys
 
@@ -147,11 +141,10 @@ There is no 180 on the coping or in a bail, and both drop a waiting request. At 
 | Invert | none | Up: Death Drop |
 | Grind or Plant held, not on the coping | none | carving only |
 | Grab held | as without | Liu Kang / Method in the air, never a flip |
-| Within 0.25 s real (`HOP_THROW`) after a hop off a grind | throws a 180 | none |
-| In the air | corrects a spin, or a 180 after the landing | none |
-| On the ramp | 180, or a spin throw close to the lip | carving, or a flip throw close to the lip |
+| In the air, also after a hop off a grind | a half turn | a flip |
+| On the ramp | 180, or a spin within 0.3 s real of the lip | carving, or a flip within 0.3 s real of the lip |
 
-A key that is held longer than `FLIP_WINDOW` before the lip throws nothing; it has to be pressed again. Held Up / Down carve at any time.
+Held Left / Right keep adding half turns in the air and start a spin at the lip, however long they were held. Held Up / Down only carve once they are older than `LIP_WINDOW` at the lip. An arrow that was pressed on the coping, or held through a grind or plant key, has to be pressed again.
 
 ## Lip and pop
 
@@ -170,16 +163,44 @@ With Flow assist a crouch released in the last `TIMED` (0.12 s real) before the 
 
 Height is ballistic: `H + v0 · t − g · t² / 2`. The rider lands on the wall they left, and `vz` carries through the air.
 
-Rotation is thrown on the ramp, and 0.18 s of input (`THROW_FULL`) gives a full throw. For a spin the last 0.25 s of Left / Right before the lip (`THROW_BUF`, 30 ticks) are summed, from a press that began within the last `FLIP_WINDOW` (0.3 s real). A flip needs a fresh Up / Down press within the last `FLIP_WINDOW` (0.3 s real) before the lip and counts from that press; a key held for carving since before the window never flips. Up and Down together, or both pressed within the window, throw nothing. That sets the angular momentum, which stays constant apart from a small air torque.
+Up and Down together, or both pressed within `LIP_WINDOW` before the lip, throw nothing. A flip needs a predicted apex of at least `FLIP_MIN_APEX` (1.5 m) and enough time. A press that has neither raises `flipBlocked { need, late }` once; `late` tells that only the time was missing.
 
-| Axis | Open rate at full throw | Inertia removed by a full tuck | Fastest rate |
-| --- | --- | --- | --- |
-| Spin | `YAW_OPEN` 0.75 turns/s | `TUCK_YAW` 0.55 | 1.67 turns/s |
-| Flip | `FLIP_OPEN` 0.7 turns/s | `TUCK_FLIP` 0.65 | 2 turns/s |
+A full tuck or opening takes `TUCK_TIME` (0.15 s).
 
-Tucking divides the rate by the remaining inertia. A full tuck or opening takes `TUCK_TIME` (0.15 s). Left / Right in the air add `AIR_TORQUE` (1.2 rad/s²) on the spin axis only, enough for a correction and not for a trick.
+### Turning with Flow assist
 
-A flip throw needs a predicted apex of at least `FLIP_MIN_APEX` (1.5 m). Below that it is ignored, and the fresh press raises `flipBlocked { need }` after the takeoff.
+The rider commits to whole half turns or whole flips and always finishes them:
+
+- Tap Left or Right: one 180. Every further tap adds one.
+- Hold: another half turn follows as long as it fits. Let go and the current one is the last.
+- Tap Up or Down: one flip. Held and tucked: a second one.
+- The other direction adds nothing while the rider spins. Once the spin has settled it turns back.
+
+| Rate | Open | Tucked |
+| --- | --- | --- |
+| Spin, `SPIN_OPEN` 6.5 rad/s, `SPIN_TUCK` 0.41 | 6.5 rad/s (8.5 per real second) | 11 rad/s (14.3 per real second) |
+| Flip, `FLIP_OPEN` 0.7 turns/s, `TUCK_FLIP` 0.65 | 0.7 turns/s | 2 turns/s |
+
+`SPIN_UP` (80 rad/s²) brings a spin up to speed in 0.06 s real and slows it down at the goal. A key pressed within `LIP_WINDOW` before the lip, or held over it, starts at the full open rate.
+
+A turn starts only if it fits the air time that is left at 15% above the current rate (`CATCH_UP`), with `SETTLE` (0.14 s) to spare. The first 180 may run 50% faster (`CATCH_UP_180`), the first flip at up to `FLIP_CATCH_UP` (8 rad/s), and the first turn may still miss `SPIN_SHORT` (0.35 rad). A press that does not fit raises `spinLate`. A turn once begun arrives in time: when the rider opens too early it runs faster than the open rate.
+
+Reachable with the key held from 0.05 s real after the takeoff, tucked until 0.2 s real before the touchdown:
+
+| Spin | Open from | Tucked from |
+| --- | --- | --- |
+| 180 | 0.2 m | 0.2 m |
+| 360 | 1.7 m | 1 m |
+| 540 | 3.5 m | 1.7 m |
+| 720 | not reached | 2.5 m |
+| 900 | not reached | 3.5 m |
+| 1080 | not reached | 4.8 m |
+
+`state.spin` holds `dir`, `target` and `done` in degrees since the current direction began, `aligned` (a landing now would be clean) and `late` (a press was refused in the last 0.5 s real). `state.flipTarget` counts the flips the rider is committed to. `spinGoal { target }` marks each added half turn.
+
+### Turning without Flow assist
+
+An arrow adds angular momentum while it is held: `THROW_FULL` (0.18 s) for a full throw of `YAW_OPEN` (0.75 turns/s) or `FLIP_OPEN` (0.7 turns/s), which is also the limit. The last 0.25 s before the lip (`THROW_BUF`) count for a spin. Released, the rider keeps turning; the opposite arrow takes momentum away. Tucking divides the rate by the remaining inertia (`TUCK_YAW` 0.55, `TUCK_FLIP` 0.65 removed). Nothing settles by itself. `spin.target` is the half turn in progress.
 
 ## Landing
 
@@ -308,15 +329,19 @@ Flow assist on:
 | One timed pump | 2.6 to 3.2 m, silver |
 | Timed on both curves | 3.5 to 4.2 m |
 | No input, hammering, held, 120 ms early, 60 ms early, one timed pump, both curves, pop and absorb | each settles higher and scores more than the one before |
-| Mashing every key; held key with spins and flips | below 100,000 points |
+| Mashing arrows, holding one, or alternating spin and flip with the crouch key held | below 100,000 points |
+| Holding one arrow, with or without a grab, one timed pump per crossing | below 100,000 points |
+| Random Left / Right, one timed pump per crossing | no gold |
+| Taps and holds in turn, one timed pump per crossing | gold |
 | Two pumps, pop, absorb | 3.8 to 4.5 m, silver and `goldBlocked`; gold with spins |
 | 160 mixes of pump, pop and absorb timing | nobody above 5 m |
 | Hammering the crouch key | stays below the held key |
 | Timed pop and absorb | pay; a mistimed pop costs at most 10 cm, a mistimed absorb nothing |
 | Pop after a perfekt pump | the pump stays `perfekt` |
 | Release inside `cue.zone` / past it | `perfekt` / not `perfekt` |
-| Spin throw, 0.2 to 1.9 m | lands clean, at least a 180 |
-| Open flip throw, 0.3 to 3.8 m | never bails |
+| Any press from 0.3 s real before the lip to the touchdown, 0.2 to 4.8 m, open or tucked | lands clean, no turn on the ramp afterwards |
+| Spin heights | as in [Turning with Flow assist](#turning-with-flow-assist) |
+| Random presses in the air, three runs of 40 s | no 180 on the ramp without a press on the ramp |
 
 Both:
 
@@ -324,12 +349,12 @@ Both:
 | --- | --- |
 | Pace | a ride shrinks by `PACE`, the clock does not |
 | 180 hop | one per press, toggles `fakie`, speed within 1% |
-| One press after, just before or during a fakie air, tapped or held | exactly one turn, forwards within 0.35 s real of being below `HOP_Y` |
+| A press after a fakie landing, from the lip down | turns at once, forwards after `HOP_T` |
 | Kickturn, key held or tapped for 100 ms | rolls down forwards |
 | Flip throw below / above the gate | one `flipBlocked` / flips |
 | Up / Down held for carving through the lip | no flip, no `flipBlocked` |
-| 2 m air | a tucked 540 and a tucked Backflip land clean; open spin gives at most 360° |
-| 1.7 m air | an open Backflip bails without assist, or with crouch held at the lip |
+| 2 m air | a tucked 540 and a tucked Backflip land clean; an open spin gives at most 360°, a tap with assist 180 |
+| 1.7 m air | an open Backflip bails without assist only |
 | Coping tricks from below, 0.6 to 9.5 m/s (plants 3 and 7.5) | all reachable |
 | Grind and Toe Stop Stall out of an air | reachable, a plant is not |
 | Early, green, overheld grind | returns 80%, 94%, 80% with assist and 70% without |

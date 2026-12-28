@@ -16,6 +16,8 @@
   // Help and settings describe the current controls
   $('howBtn').click();
   allPass.helpMentions180 = visible($('help')) && $('helpTurn').textContent.includes('180') && /180/.test($('footerHint').textContent);
+  allPass.helpMedals = Object.values(RS2.Sim.MEDALS).every((v) => $('helpMedals').textContent.includes(v.toLocaleString('en-US')));
+  allPass.helpSpin = /in the air for a 180/.test($('helpAir').parentElement.textContent);
   $('closeHelp').click();
   allPass.helpCoping = /grind/i.test($('helpCoping').parentElement.textContent) && /plant/i.test($('helpCoping').parentElement.textContent);
   allPass.plantButton = visible($('pads')) || Boolean(document.querySelector('#pads [data-in=plant]'));
@@ -24,7 +26,7 @@
     && $('bookCount').textContent === document.querySelectorAll('#bookList li.done').length + ' / ' + Object.keys(RS2.Sim.TRICKS).length;
   $('closeBook').click();
   allPass.flowAssistLabel = document.querySelector('label[for=assistMode]').textContent.includes('Flow assist');
-  allPass.touch180Label = [...document.querySelectorAll('#pads [data-in=left], #pads [data-in=right]')].every((b) => b.textContent.includes('180 / SPIN'));
+  allPass.touch180Label = [...document.querySelectorAll('#pads [data-in=left], #pads [data-in=right]')].every((b) => b.textContent.includes('180'));
 
   // Start a score run through the hook
   allPass.starts = g.start('ruhm') === true;
@@ -88,14 +90,31 @@
   key('keydown', 'Space'); key('keyup', 'Space'); // shorter than a frame
   allPass.shortTapDropsIn = await until(() => g.state().phase === 'run', 1000);
   if ('cue' in g.state()) {
-    allPass.noInputAir = await until(() => g.state().mode === 'air' && g.state().airHeight > 0.2, 15000);
+    allPass.noInputAir = await until(() => g.state().mode === 'air' && g.state().apex > 0.2, 15000);
+    if ('spin' in g.state()) { // the key goes down in the air and stays down past the landing
+      const drain = g.sim.drainEvents, seen = [];
+      g.sim.drainEvents = () => { const list = drain(); seen.push(...list); return list; };
+      allPass.airPadLabel = await until(() => $('padLeft').textContent === 'SPIN', 500);
+      key('keydown', 'ArrowLeft');
+      allPass.spinReadout = await until(() => visible($('spinOut')) && /°/.test($('spinTurn').textContent), 500);
+      await until(() => g.state().mode !== 'air', 5000);
+      const land = seen.find((e) => e.type === 'land' || e.type === 'bail');
+      allPass.airSpinLands = Boolean(land && land.type === 'land' && land.rotation.yaw >= 180);
+      await sleep(700);
+      allPass.noStoredTurn = !seen.some((e) => e.type === 'pivot') && !g.state().pivot.active;
+      key('keyup', 'ArrowLeft');
+      g.dispatch({ type: 'flipBlocked', need: 1.5, late: true }); // a refusal right at the touchdown stays readable
+      await sleep(400);
+      allPass.lateOnGround = g.state().mode === 'ground' && visible($('spinLate')) && !/FLIPS NEED/.test($('tags').textContent);
+      g.sim.drainEvents = drain;
+    }
     allPass.cueStripShown = await until(() => visible($('cueStrip')), 8000);
   }
   if ('pivot' in g.state()) {
     await until(() => g.state().mode === 'ground' && Math.abs(g.state().s) < 2, 8000);
     const before = g.state().fakie;
     key('keydown', 'ArrowLeft'); key('keyup', 'ArrowLeft');
-    allPass.tapTurns = await until(() => g.state().fakie !== before, 1000);
+    allPass.tapTurns = await until(() => g.state().fakie !== before, 500);
     allPass.fakieBadge = await until(() => g.state().fakie && visible($('gFakie')), 8000);
   }
   // Every key reaches the sim as its own flag
