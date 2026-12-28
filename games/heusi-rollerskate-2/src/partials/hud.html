@@ -1,0 +1,32 @@
+<div id="ghud" hidden>
+  <div id="scoreBox" class="badge"><small>SCORE</small><strong id="gScore">0</strong><span id="gPending"></span></div>
+  <div id="gMult" class="badge" aria-label="Multiplier">x1</div>
+  <div id="gFakie" class="badge" hidden><span>FAKIE</span><small>← → turns you</small></div>
+  <div id="hypeBar" class="badge" role="meter" aria-label="Flow" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="hypeFill"></i><span>FLOW</span></div>
+  <div id="lineCard" class="badge" role="group" aria-label="Line card"><small id="lcTier">LINE CARD · ROOKIE</small><ul id="lcGoals" class="goals"></ul></div>
+  <div id="lcPop" role="status" hidden></div>
+  <div id="chase" class="badge" hidden></div>
+  <div id="timerBox" class="badge"><strong id="gTimer">90</strong><small id="gTimerLabel">SECONDS</small></div>
+  <div id="heightMeter" aria-hidden="true"><div class="hm-track"><i id="hmFill"></i><b id="hmMax" class="hm-mark" hidden><span>MAX</span></b><b id="hmBest" class="hm-mark" hidden><span>♛</span></b></div><strong id="hmNow">0.0 m</strong></div>
+  <div id="trickStrip" aria-live="polite"></div>
+  <div id="pumpChips" aria-hidden="true"></div>
+  <div id="legs" class="badge" aria-hidden="true">
+    <svg viewBox="0 0 44 60"><path id="legPath" d=""/><use href="#legPath"/><circle id="hipDot" r="6"/><path class="boot" d="M12 44h12l9 5v3H12z"/><circle class="wheel" cx="16" cy="55" r="3.5"/><circle class="wheel" cx="29" cy="55" r="3.5"/></svg>
+    <div class="legs-main"><div id="legsBand">GET LOW</div><div id="cueStrip" hidden><i id="cueZone"></i><u id="cueBest"></u><b id="cueRider"></b></div><div class="load"><i id="loadFill"></i><b></b></div><div class="legs-foot"><span>LEG LOAD<em id="loadHint" hidden>g-force on your legs</em></span><span id="loadNum">1.0 g</span></div></div>
+  </div>
+  <div id="lipMeter" hidden aria-hidden="true">
+    <strong><b id="lipName"></b></strong>
+    <svg viewBox="0 0 100 100"><circle class="lip-edge" cx="50" cy="50" r="38"/><circle class="lip-track" cx="50" cy="50" r="38" pathLength="100"/><circle id="lipGreen" cx="50" cy="50" r="38" pathLength="100"/><circle id="lipFill" cx="50" cy="50" r="38" pathLength="100"/><path id="lipHead" d="M76 50h24"/></svg>
+    <small id="lipHint"></small>
+  </div>
+  <div id="needles" hidden aria-hidden="true">
+    <div id="spinRing" class="ring" hidden><svg viewBox="0 0 120 120"><circle class="ring-edge" cx="60" cy="60" r="43"/><circle class="ring-track" cx="60" cy="60" r="43"/><circle class="ring-ok" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-good" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-face" cx="60" cy="60" r="31"/><circle id="spinAt" class="ring-at" cx="60" cy="17" r="6"/><path id="spinNeedle" class="ring-needle" d="M60 34V2"/></svg><b id="spinCount"></b></div>
+    <div id="flipRing" class="ring" hidden><svg viewBox="0 0 120 120"><circle class="ring-edge" cx="60" cy="60" r="43"/><circle class="ring-track" cx="60" cy="60" r="43"/><circle class="ring-ok" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-good" cx="60" cy="60" r="43" pathLength="360"/><circle class="ring-face" cx="60" cy="60" r="31"/><circle id="flipAt" class="ring-at" cx="60" cy="17" r="6"/><path id="flipNeedle" class="ring-needle" d="M60 34V2"/></svg><b id="flipCount"></b></div>
+  </div>
+  <div id="lipLine" hidden role="status"><span id="lipNames"></span><strong id="lipPoints"></strong><em id="lipExit"></em></div>
+  <div id="coachBubble" hidden aria-live="polite"><kbd id="coachKey"></kbd><span id="coachText"></span></div>
+  <div id="readyPrompt" hidden><bdi id="readyName"></bdi><kbd id="readyKey">␣</kbd><span id="readyText">SPACE: DROP IN</span></div>
+  <div id="countdown" aria-hidden="true"></div>
+  <div id="tags" aria-hidden="true"></div>
+  <div id="words" aria-hidden="true"></div>
+</div>

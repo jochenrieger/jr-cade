@@ -1,0 +1,62 @@
+<section id="help" class="modal-wrap" role="dialog" aria-modal="true" hidden aria-label="Controls and tricks">
+  <div class="modal controls-v2">
+    <div class="help-toolbar"><button id="closeHelpTop" class="help-close" aria-label="Close help" title="Close help"><svg class="link-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+    <p class="controls-eyebrow">YOUR LEGS. YOUR HEIGHT.</p>
+    <h2>Hold to turn. Let go to stop.</h2>
+    <p class="touch-help">On your phone: PUMP is the space bar, LEGS is A, GRAB is S, PLANT is D, GRIND is F. There is no touch brake.</p>
+    <div class="controls-columns">
+      <section class="controls-card" aria-labelledby="helpKeys">
+        <h3 id="helpKeys">Letters pick the body part, arrows the version</h3>
+        <dl class="controls-keys">
+          <dt><kbd>SPACE</kbd></dt><dd><strong>Hold: crouch, release: push.</strong> In the air: tuck, turn faster.</dd>
+          <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd><strong>Ramp: 180. Air: spin.</strong></dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd><strong>Ramp: carve. Air: flip</strong>, from <span id="helpFlip">1.5 m</span>.</dd>
+          <dt></dt><dd id="helpNeedle"><strong>Hold to turn, let go to stop. Needle in green = clean.</strong></dd>
+          <dt><kbd>A</kbd></dt><dd><strong>Legs</strong> in the air, slide on the coping.</dd>
+          <dt><kbd>S</kbd></dt><dd><strong>Grab.</strong></dd>
+          <dt><kbd>D</kbd></dt><dd><strong>Hand</strong> on the coping.</dd>
+          <dt><kbd>F</kbd></dt><dd><strong>Grind.</strong> Tap: stall.</dd>
+        </dl>
+        <p class="controls-tip"><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> + arrows = another version. Let go of <kbd>A</kbd> and <kbd>S</kbd> before you land.</p>
+      </section>
+      <section class="controls-card" aria-labelledby="helpCoping">
+        <h3 id="helpCoping">On the coping</h3>
+        <dl class="controls-keys">
+          <dt><kbd>F</kbd></dt><dd><strong>Hold at the top to grind.</strong> <kbd>↑</kbd> Axle, again 5-0, <kbd>↓</kbd> Soul. Tap: Rock to Fakie, or Toe Stop Stall out of an air.</dd>
+          <dt><kbd>A</kbd></dt><dd><strong>Hold at the top to slide.</strong> <kbd>→</kbd> Backside, <kbd>↑</kbd> Backslide, <kbd>↓</kbd> Fastslide. Tap: Frontside Stall.</dd>
+          <dt><kbd>D</kbd></dt><dd><strong>Tap for a Handplant, hold for an Invert.</strong> <kbd>↑</kbd> in green: Death Drop.</dd>
+        </dl>
+        <p class="controls-tip">Let go in green. <kbd>SPACE</kbd> hops off a grind or slide, twice per visit.</p>
+      </section>
+      <section class="controls-card" aria-labelledby="helpTiming">
+        <h3 id="helpTiming">Timing boosts</h3>
+        <dl class="controls-keys">
+          <dt>Pump</dt><dd><strong>Release on the lime zone.</strong></dd>
+          <dt>Pop</dt><dd><strong>Release right before the lip</strong> for extra height.</dd>
+          <dt>Landing</dt><dd><strong>Press right before touchdown</strong> to soak it up.</dd>
+        </dl>
+        <p class="controls-tip">All three perfect in one crossing: FULL SEND.</p>
+      </section>
+    </div>
+    <section class="controls-card controls-tasks" aria-labelledby="helpModes">
+      <h3 id="helpModes">Good to know</h3>
+      <p><kbd>SHIFT</kbd> brakes. FAKIE means you roll backwards: press <kbd>←</kbd> or <kbd>→</kbd> once. The trick book lists every trick with its keys. Landing help is in the settings.</p>
+      <p><strong>Score:</strong> twice as high pays four times as much. Clean landings raise the multiplier up to ×5, a sketchy one costs a step, a bail resets it. Repeats and airs without a trick pay half. Medals in 90 Seconds of Fame: <span id="helpMedals">Bronze, Silver, Gold</span>. Gold also needs a landed spin or flip.</p>
+      <p><strong>Modes:</strong> 90 Seconds of Fame counts your last air, a bail costs 1 second. Height Hunt ends after three bails. Free Skate never ends.</p>
+    </section>
+    <details class="controls-card" id="helpFine">
+      <summary>Fine print: timing</summary>
+      <ul>
+        <li>Spin tap: up to 250 ms from a straight stand, finishes its 180</li>
+        <li>A flip released before 90° swings back</li>
+        <li>Coping tap: up to 180 ms</li>
+        <li><kbd>A</kbd> within 280 ms of the coping is a slide, an older hold is a leg trick</li>
+        <li><kbd>←</kbd> <kbd>→</kbd> do nothing in a grind, slides live on <kbd>A</kbd></li>
+        <li>On the coping, adding <kbd>A</kbd> or <kbd>F</kbd> switches between slide and grind, releasing it returns to the held one</li>
+        <li><kbd>A</kbd> and <kbd>S</kbd> turn fresh <kbd>↑</kbd> <kbd>↓</kbd> presses into versions, a running flip continues</li>
+      </ul>
+    </details>
+    <section class="controls-camera"><p><kbd>ESC</kbd> Pause &nbsp; <kbd>⌫</kbd> Restart &nbsp; <kbd>B</kbd> Sound on / off &nbsp; <kbd>ENTER</kbd> Go</p></section>
+    <button class="primary" id="closeHelp">CLOSE HELP <svg class="start-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 8 8-8 8"/></svg></button>
+  </div>
+</section>

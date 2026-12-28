@@ -16,7 +16,7 @@ A public arcade of independent single-file HTML5 games. [README.md](README.md) c
 - Builds stay deterministic and offline: Python standard library only, no downloads, no CDN or runtime network calls. Leaderboards are optional and empty by default.
 - Simulation owns positions, velocities, score and timers. Rendering only consumes state.
 - Keep controls, help text, HUD, touch buttons, tests and the contract doc in sync in the same change.
-- Keep each game's language (the Heusenstamm Sessions are German, the Juno games English), embedded license notices, and the names and likenesses on the Heusenstamm splash screens.
+- Keep each game's language (the Heusenstamm Sessions are German except the English Heusi Rollerskate 2, the Juno games English), embedded license notices, and the names and likenesses on the Heusenstamm splash screens.
 - Privacy: this repository is public. No local paths, private hosts or server paths, credentials, or source photos of people. `tools/check.py` enforces part of this; the rest is on you.
 - Docs describe the current contract, not history. No changelogs, plans or status files; put the reason for a change in the commit message.
 
