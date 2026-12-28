@@ -63,6 +63,6 @@ In-game art direction:
 
 The three.js and font licenses are embedded in the HTML template, `src/index.html`. Keep them there.
 
-The two skaters are grown-up comic figures: jointed hands with open, fist and grab states, drawn faces, engraved hatching in their shadow band and a heavier contour than anything else on screen. The male skater is the shop host from the splash (black cap with a white skate mark, grey-flecked beard, blue tee with a skate print); the female skater has a pink helmet, a ponytail and her own ready and air poses. The crowd is one merged draw and stays smaller and more muted than the skater.
+The two skaters are grown-up comic figures with jointed hands (open, fist and grab states), engraved hatching in the shadow band of body and clothes, and a heavier contour than anything else on screen. Their heads are flat "sticker" heads: bean eyes, brows, a button nose, a simple mouth and unhatched skin. The male skater is the shop host from the splash, clean-shaven in the game (black cap with a white skate mark, short grey hair, blue tee with a skate print); the female skater has a pink helmet, a ponytail and her own ready and air poses. The crowd is one merged draw and stays smaller and more muted than the skater.
 
 The lobby cover (`assets/share/cover.jpg`) and the share card are staged by `assets/share/cover-scene.js`: evaluate it in the built game opened with `?test=1`, wait until `window.__cover` is set, and save the frame at 1488 × 837 (cover) or 1200 × 630 (share card).
