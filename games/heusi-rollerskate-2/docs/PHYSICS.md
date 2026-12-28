@@ -4,7 +4,7 @@ The implementation is `src/sim.js`. Constants in capitals are fields of its tuni
 
 ## Coordinates and integration
 
-The simulation runs in fixed physics ticks of 1/120 s with gravity 9.81 m/s². `step(dt, input)` accumulates frame time, at most 0.1 s per call, times `PACE`, and runs whole ticks. It uses no clock, no DOM and only a seeded random generator, so equal inputs give equal runs.
+The simulation runs in fixed physics ticks of 1/120 s with gravity 9.81 m/s². `step(dt, input)` accumulates frame time, at most 0.1 s per call, times `PACE`, and runs whole ticks. It uses no clock, no DOM and no random numbers, so equal inputs give equal runs.
 
 ### Pace
 
@@ -56,7 +56,11 @@ Each pass through a transition sums its speed gain from leg work. When the pass 
 - `release`: position of the best release on the curve, 0 at the entry and 1 at the exit in the direction of travel
 - `zone`: `[from, to]`, the strip that rates `perfekt`
 
-A best release on the flat just before the curve shows as 0. The cue is planned at each curve entry; on the flat it already describes the curve ahead, and in the air the falling curve after the landing. It is `null` while grinding or bailing and when less than 0.15 m/s can be gained.
+A best release on the flat just before the curve shows as 0. The cue is planned at each curve entry; on the flat it already describes the curve ahead, and in the air the falling curve after the landing. It is `null` on the coping, while bailing and when less than 0.15 m/s can be gained.
+
+### Coping hints
+
+The coach also teaches the coping, each hint three times at most: `grind` from the second time at the lip until the first grind, `arrows` in a grind until the first variant, then `plant` until the first plant.
 
 ### Timing help
 
@@ -69,7 +73,7 @@ Reaching the lip restarts the count.
 
 ## Flow assist
 
-`opts.assist` is the settings switch, on by default, and applies from the next run. Flow assist is help on top of the physics: it adds speed and forgives timing. Switched off, the game is the pure simulation described in the other sections, with no help at the lip, in the air or on landing. Pace, 180s and the flip gate are the same in both.
+`opts.assist` is the settings switch, on by default, and applies from the next run. Flow assist is help on top of the physics: it adds speed and forgives timing. Switched off, the game is the pure simulation described in the other sections, with no help at the lip, in the air or on landing. Pace, 180s, the flip gate, the coping tricks and the arrow rules are the same in both; only the windows on the coping are wider with assist.
 
 | Help | Constant | Effect |
 | --- | --- | --- |
@@ -80,7 +84,7 @@ Reaching the lip restarts the count.
 | Automatic stroke | `AUTO` 0.88 | With crouch held through a rising curve the rider extends where 88% of the best gain is left. The held key then counts again after a release or on the flat |
 | Perfekt pump | `PUMP_BOOST` | 0.35 m/s extra |
 | Weaker strokes | `GUT_SHARE`, `MAU_SHARE` | A stroke below `perfekt` earns 40% of its gain at most, falling to 10% at the lower end of `gut` and below. Judged when the legs start to push |
-| Release floor | `GOOD_AIR` 1.9 m, `AUTO_RELEASE_AIR` 1.75 m | A released stroke on a rising curve leads to at least 1.9 m of air when `gut` or better, otherwise 1.75 m, so trying never pays less than holding the key. The missing energy comes in over the upper half of the curve. After two or more crouch presses in the curve it is `HAMMER_AIR` (0.8 m). None while braking or with the grind key held |
+| Release floor | `GOOD_AIR` 1.9 m, `AUTO_RELEASE_AIR` 1.75 m | A released stroke on a rising curve leads to at least 1.9 m of air when `gut` or better, otherwise 1.75 m, so trying never pays less than holding the key. The missing energy comes in over the upper half of the curve. After two or more crouch presses in the curve it is `HAMMER_AIR` (0.8 m). None while braking |
 | Early release | `EARLY` 0.02 s real | A release on the flat earlier than this before the curve is `gut` at best |
 | Pop | `POP_GUT`, `POP_PERFEKT` | Lip speed of at least 0.4 or 0.6 m/s, see [Lip and pop](#lip-and-pop) |
 | Absorbed landing | `HARD_GUT`, `HARD_PERFEKT` | Less landing loss and 10% more points, see [Landing](#landing) |
@@ -128,16 +132,33 @@ A fresh Left / Right press is a request for one 180. It is never dropped on the 
 - `hop`: starts at once with the skates below `HOP_Y` (2.2 m). A press made higher up waits until the rider is below it. A press during a running 180 waits for its end.
 - `kickturn`: a rider rising forwards without the speed for the lip turns at the turning point and rolls down forwards. A tap on the wall is enough. A rider rising backwards rolls down forwards anyway, which answers the press.
 - In the air a press is kept for after the landing when no spin is running, or in the last `AIR_QUEUE` (0.15 s real) before touchdown. Otherwise it corrects the spin.
-- A press that throws a spin at the lip is used up by the spin.
+- A press that throws a spin at the lip is used up by the spin. A press on the rising wall within `FLIP_WINDOW` (0.3 s real) of the lip, with the speed to get there, waits for the throw instead of starting a hop.
 
-There is no 180 in a grind or a bail, and both drop a waiting request. At a takeoff a running 180 completes at once and the pose follows.
+There is no 180 on the coping or in a bail, and both drop a waiting request. At a takeoff a running 180 completes at once and the pose follows.
+
+## Arrow keys
+
+`arrow` is the one place that decides what a fresh arrow press means. Every press is used once.
+
+| Situation | Left / Right | Up / Down |
+| --- | --- | --- |
+| Grinding | slide variants | Axle Grind, 5-0 / Soul |
+| Rock to Fakie | Rock n' Roll | none |
+| Invert | none | Up: Death Drop |
+| Grind or Plant held, not on the coping | none | carving only |
+| Grab held | as without | Liu Kang / Method in the air, never a flip |
+| Within 0.25 s real (`HOP_THROW`) after a hop off a grind | throws a 180 | none |
+| In the air | corrects a spin, or a 180 after the landing | none |
+| On the ramp | 180, or a spin throw close to the lip | carving, or a flip throw close to the lip |
+
+A key that is held longer than `FLIP_WINDOW` before the lip throws nothing; it has to be pressed again. Held Up / Down carve at any time.
 
 ## Lip and pop
 
 At the lip the simulation decides in this order:
 
 1. A sliding bail turns around with half its speed.
-2. Grind held, upward speed below `GRIND_V` (2.2 m/s, with Flow assist 4 m/s) and at least 1 m/s sideways: the rider locks a grind.
+2. A waiting grind or plant press: a [coping trick](#coping-tricks) starts, at any speed.
 3. Upward speed plus pop below `MIN_AIR_V` (1.1 m/s): the rider stalls and rolls back in.
 4. Otherwise the rider takes off.
 
@@ -149,7 +170,7 @@ With Flow assist a crouch released in the last `TIMED` (0.12 s real) before the 
 
 Height is ballistic: `H + v0 · t − g · t² / 2`. The rider lands on the wall they left, and `vz` carries through the air.
 
-Rotation is thrown on the ramp, and 0.18 s of input (`THROW_FULL`) gives a full throw. For a spin the last 0.25 s of Left / Right before the lip (`THROW_BUF`, 30 ticks) are summed. A flip needs a fresh Up / Down press within the last `FLIP_WINDOW` (0.3 s real) before the lip and counts from that press; a key held for carving since before the window never flips. Up and Down together, or both pressed within the window, throw nothing. That sets the angular momentum, which stays constant apart from a small air torque.
+Rotation is thrown on the ramp, and 0.18 s of input (`THROW_FULL`) gives a full throw. For a spin the last 0.25 s of Left / Right before the lip (`THROW_BUF`, 30 ticks) are summed, from a press that began within the last `FLIP_WINDOW` (0.3 s real). A flip needs a fresh Up / Down press within the last `FLIP_WINDOW` (0.3 s real) before the lip and counts from that press; a key held for carving since before the window never flips. Up and Down together, or both pressed within the window, throw nothing. That sets the angular momentum, which stays constant apart from a small air torque.
 
 | Axis | Open rate at full throw | Inertia removed by a full tuck | Fastest rate |
 | --- | --- | --- | --- |
@@ -183,15 +204,70 @@ The rider keeps `RET_BASE` (97%) to `RET_BEST` (99.5%) of the takeoff speed, mor
 - Without rotation a tucked landing is not punished.
 - Airs above 1.5 m lose extra speed: `RET_HARD` (0.04) times the square of the metres above it, as a share of the takeoff speed. An absorbed landing takes 80% (`gut`) or 60% (`perfekt`) of that loss.
 
-## Coping Grind
+### Grabs
 
-A grind stops the ramp motion and slides along the coping with the lateral speed. Friction is `GRIND_MU` (0.05). Balance is an unstable pendulum with seeded noise; Left / Right push it back, and reaching ±1 is a bail.
+`state.grabTrick` names the grab while the key is held: `safety` by default, `cannonball` when tucked, `liukang` or `method` after a fresh Up or Down. Up or Down may come in the same tick as Grab. Each grab counts for itself from 0.2 s. The key must be released before the touchdown; the time it was held runs on through a change of pose.
 
-It ends when the player releases Grind, when lateral speed drops below 0.4 m/s, or at `RIDE_W`. The rider then drops in at 1.2 m/s, facing down the ramp, and cannot lock again for 0.4 s.
+## Coping tricks
+
+`mode` is `grind` for grinds and slides and `lip` for stalls and plants. `state.lip` describes the trick:
+
+- `kind`: `grind`, `stall`, `plant`, or `null` away from the coping
+- `trick`, `name`, `variants`: current id, its name with the prefix "Fakie" where it applies, and all ids of this visit
+- `t`, `progress`, `green`, `inGreen`: real seconds, release timeline from 0 to 1, the green strip on it (`null` when the exit is automatic)
+- `dir`, `fakie`, `fromAir`: travel along `z`, approach with the chest away from the wall, start out of an air
+- `hand`: planted hand on the coping, plants only
+
+`pos` stays on the coping. `n` and `fwd` carry the body axis: upright in a grind or stall, upside down in a plant.
+
+### Getting on
+
+A grind or plant press counts at the contact when it came at most `LIP_BUFFER` (0.28 s real, without Flow assist `LIP_BUFFER_PURE` 0.12 s) before. With Flow assist a key that is still held counts however early it was pressed. Each press starts one trick at most; of two waiting keys the later one wins. Grind works from below and out of an air, whose landing is judged and paid first. Plant works from below only, with less than 1.5 m/s sideways (`PLANT_VZ`) and a climb of 1.8 to 9 m/s (`PLANT_V`), without assist 2.5 to 8 m/s, measured without the pop.
+
+A key released within `TAP` (0.18 s real) of the contact was a tap. The visit starts as the held trick and turns into the tapped one:
+
+| Key | Held | Tapped |
+| --- | --- | --- |
+| Grind, from below | 50-50 | Rock to Fakie |
+| Grind, out of an air | 50-50 | Toe Stop Stall |
+| Plant | Invert | Handplant 180 |
+
+### Grinds and slides
+
+The rider travels with the sideways drift, else with the carve, else towards the middle, and away from an end closer than 1.5 m. The speed is at least `GRIND_PUSH` (2.2 m/s), without assist 1 m/s. Friction is `GRIND_MU` (0.07) times the factor `mu` of the variant in `TRICKS`. The grind is over at `GRIND_STOP` (0.4 m/s) or at `RIDE_W`. `progress` is the share of that predicted travel and stays steady when a variant changes the friction. There is no balance; `state.grind.balance` is always 0.
+
+Every grind starts as a 50-50. Up gives Axle Grind, then 5-0. Down gives Soul. Left gives Frontside Slide, Right Backside Slide, and the arrow of the current slide again Backslide.
+
+Two variants are at least `SWITCH_GAP` (0.15 s real) apart. Up to two faster presses wait for their turn.
+
+A crouch press hops off with `HOP_V`: 3.4 m/s (0.59 m of air) the first time, 2.6 m/s (0.34 m) the second. The landing returns the banked speed. A grind can catch the coping again. `lip.hop` tells whether another hop is left.
+
+A visit lasts until the skates are back on the transition, however often the rider hops and locks again. It allows two hops and pays each trick once.
+
+### Stalls and plants
+
+Stalls last `STALL_T` (0.45 s real), a Handplant 180 and a Death Drop 0.55 s, then they exit alone. A Rock n' Roll gets at least 0.25 s for its turn. An Invert is let go in green, 0.5 to 1.4 s after the plant (`INVERT_GREEN`), without assist 0.6 to 1.2 s; at `INVERT_MAX` (1.6 s) it is a bail with reason `lip`. Up in green starts the Death Drop. An Up press before the green uses up that chance.
+
+A Rock to Fakie rolls away backwards, every other exit forwards.
+
+### Exit speed
+
+The lip speed, including the pop, is banked at the contact. The exit returns a share of it, at least 1.2 m/s:
+
+| `lipEnd.exit` | When | Share |
+| --- | --- | --- |
+| `perfekt` | Released in green: 45 to 90% of the travel (`GRIND_GREEN`), without assist 55 to 85% | 94% |
+| `early` | Released before green | 80% |
+| `auto` | With assist: a grind released after green or ridden to the end | 80% |
+| `auto` | Stalls, Handplant 180, Death Drop | 94% |
+| `hop` | Hopped off a grind | 94% in green, otherwise 80% |
+| `sketchy` | Without assist: a grind released after green or ridden to the end. Always: an Invert let go after green | 70% |
+
+With Flow assist the share never exceeds what a clean landing at that speed returns, so a line of coping tricks neither climbs nor collapses against the same line of airs.
 
 ## Bail and recovery
 
-A bailed air puts the rider at the lip with `BAIL_KEEP` (60%) of the takeoff speed; a bailed grind leaves 1.2 m/s. They slide down the ramp for `BAIL_T` (1.1 s real) with sliding friction `BAIL_MU` (0.06) and no steering, then roll on with the remaining speed, enough to ride back into the air. Penalties are in [SCORING](SCORING.md).
+A bailed air puts the rider at the lip with `BAIL_KEEP` (60%) of the takeoff speed; a bailed coping trick the same share of the banked speed. They slide down the ramp for `BAIL_T` (1.1 s real) with sliding friction `BAIL_MU` (0.06) and no steering, then roll on with the remaining speed, enough to ride back into the air. Penalties are in [SCORING](SCORING.md).
 
 A rider who has almost stopped on the flat has nothing to pump against. After 0.8 s real below 0.4 m/s, a fresh crouch press drops them in from the lip again. With Flow assist the push gets them rolling by itself.
 
@@ -200,9 +276,9 @@ A rider who has almost stopped on the flat has nothing to pump against. After 0.
 `phase` runs `ready → run → ending → done`. In `ready` the rider waits on the deck, and the first crouch press drops in at `DROP_V` (2 m/s). In `ending` the clock or the lives are used up:
 
 - Out of lives: the run finishes when the last slide ends.
-- Out of time: the rider rides on until the next landing, or for `END_T` (3 s real). An air or grind in progress is never cut off.
+- Out of time: the rider rides on until the next landing, or for `END_T` (3 s real). An air or coping trick in progress is never cut off. No coping trick starts any more.
 
-`mode` is `ground`, `air`, `grind` or `bail`. The short pose blend across a mode change affects the published pose only, not the motion state.
+`mode` is `ground`, `air`, `grind`, `lip` or `bail`. The short pose blend across a mode change affects the published pose only, not the motion state.
 
 The simulation owns every position, velocity, score and timer. Rendering, audio and HUD read `state` and the events from `drainEvents()`. Pausing and hit-stop work by not calling `step`. Squash, camera, field of view, shake, speed lines, trails, particles and flashes exist only in `src/render.js`. That file keeps its own copy of the ramp profile, so a geometry change must be made in both files.
 
@@ -254,6 +330,13 @@ Both:
 | Up / Down held for carving through the lip | no flip, no `flipBlocked` |
 | 2 m air | a tucked 540 and a tucked Backflip land clean; open spin gives at most 360° |
 | 1.7 m air | an open Backflip bails without assist, or with crouch held at the lip |
+| Coping tricks from below, 0.6 to 9.5 m/s (plants 3 and 7.5) | all reachable |
+| Grind and Toe Stop Stall out of an air | reachable, a plant is not |
+| Early, green, overheld grind | returns 80%, 94%, 80% with assist and 70% without |
+| Each arrow in each situation | exactly the meaning in [Arrow keys](#arrow-keys) |
+| A coping trick on every wall | lip speed within 25 cm of air of the same rider without them |
+| Hop, 180 with a Method, back onto the coping | two hops per visit, under a third of a mixed line's score |
+| One coping trick only | no gold, no bail |
 | Alternating 360 and tucked 540 | above airs without rotation and above untucked spin and flip combos |
 | Release time sweep at 7 to 9 m/s | `perfekt` window 120 to 250 ms real |
 | Bail from 1.5 to 3 m, then naive riding | back in the air after 1.5 to 5.5 s real |

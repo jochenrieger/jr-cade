@@ -6,6 +6,17 @@
   const MAX_VOICES = 64, MAX_MUSIC_VOICES = 40;
   const RUN = 15 / 140.8, SHOP = 15 / 94; // one sixteenth
 
+  // Relative truck volume, pitch, plate volume and centre frequency of the scrape.
+  const CONTACT = {
+    fifty:     [1,   1,    0,    1000],
+    axle:      [.80, 1.27, 0,    1000],
+    fiveo:     [.80, 1.48, 0,    1000],
+    soul:      [.74, 1.13, .54,  1000],
+    fsslide:   [.15, 1,    1.08, 1000],
+    bsslide:   [.15, 1,    1.08, 780],
+    backslide: [.15, 1,    1.08, 1350],
+  };
+
   // Root and close voicing for each bar. The shop plays the same changes with a softer attack.
   const CHORDS = {
     d: [38, 57, 60, 65, 69],
@@ -71,10 +82,11 @@
       } catch (_) { /* Sound is optional. */ }
     };
     let ctx, master, musicVol, fx, bus, low, high, gate, echo, duck, room, ambience, wheel, wind, scrape, rail;
-    let white, bassWave, reed, tine;
+    let white, bassWave, reed, tine, shimmer;
     let music = .45, effects = .7, muted = false, kind = 'off', timer = null, step = 0, next = 0;
     let slow = false, state = null, lastUpdate = 0, pace = 0, mult = 1, tricks = 0, bailUntil = 0;
     let rush = -1, paused = false;
+    let switches = 0, greenAt = null, sparkle = 0;
     const notes = new Set(), hits = new Set();
     function glide(param, v, tau = .035) {
       const old = targets.get(param);
@@ -115,7 +127,7 @@
         } else if (material === 'metal') {
           const a = sec * 2 * Math.PI;
           const rings = Math.sin(a * 587) + .6 * Math.sin(a * 937) + .48 * Math.sin(a * 1933);
-          data[i] = (noise * .64 + rings * .16) * (.66 + .29 * Math.sin(a * 37) + .23 * Math.sin(a * 11));
+          data[i] = (noise * .64 + rings * .145) * (.68 + .17 * Math.sin(a * 37) + .13 * Math.sin(a * 11));
         } else data[i] = noise;
       }
       return b;
@@ -159,6 +171,7 @@
       soft.connect(master);
       musicVol = gain(soft, 0);
       fx = gain(soft, 0);
+      shimmer = gain(fx, 0);
       low = filter(musicVol, 'lowpass', 15000, -.7);
       high = filter(low, 'highpass', 26, -.7);
       bus = gain(high);
@@ -434,6 +447,8 @@
       state = null;
       mult = 1;
       tricks = pace = bailUntil = 0;
+      greenAt = null;
+      glide(shimmer.gain, 0, .02);
       gate = gain(bus, 0);
       duck = gain(gate);
       for (const bed of [wheel, wind, scrape, rail]) glide(bed.level, 0, .023);
@@ -445,9 +460,53 @@
     function mix() {
       const air = state?.mode === 'air', lift = air ? unit(state.airHeight / 3) : 0;
       const crash = state?.mode === 'bail' || ctx.currentTime < bailUntil;
+      const plant = state?.mode === 'lip' && state.lip?.trick;
+      const invert = plant === 'invert', drop = plant === 'deathdrop';
+      const cutoff = drop ? 620 : invert ? 3500 : 15000;
+      const volume = drop ? .16 : invert ? .70 : 1;
       glide(high.frequency, air ? 110 + 320 * lift : 26, air ? .039 : .009);
-      glide(low.frequency, crash ? 300 : slow ? 840 : air ? 4300 - 2200 * lift : 15000, air || crash ? .049 : .016);
-      glide(bus.gain, paused || kind === 'off' ? 0 : crash ? .23 : slow ? .28 : air ? .58 - .32 * lift : 1, air ? .042 : .014);
+      glide(low.frequency, crash ? 300 : slow ? 840 : air ? 4300 - 2200 * lift : cutoff, air || crash || plant ? .049 : .016);
+      glide(bus.gain, paused || kind === 'off' ? 0 : crash ? .23 : slow ? .28 : air ? .58 - .32 * lift : volume, air || plant ? .042 : .014);
+    }
+    // Let the two surfaces overlap briefly as weight moves between trucks and plates.
+    function coping(grind, carve) {
+      const lip = state?.lip, id = lip?.trick;
+      if (grind) {
+        const [metal, ratio, plastic, freq] = CONTACT[id] || CONTACT.fifty;
+        const speed = unit(Math.abs(state.vz ?? state.speed) / 4.5);
+        const weight = .20 + .115 * speed;
+        const single = id === 'axle' || id === 'fiveo';
+        glide(rail.level, weight * metal, .024);
+        glide(rail.rate, (.62 + .52 * speed) * ratio);
+        glide(rail.freq, (880 + 410 * speed) * ratio * (single ? 1.16 : 1));
+        glide(scrape.level, weight * plastic, .024);
+        glide(scrape.freq, freq + 320 * speed);
+      } else {
+        glide(rail.level, 0, .024);
+        glide(scrape.level, carve, .024);
+        glide(scrape.freq, 2450);
+      }
+
+      // Start on entry, even mid-beat. Never queue another cue after the window closes.
+      if (!(grind || state?.mode === 'lip') || !lip?.inGreen || id === 'deathdrop') {
+        if (greenAt !== null) glide(shimmer.gain, 0, .02);
+        greenAt = null;
+        return;
+      }
+      const now = ctx.currentTime;
+      if (greenAt === null) {
+        glide(shimmer.gain, 1, .014);
+        greenAt = now;
+        sparkle = 0;
+      }
+      if (now >= greenAt) {
+        const note = [74, 77, 81, 84, 86][sparkle] || (sparkle % 2 ? 81 : 86);
+        const level = sparkle < 5 ? .093 : .06;
+        play(shimmer, now, tine, hz(note), level, .36, { a: .035, hold: .29, pan: sparkle % 2 ? -.23 : .23 });
+        play(shimmer, now, 'sine', hz(note) * 2.007, level * .53, .28, { a: .04 });
+        sparkle++;
+        greenAt = now + (sparkle < 5 ? .108 : .185);
+      }
     }
     function update(s, dt) {
       lastUpdate = ctx.currentTime;
@@ -465,13 +524,7 @@
       glide(wheel.level, ground ? k * (.165 + .125 * load) : 0, .023);
       glide(wind.freq, 390 + 980 * vy);
       glide(wind.level, air ? .043 + .115 * vy : 0);
-      glide(scrape.level, ground ? .09 * k * Math.abs(state.lean || 0) : 0);
-      glide(rail.level, grind ? .26 + .095 * k : 0, .02);
-      if (grind) {
-        const balance = state.grind?.balance || 0;
-        glide(rail.rate, .77 + .34 * k + .077 * balance);
-        glide(rail.freq, 1100 + 900 * Math.abs(balance));
-      }
+      coping(grind, ground ? .09 * k * Math.abs(state.lean || 0) : 0);
       mix();
     }
     // Short D-minor pentatonic rewards leave space for the next physical hit.
@@ -494,7 +547,43 @@
       play(fx, t, 'triangle', pitch * .6, amp, .12, { to: pitch, slide: .034 });
       noise(fx, t, .75 * amp, .073, 2400, 4500, { a: .001 });
     }
-    function event(t, e) {
+    function lock(t, e) {
+      switches = 0;
+      if (e.kind === 'plant') {
+        noise(fx, t, .65, .115, 2700, 670, { q: .48, a: .001, send: ambience });
+        noise(fx, t + .012, .36, .078, 1320, 370);
+        play(fx, t, 'triangle', 270, .30, .11, { to: 135, slide: .032 });
+      } else if (e.trick === 'toestall') {
+        knock(t, .44);
+        play(fx, t + .012, reed, 385, .18, .092, { to: 930, slide: .077, hold: .75 });
+        play(fx, t + .089, tine, 930, .16, .15, { to: 412, slide: .073 });
+      } else if (e.kind === 'stall') {
+        knock(t, .66, 1.15);
+        play(fx, t + .046, 'triangle', 387, .28, .17, { to: 324, slide: .018, send: ambience });
+      } else {
+        knock(t, .77, 1.35);
+        [731, 1177, 2218].forEach((f, i) => play(fx, t, 'sine', f, .149 / (1 + i * .7), .55, { send: ambience }));
+      }
+      if (e.perfect) glint(t + .042, 8, .165, .39);
+    }
+    function release(t, e) {
+      if (e.trick === 'deathdrop') {
+        knock(t, 1.32, .91);
+        noise(fx, t + .009, .48, .29, 2100, 235, { q: .53, send: ambience });
+        play(fx, t + .032, bassWave, hz(50), .37, .49, { to: hz(38), slide: .09 });
+      } else if (e.exit === 'hop') {
+        pop(t, .32, 736);
+      } else {
+        knock(t, e.exit === 'perfekt' ? .77 : .49, 1.48);
+      }
+      if (e.exit === 'perfekt') {
+        [62, 69, 74, 77].forEach((m) => play(fx, t + .014, reed, hz(m), .15, .33, { cut: 2950, end: 980, hold: .28, send: ambience }));
+        glint(t + .037, 10, .121, .5);
+      } else if (e.exit === 'sketchy') {
+        for (let i = 0; i < 3; i++) play(fx, t + i * .071, 'triangle', 410 - 85 * i, .20, .14, { to: 195 - 36 * i, slide: .05 });
+      }
+    }
+    function event(t, e, s) {
       const impact = unit(e.impact ?? .45);
       switch (e.type) {
         case 'dropin':
@@ -530,7 +619,12 @@
           break;
         case 'trick': {
           const n = Math.min(9, 4 + tricks++);
-          noise(fx, t, .31, .053, 3340, 1870, { a: .001 });
+          const id = e.id === 'grab' ? s?.grabTrick : e.id;
+          const grab = { safety: 2700, liukang: 4700, method: 1750, cannonball: 1050 }[id];
+          noise(fx, t, .31, .053, grab || 3340, 1870, { a: .001 });
+          if (id === 'liukang') glint(t + .043, n + 3, .11, .16);
+          if (id === 'method') glint(t + .043, n - 2, .14, .21);
+          if (id === 'cannonball') pop(t + .013, .21, 233);
           glint(t + .005, n, .215, .36, tricks % 2 ? -.21 : .21);
           break;
         }
@@ -569,17 +663,26 @@
           bailUntil = 0;
           shine(t, [0, 3], .134, .085);
           break;
+        case 'lipStart':
+          lock(t, e);
+          break;
+        case 'lipVariant':
+          glint(t, Math.min(10, 4 + switches++), .19, .26);
+          if (e.trick === 'deathdrop') noise(fx, t, .19, .42, 1700, 320, { a: .13 });
+          break;
+        case 'lipEnd':
+          release(t, e);
+          break;
+        // A simulation with lip events also emits the legacy grind pair.
         case 'grindStart':
-          knock(t, .62, 1.35);
-          [731, 1177, 2218].forEach((f, i) => play(fx, t, 'sine', f, .149 / (1 + i * .7), .55, { send: ambience }));
+          if (!s?.lip) lock(t, e);
           break;
         case 'grindTick':
-          noise(fx, t, .355, .101, 4100, 1400, { a: .001 });
-          play(fx, t, 'triangle', 750, .134, .101, { to: 396, slide: .033 });
+          noise(fx, t, .25, .085, 3200, 1400, { a: .001 });
+          play(fx, t, 'triangle', 750, .093, .091, { to: 396, slide: .033 });
           break;
         case 'grindEnd':
-          knock(t, .6, 1.52);
-          shine(t + .043, [3, 5, 7], .149);
+          if (!s?.lip) release(t, e);
           break;
         case 'mult':
           if (e.value > mult) shine(t + .196, [3, 4 + Math.floor(e.value)], .168, .064);

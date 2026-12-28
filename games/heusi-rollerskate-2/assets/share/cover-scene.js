@@ -9,16 +9,14 @@
   const pilot = setInterval(() => {
     const s = g.state();
     if (s.phase === 'ready') { tap = !tap; I.crouch = tap; return; }
-    // Pump every wall, then brake on the way up the right wall so the skates reach the coping slowly, carving
-    // sideways: that is the entry for a coping grind, the one pose where the skater stands upright above the ramp.
-    const rising = s.mode === 'ground' && s.s > 3 && s.u > 0;
-    const lip2 = s.u * s.u - 2 * 9.81 * (4.5 - s.pos.y);
+    // Drop in from the right deck, hold GRIND up the left wall to lock a 50-50 and press Up once for the Axle Grind:
+    // one foot on the coping, facing the camera, the pose where the skater stands upright above the ramp.
+    const rising = s.mode === 'ground' && s.s < -3 && s.u < 0;
     I.crouch = s.mode === 'ground' && Math.abs(s.s) < 3;
-    I.brake = rising && lip2 > 24;
     I.down = rising && s.z < 4.5;
     I.grind = rising || s.mode === 'grind';
-    I.grab = false;
-    const hero = s.mode === 'grind' && s.wall > 0 && s.grind.length > 0.5;
+    I.up = s.mode === 'grind' && s.grind.length > 0.25 && s.grind.length < 0.45;
+    const hero = s.mode === 'grind' && s.wall < 0 && s.grind.length > 0.9;
     if (hero || performance.now() - t0 > 55000) {
       clearInterval(pilot);
       g.sim.step = () => {};
@@ -34,14 +32,14 @@
       document.getElementById('stage').appendChild(title);
       window.dispatchEvent(new Event('resize'));
       // Close in on the skater: render at double density, then scale the canvas around the point that puts the
-      // skates at 66 % / 62 % of the frame, so the hero fills the cover without losing sharpness.
+      // skates at 40 % / 62 % of the frame, so the hero fills the cover without losing sharpness.
       setTimeout(() => {
         const stage = document.getElementById('stage'), world = document.getElementById('world');
         const w = stage.clientWidth, h = stage.clientHeight, k = 1.5;
         g.render.resize(w, h, 2);
         const at = g.render.project(s.pos);
         const clamp = (v, max) => Math.max(0, Math.min(max, v)); // keep the scaled canvas covering the frame
-        const ox = clamp((0.66 * w - k * at.x) / (1 - k), w), oy = clamp((0.62 * h - k * at.y) / (1 - k), h);
+        const ox = clamp((0.40 * w - k * at.x) / (1 - k), w), oy = clamp((0.62 * h - k * at.y) / (1 - k), h);
         stage.style.overflow = 'hidden';
         world.style.transformOrigin = `${ox}px ${oy}px`;
         world.style.transform = `scale(${k})`;

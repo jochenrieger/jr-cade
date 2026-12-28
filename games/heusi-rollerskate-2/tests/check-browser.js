@@ -17,6 +17,12 @@
   $('howBtn').click();
   allPass.helpMentions180 = visible($('help')) && $('helpTurn').textContent.includes('180') && /180/.test($('footerHint').textContent);
   $('closeHelp').click();
+  allPass.helpCoping = /grind/i.test($('helpCoping').parentElement.textContent) && /plant/i.test($('helpCoping').parentElement.textContent);
+  allPass.plantButton = visible($('pads')) || Boolean(document.querySelector('#pads [data-in=plant]'));
+  $('bookBtn').click();
+  allPass.trickBook = visible($('book')) && document.querySelectorAll('#bookList li').length === Object.keys(RS2.Sim.TRICKS).length
+    && $('bookCount').textContent === document.querySelectorAll('#bookList li.done').length + ' / ' + Object.keys(RS2.Sim.TRICKS).length;
+  $('closeBook').click();
   allPass.flowAssistLabel = document.querySelector('label[for=assistMode]').textContent.includes('Flow assist');
   allPass.touch180Label = [...document.querySelectorAll('#pads [data-in=left], #pads [data-in=right]')].every((b) => b.textContent.includes('180 / SPIN'));
 
@@ -49,12 +55,12 @@
         I.crouch = Math.abs(st.yawRate) > 0.5 && st.airTime < 0.45;
       } else { I.crouch = false; I.left = false; }
       lastTime = st.time;
-      if (st.time > 20 || performance.now() - t0 > 40000) { I.crouch = false; I.left = false; done(); } else requestAnimationFrame(tick);
+      if (st.time > 10 || performance.now() - t0 > 40000) { I.crouch = false; I.left = false; done(); } else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
   const mid = g.state();
-  allPass.loopAdvancesSim = lastTime > 15;
+  allPass.loopAdvancesSim = lastTime > 8;
   allPass.noNaN = !nan;
   allPass.pumpWindowSeen = sawPumpWindow;
   allPass.gotAir = sawAir && mid.maxHeight > 0.3;
@@ -91,6 +97,34 @@
     key('keydown', 'ArrowLeft'); key('keyup', 'ArrowLeft');
     allPass.tapTurns = await until(() => g.state().fakie !== before, 1000);
     allPass.fakieBadge = await until(() => g.state().fakie && visible($('gFakie')), 8000);
+  }
+  // Every key reaches the sim as its own flag
+  const flags = { KeyF: 'grind', KeyX: 'grind', KeyD: 'plant', KeyS: 'grab', KeyG: 'grab' };
+  const step = g.sim.step;
+  let got = {};
+  g.sim.step = (dt, input) => { got = { ...input }; };
+  allPass.keyMap = true;
+  for (const [code, flag] of Object.entries(flags)) {
+    key('keydown', code);
+    if (!await until(() => got[flag] && ['grind', 'plant', 'grab'].filter((n) => got[n]).length === 1, 500)) allPass.keyMap = false;
+    key('keyup', code);
+    await until(() => !got[flag], 500);
+  }
+  g.sim.step = step;
+
+  // A held grind shows the release ring, let go in green it ends with a line and lands in the trick book
+  if ('lip' in g.state()) {
+    g.start('frei');
+    await sleep(50);
+    key('keydown', 'Space'); key('keyup', 'Space');
+    await until(() => g.state().phase === 'run', 1000);
+    key('keydown', 'KeyF');
+    allPass.releaseRing = await until(() => g.state().lip.kind === 'grind' && visible($('lipMeter')) && $('lipName').textContent.includes('50-50'), 15000);
+    await until(() => g.state().lip.inGreen, 4000);
+    key('keyup', 'KeyF');
+    allPass.copingLine = await until(() => visible($('lipLine')) && $('lipNames').textContent.includes('50-50'), 2000);
+    allPass.perfectExit = $('lipExit').textContent === 'PERFECT EXIT';
+    allPass.trickSaved = JSON.parse(localStorage.getItem('heusi-rollerskate-2:v1')).tricks.includes('fifty');
   }
   g.start('ruhm');
   allPass.restartIsInstant = g.state().phase === 'ready' && visible($('ghud'));

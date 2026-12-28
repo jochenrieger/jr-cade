@@ -16,6 +16,7 @@ The sequencer uses the audio clock. It schedules 125 ms ahead and skips missed n
 | Multiplier | Offbeat plucks at ×2, upper octave at ×3 and power chords at ×4. The full refrain also brings these parts in. |
 | Hype | The lead and chord accents get stronger. Above 68%, a high arpeggio answers the hook. |
 | Air height | The bottom drops out at the lip. The band gets quieter and narrower with height. Touchdown restores the full mix. |
+| Invert and Death Drop | An Invert gently muffles the music. A Death Drop cuts it further until the heavy return to the ramp. |
 | `setSlowmo(true)` | A rising tone and filtered swell mark the muffled passage. Passing `false` reopens the filter. |
 | Bail | The music ducks and loses its high end during the fall. |
 | Last ten seconds | The next bar picks up the closing phrase with extra hats and a building snare roll. The last air can continue past zero. |
@@ -23,15 +24,23 @@ The sequencer uses the audio clock. It schedules 125 ms ahead and skips missed n
 
 ## Effects
 
-`update(state, dt)` drives the paired wheel impacts on board joints, load rumble, carving, wind and metal scrape. Grind speed and balance change the pitch and colour of the rail. Passing `null` on pause silences movement and pauses the run track. The shop continues without a simulation.
+`update(state, dt)` drives the paired wheel impacts on board joints, load rumble, carving, wind and coping sounds. Passing `null` on pause silences movement and pauses the run track. The shop continues without a simulation.
 
-`event(ev, state)` handles drop-in, pump, takeoff, apex, trick, landing, bail, recovery, grind start/tick/end, pivot, blocked flip, multiplier, record, countdown and finish. Unknown events and coach text are silent.
+`event(ev, state)` handles drop-in, pump, takeoff, apex, trick, landing, bail, recovery, coping events, pivot, blocked flip, multiplier, record, countdown and finish. Unknown events and coach text are silent.
 
 - The five pump grades range from a downward thud to a rising two-note reward. An automatic stroke has a short double pop.
 - Perfect pumps, perfect pops and absorbed landings have different D minor pentatonic figures. Each trick climbs a step until the next takeoff resets the sequence.
+- Safety Grab has a dry tick. Liu Kang answers it higher, Method lower, and Cannonball adds a low pop.
 - A pivot whips across the stereo field. A blocked flip gets a soft descending pair. Sketchy landings skid and rebound. Bails end in a comic pitch dive and a second impact.
 
 `ui(kind)` accepts `click`, `start`, `tick`, `stamp` and `medal`. The shell also uses `tick` for the final five seconds.
+
+## Coping
+
+- `lipStart` plays a metal clack for a grind, a rubber chirp for Toe Stop Stall, a wooden knock for Rock to Fakie or a palm slap for a plant. A perfect lock adds a bright chime.
+- Truck pitch follows travel speed. Axle and 5-0 sound thinner and higher than 50-50. Soul mixes in a plate scrape. Frontside, Backside and Backslide crossfade to a duller scrape. Each `lipVariant` plays a higher tick within the visit. `grindTick` marks distance. The paired `grindStart` and `grindEnd` events only supply fallback sounds when the simulation has no `lip` field.
+- While `lip.inGreen` is true, overlapping notes rise to signal the release window. The shimmer fades when the window closes or the rider starts a Death Drop.
+- `lipEnd` resolves a perfect exit with a D minor chord. Early and automatic exits get a neutral knock, a sketchy exit wobbles, and a hop pops. Death Drop ends in a bass-heavy stomp. A failed plant uses the bail sound.
 
 ## Output and lifecycle
 

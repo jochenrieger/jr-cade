@@ -63,17 +63,19 @@
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.setClearColor(C.skyLow, 1);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(52, 1.6, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(30, 1.6, 0.5, 400);
     let W = 1, HH = 1, portrait = false, frameDt = 0;
 
     // ───────── shared uniforms + materials
     const U = {
       uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 }, uTime: { value: 0 },
       uHype: { value: 0 }, uJump: { value: 0 }, uLight: { value: V(-0.18, 0.88, 0.45).normalize() }, uPx: { value: 2.5 },
+      uAnchor: { value: new THREE.Vector2() }, uBeat: { value: 0 },   // screen position of the flat centre: print dots are pinned to it
     };
     const HALFTONE = `
+      uniform vec2 uAnchor;
       float dots(float cell, float amount){
-        vec2 p = mat2(.7071,-.7071,.7071,.7071) * gl_FragCoord.xy / (cell * uDpr);
+        vec2 p = mat2(.7071,-.7071,.7071,.7071) * (gl_FragCoord.xy - uAnchor) / (cell * uDpr);
         return smoothstep(.06, -.06, length(fract(p) - .5) - amount);
       }`;
     // Engraved strokes with a constant distance on the page; h is the form-following hatch coordinate.
@@ -467,7 +469,7 @@
         side: THREE.DoubleSide, uniforms: U,
         vertexShader: `uniform float uTime; void main(){
           vec4 o = instanceMatrix[3]; float ph = o.x * 1.7, s = length(instanceMatrix[0].xyz); vec3 p = position * s;
-          p.y += abs(position.x) * s * (.25 + .55 * sin(uTime * 7. + ph));
+          p.y += abs(position.x) * s * (.25 + .55 * sin(uTime * 4. + ph));
           o.x = mod(o.x + uTime * 1.6 + 45., 90.) - 45.; o.y += sin(uTime * .7 + ph) * .5;
           gl_Position = projectionMatrix * viewMatrix * vec4(o.xyz + p, 1.); }`,
         fragmentShader: 'void main(){ gl_FragColor = vec4(.30,.16,.38, 1.); }',
@@ -536,11 +538,11 @@
       const crowd = new THREE.Mesh(g, new THREE.ShaderMaterial({
         vertexColors: true, uniforms: Object.assign({ uMap: { value: signTex } }, U), side: THREE.FrontSide,
         // feet stay planted: knees, shoulders and fists bounce with hype, a wave runs along the deck
-        vertexShader: `attribute vec4 life; attribute float aH; uniform float uTime, uHype, uJump; varying vec3 vC, vN; varying float vH; varying vec2 vUv;
+        vertexShader: `attribute vec4 life; attribute float aH; uniform float uTime, uHype, uJump, uBeat; varying vec3 vC, vN; varying float vH; varying vec2 vUv;
           void main(){ vC = color; vH = aH; vUv = uv; vN = normal; vec3 p = position;
-            float t = uTime * (3.2 + uHype * 6.) + life.x * 6.28, w = max(0., sin(uTime * 3.4 + p.z * .8 + p.x * .15));
-            p.x += sin(t) * (.012 + .04 * uHype) * life.y; p.z += life.z * cos(t) * .05 * uHype;
-            p.y += life.y * (abs(sin(t)) * (.015 + .09 * uHype * uHype) + w * w * w * uHype * .12) + life.z * sin(t * 2.) * (.02 + .06 * uHype) + life.w * uJump * (.2 + .3 * life.x) * abs(sin(uTime * 9. + life.x * 2.));
+            float t = uBeat + life.x * 6.28, w = max(0., sin(uTime * 1.6 + p.z * .8 + p.x * .15));
+            p.x += sin(t) * (.010 + .02 * uHype) * life.y; p.z += life.z * cos(t) * .025 * uHype;
+            p.y += life.y * ((.5 + .5 * sin(t)) * (.012 + .035 * uHype) + w * w * w * uHype * .05) + life.z * sin(t) * (.015 + .03 * uHype) + life.w * uJump * (.10 + .16 * life.x) * (.5 - .5 * cos(uTime * 6. + life.x * 2.));
             gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
         fragmentShader: `uniform float uDpr; uniform sampler2D uMap; varying vec3 vC, vN; varying float vH; varying vec2 vUv; ${ENGRAVE}
           void main(){ vec3 b = vC, c; float d = dot(normalize(vN), normalize(vec3(-.5, .62, .55)));
@@ -768,7 +770,7 @@
       tE.copy(pole).addScaledVector(tD, -pole.dot(tD)).normalize();
       mid.copy(a).addScaledVector(tD, h).addScaledVector(tE, r);
     }
-    const PK = ['hip', 'hipZ', 'pitch', 'roll', 'twist', 'stag', 'wide', 'foot', 'ay', 'az', 'headP', 'headY', 'lx', 'ly', 'lz', 'rx', 'ry', 'rz', 'pole', 'ay0', 'az0', 'ay1', 'az1', 'gx', 'gy', 'gz', 'flex', 'hold', 'kn'];
+    const PK = ['hip', 'hipZ', 'pitch', 'roll', 'twist', 'stag', 'wide', 'foot', 'ay', 'az', 'headP', 'headY', 'lx', 'ly', 'lz', 'rx', 'ry', 'rz', 'pole', 'ay0', 'az0', 'ay1', 'az1', 'gx', 'gy', 'gz', 'flex', 'hold', 'hold0', 'kn', 'kn1'];
     const cloth = { tail: 0, vtail: 0, pony: 0, vpony: 0 };
     const pose = {}, want = {}; let fresh = true, wheel = 0, flut = 0, squash = 0, squashV = 0;
     const qBody = new THREE.Quaternion(), qWant = new THREE.Quaternion(), lv = V(), qT = new THREE.Quaternion(), eul = new THREE.Euler();
@@ -800,20 +802,19 @@
     }
     // Rolls one skate on the surface: every axle end is dropped onto the ground below it, the plate follows the four of them.
     function fitFoot(f, i) {
-      const s = i ? -1 : 1, up = kind !== 'ramp', b = bC.copy(rootPos).add(deck.off), g = b.x < 0 ? -1 : 1;
+      const s = i ? -1 : 1, up = kind !== 'ramp', b = bC.copy(rootPos).add(deck.off);
       const under = p => up ? sdSet(p.y - H, 0, 1) : ride(p.x, p.y);
       const frame = () => {   // body heading laid onto the surface at SD
-        f.y.set(SD.x, SD.y, 0); if (kind === 'grind') f.y.lerp(bD.copy(Y_).applyQuaternion(qBody), .35).normalize();
+        f.y.set(SD.x, SD.y, 0);
         f.z.copy(Z_).applyQuaternion(qBody); f.z.addScaledVector(f.y, -f.z.dot(f.y)).normalize(); f.x.crossVectors(f.y, f.z);
       };
       under(b); frame(); f.at.copy(b).addScaledVector(f.x, s * pose.wide * SCALE).addScaledVector(f.z, s * pose.stag * SCALE);
-      if (kind === 'grind') f.at.set(g * COPE, H, f.at.z);
       under(f.at); f.at.x -= SD.x * SD.d; f.at.y -= SD.y * SD.d; frame();
-      if (kind !== 'grind') { f.z.addScaledVector(f.x, s * .03).normalize(); f.x.crossVectors(f.y, f.z); }
+      f.z.addScaledVector(f.x, s * .03).normalize(); f.x.crossVectors(f.y, f.z);
       bA.set(0, 0, 0); bB.set(0, 0, 0); bD.set(0, 0, 0);   // sum, front minus rear, left minus right
       for (const z of AXLES) for (const x of [-.095, .095]) {
         local(f, x, .1, z, bE);
-        if (kind !== 'grind') { under(bE); const lift = reachOf(f.x, WHEEL, WHEEL_W) + SKIN - SD.d; bE.x += SD.x * lift; bE.y += SD.y * lift; }
+        under(bE); const lift = reachOf(f.x, WHEEL, WHEEL_W) + SKIN - SD.d; bE.x += SD.x * lift; bE.y += SD.y * lift;
         bA.addScaledVector(bE, .25); bB.addScaledVector(bE, z > 0 ? 1 : -1); bD.addScaledVector(bE, x > 0 ? 1 : -1);
       }
       f.z.copy(bB).normalize(); f.y.crossVectors(f.z, bD).normalize(); f.x.crossVectors(f.y, f.z);
@@ -822,6 +823,103 @@
     }
     const toBody = v => v.sub(rider.position).applyQuaternion(qInv).multiplyScalar(1 / SCALE);
     const place = (m, parent) => { m.updateMatrix(); m.matrixWorld.multiplyMatrices(parent.matrixWorld, m.matrix); };
+
+    // ───────── coping tricks. The renderer stages them around the tube: `cop` says how the body stands, `on` where each skate or hand touches.
+    // Directions are mixes of in (toward the ramp), T (travel along the coping), up and cam (toward the viewer). Poses are written for a free
+    // left leg and mirrored when the other side has to lead.
+    const cop = { on: false, trick: '', g: 1, d: 1, up: V(), face: V(), feet: [null, null], plant: [false, false], len: .9, mir: false, wall: V(), T: V(), hand: V() };
+    const mixer = { key: '', k: 0, fresh: false, root: V(), q: new THREE.Quaternion(), foot: [V(), V()], fq: [new THREE.Quaternion(), new THREE.Quaternion()] };
+    const CAMZ = V(0, 0, 1), qBase = new THREE.Quaternion(), qI1 = new THREE.Quaternion(), rootWas = V(), qWas = new THREE.Quaternion(), footWas = [V(), V()], footQ = [new THREE.Quaternion(), new THREE.Quaternion()];
+    const smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+    let turnFrom = 0, trickWas = '';
+    function stageCoping(st, w) {
+      const L = st.lip || {}, on = st.mode === 'grind' || st.mode === 'lip'; cop.on = on; if (!on) { trickWas = ''; return; }
+      const g = num(st.pos.x, 1) < 0 ? -1 : 1, d = num(L.dir, 0) || (num(st.vz, num(st.vel.z, 1)) < 0 ? -1 : 1), t = num(L.t, 1), p = clamp(num(L.progress, 1), 0, 1), back = !!L.fakie, trick = L.trick || 'fifty';
+      if (trick !== trickWas) { turnFrom = p; trickWas = trick; }
+      const I = cop.wall.set(-g, 0, 0), T = cop.T.set(0, 0, d), up = cop.up.set(0, 1, 0), face = cop.face, sway = Math.sin(U.uTime.value * 3.1);
+      cop.trick = trick; cop.g = g; cop.d = d; cop.plant[0] = cop.plant[1] = false; cop.len = .9; let lead = T;
+      const h = L.hand && Number.isFinite(L.hand.z) ? L.hand : null; cop.hand.set(h && Number.isFinite(h.x) ? h.x : g * COPE, TUBE_Y + TUBE_R, h ? h.z : num(st.pos.z, 0));
+      const F = V().copy(T).multiplyScalar(back ? -1 : 1), out = V().copy(I).negate();
+      const arms = (lx, ly, lz, rx, ry, rz) => { w.lx = lx; w.ly = ly + sway * .02; w.lz = lz; w.rx = rx; w.ry = ry - sway * .02; w.rz = rz; };
+      const body = (hip, hipZ, pitch, roll, twist, headP, headY) => { w.hip = hip; w.hipZ = hipZ; w.pitch = pitch; w.roll = roll; w.twist = twist; w.headP = headP; w.headY = headY; };
+      w.stag = w.foot = w.ay = w.az = w.pole = 0; w.wide = .15; w.gx = 0; w.gy = -1; w.gz = .4; w.flex = .22;
+      const truck = (z, dir, pitch) => ({ at: 'truck', z, dir, pitch: pitch || 0, roll: 0 }), plate = (z, dir, pitch) => ({ at: 'plate', z, dir, pitch, roll: 0 }), free = (x, y, z, pitch, roll) => ({ at: 'free', x, y, z, pitch: pitch || 0, roll: roll || 0 });
+      switch (trick) {
+        case 'axle':       // stork: one tall leg, free knee high, one arm up
+          face.copy(F).addScaledVector(I, .55); lead = I; up.addScaledVector(I, .10); body(1.13, 0, .10, -.10, 0, -.05, -.2); arms(.62, 1.50, .10, -.34, 2.10, .06);
+          cop.feet = [free(.20, .86, .20, .35), truck(0, F)]; w.kn = .55; break;
+        case 'fiveo':      // back truck only: toes up, weight far back, free leg swung out
+          face.copy(F).addScaledVector(I, .55); lead = I; up.addScaledVector(F, -.28); body(.90, -.10, .30, .16, 0, -.1, -.15); arms(.60, 1.42, .34, -.62, 1.86, -.10);
+          cop.feet = [free(.66, .62, .34, -.55, .35), { at: 'back', z: -.02, dir: F, pitch: -.62, roll: 0 }]; break;
+        case 'soul':       // deep lunge along the coping, front leg long, rear arm high
+          face.copy(F).addScaledVector(I, .75); lead = I; up.addScaledVector(F, -.12).addScaledVector(I, .12); body(.50, -.56, .30, -.30, .1, -.3, -.1); arms(.66, .98, .34, -.58, 1.66, -.42);
+          cop.feet = [{ at: 'edge', z: .95, dir: V().copy(F).addScaledVector(I, .35), pitch: -.10, roll: .85 }, truck(-.62, F)]; break;
+        case 'fsslide': {  // back to the ramp, toes over the deck, sitting back over the drop
+          face.copy(out).addScaledVector(CAMZ, .45); up.addScaledVector(I, .42); body(.84, -.16, .58, 0, .1, -.45, .4); arms(.34, 1.56, .70, -.62, 1.62, -.52);
+          cop.feet = [plate(.25, out, -.42), plate(-.25, out, -.42)]; break; }
+        case 'bsslide':    // chest to the ramp, toes over the drop, arms thrown up
+          face.copy(I).addScaledVector(CAMZ, .45); up.addScaledVector(I, -.10); body(.70, -.24, .55, 0, -.15, -.35, .4); arms(.56, 1.94, .16, -.56, 1.94, .16);
+          cop.feet = [plate(.25, I, .42), plate(-.25, I, .42)]; break;
+        case 'backslide': {
+          const v = L.variants || [], bs = v.lastIndexOf('bsslide') > v.lastIndexOf('fsslide'), way = bs ? I : out;
+          face.copy(way).addScaledVector(CAMZ, .45); up.addScaledVector(way, -.24); body(.96, -.06, .20, 0, 0, -.2, .3); arms(.70, 1.62, -.10, -.56, 1.30, .50);
+          cop.feet = [free(.16, .98, .78, -.50), plate(0, way, bs ? .42 : -.42)]; break; }
+        case 'rock': case 'rocknroll': {   // one skate each side of the coping; Rock n' Roll pivots 180 on the back skate
+          const from = Math.max(turnFrom, .15), turn = trick === 'rocknroll' ? smooth((p - from) / clamp(.95 - from, .05, .55)) : 0, a = Math.PI * turn, dir = V().copy(out).multiplyScalar(Math.cos(a)).addScaledVector(CAMZ, Math.sin(a));
+          face.copy(dir).addScaledVector(CAMZ, .25); lead = null; up.addScaledVector(I, .30 * (1 - turn)); body(.74, -.30, .55, 0, 0, -.42, .3); arms(.44, 1.52, .52, -.72, 1.42, -.16);
+          const tap = smooth(p / .3) * smooth((1 - p) / .25), air = Math.sin(a);
+          cop.feet = [{ at: 'deck', x: .60, z: 0, dir, lift: (1 - tap) * .14 + air * .30, pitch: -.12 * (1 - tap), roll: 0 }, plate(0, dir, -.42 * Math.cos(a))]; break; }
+        case 'toestall':   // tiptoe on both stops: tall, narrow, arms like a tightrope walker
+          face.copy(back ? out : I).addScaledVector(CAMZ, .7); lead = null; body(1.40, -.02, .12, 0, 0, .10, .1); arms(.74, 1.98, .02, -.74, 1.98, .02);
+          cop.feet = [{ at: 'toe', z: .17, dir: back ? out : I, pitch: 1.0, roll: 0 }, { at: 'toe', z: -.17, dir: back ? out : I, pitch: 1.0, roll: 0 }]; break;
+        case 'handplant': case 'invert': case 'deathdrop': {
+          const inv = trick === 'invert', drop = trick === 'deathdrop', swing = Math.sin(Math.PI * p);
+          const tilt = drop ? lerp(1.42, .9, smooth((p - .75) / .25)) : inv ? .5 + .86 * smooth(t / .22) : .18 + .55 * swing;   // 0 = lying out over the ramp, pi/2 = upside down
+          up.copy(I).multiplyScalar(Math.cos(tilt)).y = -Math.sin(tilt);
+          face.set(0, 1, 0).multiplyScalar(Math.cos(tilt)).addScaledVector(I, Math.sin(tilt));   // belly side while going up the wall
+          const roll = V().crossVectors(up, face), sg = roll.z < 0 ? -1 : 1, a = drop ? Math.PI : inv ? Math.PI / 2 * smooth(t / .16) : Math.PI * smooth(p);
+          face.multiplyScalar(Math.cos(a)).addScaledVector(roll, Math.sin(a) * sg); lead = null;
+          if (drop) {   // turned to the viewer, so both arms and the tuck read
+            face.addScaledVector(CAMZ, 1.6);
+            const kn = smooth(p / .35) * smooth((1 - p) / .3); cop.plant[0] = cop.plant[1] = true; cop.len = .74;
+            body(lerp(1.16, .82, kn), 0, lerp(-.05, .28, kn), 0, 0, -.75, 0); cop.feet = [free(.12, lerp(.36, .66, kn), lerp(-.04, .22, kn), .5), free(-.12, lerp(.36, .58, kn), lerp(-.04, .14, kn), .5)];
+            break;
+          }
+          // the hand on the deck side carries the body, the other one is free over the ramp
+          const left = V().crossVectors(up, V().copy(roll).multiplyScalar(sg)).dot(I) > 0; cop.plant[left ? 1 : 0] = true; cop.mir = !left;
+          if (inv) { body(1.0, 0, .06, .10, 0, -.45, 0); cop.feet = [free(.36, 1.00, .14, .35, -.20), free(-.20, .30, 0, .55)]; w.hold0 = 1; w.kn = 1.3; arms(.5, 1.0, .1, -.3, 1.9, 0); }
+          else { body(.78, -.05, .42, .12, 0, -.45, 0); cop.feet = [free(.14, .80, 0, .3), free(-.14, .80, 0, .3)]; w.kn = w.kn1 = .5; arms(.80, 1.72, .12, -.3, 1.9, 0); }
+          break; }
+        default:           // 50-50: low, both skates in line, arms level
+          face.copy(F).addScaledVector(I, .55); lead = I; up.addScaledVector(I, .06); body(.80, -.12, .50, 0, 0, -.35, -.15); arms(.68, 1.44, .16, -.68, 1.44, .10);
+          cop.feet = [truck(.31, F), truck(-.31, F)];
+      }
+      up.normalize(); face.addScaledVector(up, -face.dot(up)).normalize();
+      const lx = V().crossVectors(up, face); if (lead) cop.mir = lx.dot(lead) < 0; else if (!cop.plant[0] || cop.plant[1]) if (!cop.plant[1] || cop.plant[0]) cop.mir = false;
+      if (back && !cop.plant[0] && !cop.plant[1]) { w.headY = (lx.dot(T) * (cop.mir ? -1 : 1) > 0 ? 1 : -1) * 1.15; w.twist = w.headY * .3; }   // rolling backwards: eyes over the shoulder toward travel
+      if (cop.mir) {
+        const sw = (a, b, k) => { const v = w[a]; w[a] = k * w[b]; w[b] = k * v; };
+        sw('lx', 'rx', -1); sw('ly', 'ry', 1); sw('lz', 'rz', 1); sw('hold', 'hold0', 1); sw('kn', 'kn1', 1); w.roll *= -1; w.twist *= -1; w.headY *= -1;
+        cop.feet = [cop.feet[1], cop.feet[0]].map(f => Object.assign({}, f, f.at === 'free' ? { x: -f.x } : {}, { roll: -(f.roll || 0) }));
+      }
+      if (trick === 'fsslide' || trick === 'bsslide') { const k = lx.dot(CAMZ) > 0 ? 1 : -1; cop.feet[0].z = .25 * k; cop.feet[1].z = -.25 * k; }   // legs never cross
+      if (trick === 'toestall') { const k = lx.dot(CAMZ) > 0 ? 1 : -1; cop.feet[0].z = .17 * k; cop.feet[1].z = -.17 * k; }
+    }
+    // Local point of a skate that rests on the tube: truck axle, plate between the wheels, rear truck, inside edge, toe stop.
+    const REST = { truck: [0, .078, AXLE_MID], plate: [0, .1175, AXLE_MID], back: [0, .078, -.15], edge: [-.065, .118, .02], toe: [0, .0517, .3535], deck: [0, 0, AXLE_MID] };
+    function fitCoping(f, i) {
+      const c = cop.feet[i];
+      if (c.at === 'free') {
+        f.q.setFromEuler(eul.set(c.pitch, 0, c.roll)); f.at.set(0, -ANK, 0).applyQuaternion(f.q); f.at.x += c.x; f.at.y += c.y; f.at.z += c.z;
+        f.at.multiplyScalar(SCALE).applyQuaternion(qBody).add(rider.position); f.q.premultiply(qBody); return;
+      }
+      const r = REST[c.at], along = c.at === 'plate' || c.at === 'toe' ? CAMZ : c.dir;
+      f.z.copy(c.dir).normalize(); f.y.copy(Y_); f.x.crossVectors(f.y, f.z); f.q.setFromRotationMatrix(mB.makeBasis(f.x, f.y, f.z)).multiply(qF.setFromEuler(eul.set(c.pitch, 0, c.roll)));
+      bA.set((c.at === 'edge' ? (i ? -1 : 1) : 1) * r[0], r[1], r[2]).multiplyScalar(SCALE).applyQuaternion(f.q);
+      if (c.at === 'toe') { sdSet(0, 0, 1); bB.set(0, .9, -.435).applyQuaternion(f.q); bA.y -= reachOf(bB, .07 * SCALE, 0); }
+      f.at.set(cop.g * COPE, c.at === 'deck' ? H : TUBE_Y + TUBE_R, rootPos.z).addScaledVector(along, (c.z || 0) * SCALE).sub(bA);
+      if (c.at === 'deck') { f.at.addScaledVector(c.dir, c.x * SCALE); f.at.y += c.lift; }
+    }
 
     function poseRider(st, dt, snap) {
       const side = num(st.pos.x, 7) < 0 ? -1 : 1, onDeck = st.phase === 'ready' && Math.abs(num(st.pos.x, 7)) < COPE + .4;
@@ -833,14 +931,13 @@
       const f = onDeck ? tB.set(-side, 0, .25) : tB.set(num(st.fwd.x, -1), num(st.fwd.y, 0), num(st.fwd.z, 0)); f.addScaledVector(n, -f.dot(n));
       if (f.lengthSq() < 1e-6) f.set(0, 0, 1).addScaledVector(n, -n.z); f.normalize();
       basis.makeBasis(tC.crossVectors(n, f), n, f); qWant.setFromRotationMatrix(basis);
-      const air = st.mode === 'air', bail = st.mode === 'bail', grind = st.mode === 'grind', ready = st.phase === 'ready';
-      if (snap) qBody.copy(qWant); else qBody.slerp(qWant, ease(bail ? 30 : deck.off.lengthSq() > .004 ? 24 : 90, dt));
-      rider.quaternion.copy(qBody); qInv.copy(qBody).invert();
+      const air = st.mode === 'air', bail = st.mode === 'bail', grind = st.mode === 'grind' || st.mode === 'lip', ready = st.phase === 'ready';
+      if (snap) qBase.copy(qWant); else qBase.slerp(qWant, ease(bail ? 30 : deck.off.lengthSq() > .004 ? 24 : 90, dt));
 
       const t = U.uTime.value, leg = clamp(num(st.leg, .7), 0, 1), tuck = clamp(num(st.tuck, 0), 0, 1), lean = num(st.lean, 0), w = want;
       lv.set(num(st.vel.x, 0), num(st.vel.y, 0), num(st.vel.z, 0)); const pace = clamp(num(st.pace, 1), .5, 3), speed = lv.length() * pace;
       w.hip = lerp(.62, 1.23, leg); w.hipZ = -.24 * (1 - leg); w.pitch = lerp(1.0, .16, leg); w.roll = -lean * .25; w.twist = 0;
-      w.stag = .17; w.wide = .145; w.foot = 0; w.ay = 0; w.az = 0; w.headP = -w.pitch * .72; w.headY = 0; w.pole = w.ay0 = w.az0 = w.ay1 = w.az1 = w.hold = w.kn = 0;
+      w.stag = .17; w.wide = .145; w.foot = 0; w.ay = 0; w.az = 0; w.headP = -w.pitch * .72; w.headY = 0; w.pole = w.ay0 = w.az0 = w.ay1 = w.az1 = w.hold = w.hold0 = w.kn = w.kn1 = 0;
       w.gx = -1; w.gy = 0; w.gz = 0; w.flex = .1;   // palm direction for the left hand (mirrored for the right) and wrist flexion; default: palms to the body
       // arms: relaxed half-fists beside the hips, drawn back in the crouch and swinging forward on extension
       w.lx = lerp(.40, .44, leg); w.ly = lerp(.78, 1.10, leg); w.lz = lerp(-.34, .16, leg); w.rx = lerp(-.42, -.44, leg); w.ry = lerp(.68, 1.13, leg); w.rz = lerp(.34, .0, leg);
@@ -870,22 +967,35 @@
         w.lx = lerp(O[0], .27, tuck); w.ly = lerp(O[1], .58, tuck); w.lz = lerp(O[2], .27, tuck); w.rx = lerp(O[3], -.27, tuck); w.ry = lerp(O[4], .50, tuck); w.rz = lerp(O[5], .22, tuck); w.headY = lerp(-.15, 0, tuck);
         w.gx = lerp(0, -1, tuck); w.gy = lerp(-1, 0, tuck); w.gz = lerp(.45, -.35, tuck); w.flex = lerp(.22, .1, tuck);
         if (st.grab) {
-          w.hip = .80; w.hipZ = -.10; w.pitch = .72; w.roll = .20; w.headP = -.05; w.headY = .3; w.stag = 0; w.wide = .19;
-          w.ay1 = .32; w.az1 = .28; w.az0 = -.40;
-          w.hold = 1; w.gx = 0; w.gy = -1; w.gz = .45; w.flex = .22;   // right hand is solved onto the boot below
-          w.kn = .75; w.twist = -.18; w.lx = .66; w.ly = 1.50; w.lz = -.34;
+          w.gx = 0; w.gy = -1; w.gz = .45; w.flex = .22; w.stag = 0;   // grabbing hands are solved onto the boots below
+          const G = st.grabTrick;
+          if (G === 'liukang') {          // flying kick: front leg straight out, back leg folded and held, chest back
+            w.hip = .84; w.hipZ = -.06; w.pitch = .30; w.roll = -.12; w.twist = -.10; w.headP = -.05; w.headY = .2; w.wide = .13;
+            w.ay0 = .46; w.az0 = .84; w.ay1 = .30; w.az1 = -.02; w.kn1 = 1.0; w.hold = 1; w.lx = .62; w.ly = 1.72; w.lz = -.30;
+          } else if (G === 'method') {    // bow: hips pushed out, both heels folded up behind the back
+            w.hip = 1.00; w.hipZ = .16; w.pitch = -.42; w.roll = .10; w.twist = -.25; w.headP = .15; w.headY = .35; w.wide = .13; w.pole = 1;
+            w.ay0 = w.ay1 = .50; w.az0 = w.az1 = -.40; w.foot = .75; w.hold = 1; w.lx = .52; w.ly = 2.02; w.lz = .30;
+          } else if (G === 'cannonball') { // ball: knees to the chest, a hand on each boot
+            w.hip = .66; w.hipZ = -.22; w.pitch = .98; w.roll = 0; w.twist = 0; w.headP = -.25; w.headY = .25; w.wide = .12; w.ay0 = w.ay1 = .12; w.az0 = w.az1 = .16; w.kn = w.kn1 = .25; w.hold = w.hold0 = 1;
+          } else {
+            w.hip = .80; w.hipZ = -.10; w.pitch = .72; w.roll = .20; w.headP = -.05; w.headY = .3; w.wide = .19;
+            w.ay1 = .32; w.az1 = .28; w.az0 = -.40; w.hold = 1; w.kn = .75; w.twist = -.18; w.lx = .66; w.ly = 1.50; w.lz = -.34;
+          }
         }
-      } else if (grind) {
-        const b = num(st.grind && st.grind.balance, 0);
-        w.hip = .84; w.hipZ = -.1; w.pitch = .5; w.roll = -b * .7; w.stag = .31; w.wide = 0; w.headP = -.3;
-        w.twist = .22; w.headY = -.12;
-        w.lx = .54; w.ly = 1.60 + b * .3 + Math.sin(t * 17) * .04; w.lz = .28; w.rx = -.68; w.ry = 1.02 - b * .3 + Math.cos(t * 15) * .04; w.rz = -.18; w.gx = 0; w.gy = -1; w.gz = .3; w.flex = .22;
       } else if (bail) {
         const k = Math.min(1, num(st.bail && st.bail.t, 1) * 3), wob = Math.sin(t * 22) * .08 * Math.min(1, speed / 3);
         w.hip = .53; w.hipZ = -.06; w.pitch = lerp(.7, -.85, k); w.headP = .45; w.headY = .55; w.twist = -.2; w.stag = .12; w.wide = .17; w.ay = -.12; w.az = -.47; w.foot = 1.25; w.pole = 1; w.roll = .5 * k + wob;
         // right hand braces low behind the hip, left one flails overhead
         w.lx = .46; w.ly = 1.34 + wob * 2; w.lz = .02; w.rx = -.45; w.ry = .17; w.rz = -.50; w.gx = 0; w.gy = -.6; w.gz = 1; w.flex = .4;
       }
+      stageCoping(st, w);
+      // Every change of stance (on, off, or variant) carries the drawn pose over and lets it die out within 0.11 s.
+      const key = cop.on ? cop.trick : 'free';
+      if (cop.on) { basis.makeBasis(tC.crossVectors(cop.up, cop.face), cop.up, cop.face); qBase.setFromRotationMatrix(basis); }
+      const was = mixer.key, swap = !snap && key !== was && (cop.on || mixer.cop); mixer.key = key; mixer.cop = cop.on;
+      if (snap) mixer.k = 0; else if (swap) { mixer.k = 1; mixer.fresh = true; mixer.q.copy(qWas).multiply(qI1.copy(qBase).invert()); } else mixer.k = Math.max(0, mixer.k - dt / .11);
+      const carry = smooth(mixer.k); qBody.identity().slerp(mixer.q, carry).multiply(qBase); if (!carry) qBody.copy(qBase);
+      rider.quaternion.copy(qBody); qInv.copy(qBody).invert();
       for (const k of PK) pose[k] = snap || pose[k] === undefined ? w[k] : pose[k] + (w[k] - pose[k]) * ease(k === 'hip' ? 60 : k[0] === 'l' || k[0] === 'r' ? 28 : 32, dt);
       const sub = steps(dt), h = dt / sub;
       for (let i = 0; i < sub; i++) { squashV += (-squash * 720 - squashV * 42) * h; squash += squashV * h; }
@@ -897,34 +1007,48 @@
       const tailA = spring('tail', P.pitch * .35 + .22 + Math.max(0, flow) + Math.max(0, lift), 200, 16) + Math.sin(flut) * .18 * Math.min(1, speed / 4);
       const ponyA = B.pony ? spring('pony', .45 + flow + lift, 140, 12) + Math.sin(flut * .8) * .2 : 0;
       const spread = (air && tuck < .5) || bail || grind;
-      const state = [spread || st.grab ? 'open' : 'curl', st.grab ? 'grab' : spread ? 'open' : 'curl'];
+      const state = [w.hold0 ? 'grab' : spread || st.grab ? 'open' : 'curl', w.hold ? 'grab' : spread ? 'open' : 'curl'];
+      for (let i = 0; i < 2; i++) if (cop.on && cop.plant[i]) state[i] = 'curl';
       if (!ready && !air && !bail && !grind && leg < .3) state[0] = state[1] = 'fist';
       const HANDS = ['fist', 'curl', 'open', 'grab'];
       for (let i = 0; i < 2; i++) for (const k of HANDS) B[k][i].visible = state[i] === k;
-      faceMat.uniforms.uMap.value = B.faces[bail ? 'pain' : air ? (st.grab || tuck < .5 ? 'grin' : 'focus') : grind ? 'grin' : !ready && leg < .45 ? 'focus' : 'cool'];
-      const r = lv.z * pace * dt / WHEEL; wheel = (wheel + (air ? speed * dt * 5 : r)) % 6.2832;
+      faceMat.uniforms.uMap.value = B.faces[bail ? 'pain' : st.mode === 'lip' ? (cop.trick === 'toestall' ? 'cool' : 'focus') : air ? (st.grab || tuck < .5 ? 'grin' : 'focus') : grind ? 'grin' : !ready && leg < .45 ? 'focus' : 'cool'];
+      const r = lv.z * pace * dt / WHEEL; wheel = (wheel + (cop.on ? 0 : air ? speed * dt * 5 : r)) % 6.2832;
 
-      const now = onDeck ? 'deck' : grind ? 'grind' : st.mode === 'ground' && deck.off.lengthSq() < .01 ? 'ramp' : null;
-      if (snap) grip01 = now ? 1 : 0; else if (now && now !== kind) grip01 = 0; else grip01 = clamp(grip01 + (now ? dt / .05 : -dt / .05), 0, 1);
+      const now = onDeck ? 'deck' : cop.on ? 'coping' : st.mode === 'ground' && deck.off.lengthSq() < .01 ? 'ramp' : null;
+      if (snap) grip01 = now ? 1 : 0; else if (swap && !now) grip01 = 0; else if (now && now !== kind) grip01 = cop.on || swap ? 1 : 0; else grip01 = clamp(grip01 + (now ? dt / .05 : -dt / .05), 0, 1);
       if (now) kind = now;
       hop.multiplyScalar(snap ? 0 : Math.exp(-dt / .035)); if (arc) { ride(rootPos.x, rootPos.y); hop.set(SD.x, SD.y, 0).multiplyScalar(arc * (pv180.kind === 'kickturn' ? .07 : .12)); }
 
       function solve() {
-        rider.position.copy(rootPos).add(deck.off).add(hop).add(push); rider.updateMatrix(); rider.matrixWorld.copy(rider.matrix);
+        rider.position.copy(rootPos).add(deck.off).add(hop);
+        if (cop.on) {
+          rider.position.set(cop.g * COPE, H, rootPos.z); const n = (cop.plant[0] ? 1 : 0) + (cop.plant[1] ? 1 : 0);
+          if (n) {   // hang the body on the planted arm: the shoulder stands over the hand, everything else follows
+            eul.set(P.pitch, P.twist, P.roll); qT.setFromEuler(eul); tB.set(0, 0, 0);
+            for (let i = 0; i < 2; i++) if (cop.plant[i]) tB.add(tA.set((i ? -1 : 1) * (B.female ? .163 : .197), SH - .04, 0).applyQuaternion(qT).multiplyScalar(1 / n));
+            tB.x += -lean * .05; tB.y += hipY + .04; tB.z += P.hipZ; tB.multiplyScalar(SCALE).applyQuaternion(qBase);
+            rider.position.copy(cop.hand).addScaledVector(cop.wall, .10 + .16).sub(tB); rider.position.y += .06 + cop.len * (A1 + A2) * SCALE;
+          }
+        }
+        if (mixer.fresh) mixer.root.subVectors(rootWas, rider.position); rider.position.addScaledVector(mixer.root, carry).add(push); rider.updateMatrix(); rider.matrixWorld.copy(rider.matrix);
         hipJ.set(-lean * .05, hipY, P.hipZ);
         for (let i = 0; i < 2; i++) {   // skates first: free pose, blended onto the ground, then lifted clear of coping and walls
           const s = i ? -1 : 1, f = feet[i];
           qF.setFromEuler(eul.set(P.foot + (air ? .05 + s * .12 : 0) - (i ? P.az1 : P.az0) * 1.6, s * (air ? .12 : .03), 0));
-          if (grip01 > 0) fitFoot(f, i);
+          if (grip01 > 0) cop.on ? fitCoping(f, i) : fitFoot(f, i);
           if (grip01 < 1) {
             tA.set(0, -ANK, 0).applyQuaternion(qF); tA.x += s * P.wide; tA.y += ANK + P.ay + (i ? P.ay1 : P.ay0); tA.z += s * P.stag + P.az + (i ? P.az1 : P.az0);
             tA.multiplyScalar(SCALE).applyQuaternion(qBody).add(rider.position); qF.premultiply(qBody);
             if (grip01 > 0) { f.at.lerp(tA, 1 - grip01); f.q.slerp(qF, 1 - grip01); } else { f.at.copy(tA); f.q.copy(qF); }
           }
+          if (mixer.fresh) { mixer.foot[i].subVectors(footWas[i], f.at); mixer.fq[i].copy(footQ[i]).multiply(qI1.copy(f.q).invert()); }
+          if (carry) { f.at.addScaledVector(mixer.foot[i], carry); f.q.premultiply(qI1.identity().slerp(mixer.fq[i], carry)); }
           axes(f); f.raise.set(0, 0, 0);
-          for (let k = 0; k < 5; k++) { hit.d = 0; footHit(f, i, 0, 0); if (hit.d > -1e-4) break; tA.set(-hit.x * hit.d, -hit.y * hit.d, 0); f.at.add(tA); f.raise.add(tA); }
+          for (let k = 0; k < 12; k++) { hit.d = 0; footHit(f, i, 0, 0); if (hit.d > -1e-4) break; tA.set(-hit.x * hit.d, -hit.y * hit.d, 0); f.at.add(tA); f.raise.add(tA); }
           toBody(local(f, 0, ANK, 0, ankles[i]));
         }
+        mixer.fresh = false;
         for (let k = 0; k < 4; k++) {   // the pelvis gives way before a leg is overstretched
           const i = k & 1, s = i ? -1 : 1; tA.set(hipJ.x + s * .088, hipJ.y - .02, hipJ.z).sub(ankles[i]); const d = tA.length(), over = d - (L1 + L2) * .996; if (over > 0) hipJ.addScaledVector(tA, -over / d);
         }
@@ -939,7 +1063,7 @@
         for (let i = 0; i < 2; i++) {
           const s = i ? -1 : 1, an = ankles[i], f = feet[i];
           joint.set(hipJ.x + s * .088, hipJ.y - .02, hipJ.z);
-          pole.set(s * (.12 + (i ? 0 : P.kn)), -.75 * P.pole, 1); ik(joint, an, L1, L2, pole, tC);
+          pole.set(s * (.12 + (i ? P.kn1 : P.kn)), -.75 * P.pole, 1); ik(joint, an, L1, L2, pole, tC);
           setBone(B.thigh[i], joint, tC, Z_); setBone(B.shin[i], tC, an, P.pole > .5 ? tB.set(0, -1, .3) : Z_);
           const sk = B.skate[i]; sk.quaternion.copy(qInv).multiply(f.q);
           sk.position.set(0, -ANK, 0).applyQuaternion(sk.quaternion).add(an); f.at.copy(sk.position).multiplyScalar(SCALE).applyQuaternion(qBody).add(rider.position);
@@ -948,19 +1072,25 @@
             a.quaternion.copy(sk.quaternion).multiply(qT.setFromAxisAngle(X_, wheel));
           }
           const sh = shoulders[i].set(s * (B.female ? .163 : .197), SH - .04, 0).applyQuaternion(tq).add(B.torso.position);
-          const goal = hands[i]; i ? goal.set(P.rx, P.ry, P.rz) : goal.set(P.lx, P.ly, P.lz);
-          if (!ready && !bail) goal.y += (hipY - P.hip) * .6;
-          const hold = i ? P.hold : 0, arm = B.arms[i], brace = bail && i ? Math.min(1, num(st.bail && st.bail.t, 1) * 6) : 0;
+          const pin = cop.on && cop.plant[i], goal = hands[i]; i ? goal.set(P.rx, P.ry, P.rz) : goal.set(P.lx, P.ly, P.lz);
+          if (pin) {   // palm on top of the tube, fingers over the far side
+            const both = cop.plant[0] && cop.plant[1] ? (shoulders[i].dot(tB.copy(CAMZ).applyQuaternion(qInv)) > 0 ? .34 : -.34) : 0;
+            toBody(goal.copy(cop.hand).addScaledVector(cop.wall, .125).addScaledVector(CAMZ, both * SCALE)); goal.addScaledVector(tB.copy(Y_).applyQuaternion(qInv), .04);
+          } else if (!ready && !bail && !cop.on) goal.y += (hipY - P.hip) * .6;
+          const hold = pin ? 0 : i ? P.hold : P.hold0, arm = B.arms[i], brace = bail && i ? Math.min(1, num(st.bail && st.bail.t, 1) * 6) : 0;
           for (let n = 0; n < 5; n++) {   // a hand that would reach into the ramp slides along it instead; the bracing hand is laid onto it
-            const ha = tA.copy(goal); pole.set(s * .7, -.5, -.8); grip.set(s * P.gx, P.gy, P.gz);
+            const ha = tA.copy(goal); pole.set(s * .7, -.5, -.8); grip.set(s * P.gx, P.gy, P.gz); if (pin) { grip.copy(cop.wall).applyQuaternion(qInv); pole.copy(cop.wall).multiplyScalar(-.6).addScaledVector(CAMZ, .5).applyQuaternion(qInv); }
             ik(sh, ha, A1, A2, pole, tC);
             if (hold > .02) {   // wrap the hand around the outside of the boot: fingertips meet the grip point, wrist stays straight
-              const free = tG.copy(ha), at = tH.set(-.114, .151, .018).applyQuaternion(sk.quaternion).add(sk.position), reach = .134 * B.grab[1].scale.x / 1.28;
+              const free = tG.copy(ha), at = tH.set(s * .114, .151, .018).applyQuaternion(sk.quaternion).add(sk.position), reach = .134 * B.grab[i].scale.x / 1.28;
               for (let k = 0; k < 4; k++) { ha.sub(tC).normalize().multiplyScalar(-reach).add(at); ha.lerp(free, 1 - hold); ik(sh, ha, A1, A2, pole, tC); }
-              grip.lerp(tH.set(1, -.12, 0).applyQuaternion(sk.quaternion), hold);
+              grip.lerp(tH.set(-s, -.12, 0).applyQuaternion(sk.quaternion), hold);
             }
             setBone(B.up[i], sh, tC, Z_); setBone(B.fore[i], tC, ha, grip);
-            const flex = clamp(P.flex * (1 - hold), -.5, .6), palm = B[state[i]][i]; B.fist[i].rotation.x = B.curl[i].rotation.x = B.open[i].rotation.x = B.grab[i].rotation.x = flex;
+            const flex = clamp(P.flex * (1 - hold), -.5, .6), palm = B[state[i]][i]; for (const k of HANDS) B[k][i].rotation.set(flex, 0, 0);
+            if (pin) {   // palm down, fingers over the far side of the tube, whatever the forearm does
+              bE.copy(cop.wall).applyQuaternion(qInv); bD.copy(Y_).applyQuaternion(qInv); mB.makeBasis(bC.crossVectors(bE, bD.negate()), bE, bD); palm.quaternion.copy(B.fore[i].quaternion).invert().multiply(qF.setFromRotationMatrix(mB));
+            }
             place(B.fore[i], rider); place(palm, B.fore[i]);
             hit.d = brace ? 1 : 0; boneHit(arm[0], 0, 0); boneHit(arm[1 + HANDS.indexOf(state[i])], 0, 0);
             const k = hit.d < 0 ? 1 : brace; if (Math.abs(hit.d) < 1e-3 || hold > .02 || hit.d === 1) break;
@@ -984,7 +1114,7 @@
         const far = Math.hypot(ox, oy); if (far < 5e-4) break;
         push.x += ox; push.y += oy; if (pass === 4) { rider.position.x += ox; rider.position.y += oy; }
       }
-      drawn.subVectors(rider.position, rootPos);
+      drawn.subVectors(rider.position, rootPos); rootWas.copy(rider.position); qWas.copy(qBody); for (let i = 0; i < 2; i++) { footWas[i].copy(feet[i].at); footQ[i].copy(feet[i].q); }
     }
 
     // ───────── shadow decal, bent to the transition
@@ -997,7 +1127,7 @@
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide, uniforms: Object.assign({ uA: { value: .8 } }, U),
       vertexShader: BEND + 'varying vec2 vP; varying float vCut; void main(){ vP = position.xz; vec4 w = bent(modelMatrix, position); vCut = abs(normalize(modelMatrix[1].xyz).y) < .9 ? w.y - 4.46 : -1.; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform float uDpr, uA; varying vec2 vP; varying float vCut; ${HALFTONE}
-        void main(){ if (vCut > 0.) discard; float r = length(vP), a = r < .74 ? 1. : dots(4., .5 * (1. - (r - .74) / .26)); if (a < .4) discard; gl_FragColor = vec4(.086,.07,.14, uA); }`,
+        void main(){ if (vCut > 0.) discard; float r = length(vP), a = r < .74 ? 1. : smoothstep(.10, -.10, length(fract(mat2(.7071,-.7071,.7071,.7071) * vP * 15.) - .5) - .5 * (1. - (r - .74) / .26)); if (a < .4) discard; gl_FragColor = vec4(.086,.07,.14, uA); }`,
     }), 1);
     shadow.frustumCulled = false; shadow.matrixAutoUpdate = false;
     function decalMatrix(out, p, z, sx, sz) {
@@ -1007,7 +1137,7 @@
     function surfaceAt(st) {
       if (st.phase === 'ready') return { x: rider.position.x, y: H, nx: 0, ny: 1, k: 0 };
       if (st.mode === 'air') return surfaceBelow(clamp(st.pos.x, -6.85, 6.85));   // stays on the landing wall
-      if (Math.abs(st.pos.x) > COPE + .02 || st.mode === 'grind') return { x: st.pos.x, y: st.pos.y, nx: 0, ny: 1, k: 0 };
+      if (Math.abs(st.pos.x) > COPE + .02 || st.mode === 'grind' || st.mode === 'lip') return { x: st.pos.x, y: st.pos.y, nx: 0, ny: 1, k: 0 };
       return rampPoint(num(st.s, 0));
     }
 
@@ -1016,15 +1146,20 @@
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, side: THREE.DoubleSide,
       uniforms: Object.assign({ uBand: { value: V(0, 0, 1) }, uZ: { value: 0 }, uOn: { value: 0 }, uLime: { value: col(C.lime) } }, U),   // uBand = arc angles from / to, wall
       vertexShader: 'uniform vec3 uBand; uniform float uZ; varying vec2 vP; void main(){ vP = vec2(position.x, position.y * 2.); float a = mix(uBand.x, uBand.y, position.x), r = 3.985; gl_Position = projectionMatrix * viewMatrix * vec4(uBand.z * (3. + r * sin(a)), 4. - r * cos(a), uZ + position.y * 4.4, 1.); }',
-      fragmentShader: `uniform float uDpr, uOn; uniform vec3 uLime; varying vec2 vP; ${HALFTONE}
-        void main(){ float e = min(vP.x, 1. - vP.x) * 2., k = smoothstep(1., .45, abs(vP.y)) * smoothstep(0., .5, e) * uOn; float a = mix(dots(6., k * .62), 1., smoothstep(.8, 1., k)); if (a < .1) discard; gl_FragColor = vec4(uLime, a * .62 * uOn); }`,
+      fragmentShader: `uniform float uOn; uniform vec3 uLime; varying vec2 vP;
+        void main(){ float e = min(vP.x, 1. - vP.x) * 2.; gl_FragColor = vec4(uLime, .5 * uOn * smoothstep(1., .45, abs(vP.y)) * smoothstep(0., .5, e)); }`,
     }), 1);
     cueBand.frustumCulled = false; cueBand.visible = false;
+    let cueSide = '';
     function paintCue(st) {
-      const z = st.cue && st.cue.zone, going = num(st.u, 0) < 0 ? -1 : 1, s = num(st.s, 0), on = !!z && st.mode === 'ground' && st.phase !== 'ready', u = cueBand.material.uniforms;
-      u.uOn.value += ((on ? 1 : 0) - u.uOn.value) * ease(18, frameDt); cueBand.visible = u.uOn.value > .04; if (!on) return;
-      const wall = Math.abs(s) > .3 ? Math.sign(s) : going, up = wall === going, arc = f => (up ? f : 1 - f) * Math.PI / 2;
-      u.uBand.value.set(arc(num(z[0], 0)), arc(num(z[1], 0)), wall); u.uZ.value = num(st.pos.z, 0);
+      const z = st.cue && st.cue.zone, going = num(st.u, 0) < 0 ? -1 : 1, s = num(st.s, 0), u = cueBand.material.uniforms, b = u.uBand.value;
+      const wall = Math.abs(s) > .3 ? Math.sign(s) : going, up = wall === going, arc = f => (up ? f : 1 - f) * Math.PI / 2, side = wall + '|' + up;
+      const want = !!z && st.mode === 'ground' && st.phase !== 'ready', on = want && (side === cueSide || u.uOn.value === 0);   // the old band leaves before the next one appears
+      if (on) {
+        const k = u.uOn.value === 0 ? 1 : ease(6, frameDt), z0 = num(st.pos.z, 0); cueSide = side;
+        b.set(lerp(b.x, arc(num(z[0], 0)), k), lerp(b.y, arc(num(z[1], 0)), k), wall); u.uZ.value = lerp(u.uZ.value, z0, k);
+      }
+      u.uOn.value = clamp(u.uOn.value + (on ? frameDt : -frameDt) / .22, 0, 1); cueBand.visible = u.uOn.value > 0;
     }
 
     // ───────── wheel ribbons
@@ -1038,19 +1173,20 @@
       const m = add(g, new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
         vertexShader: 'attribute vec4 tint; attribute float edge; varying vec4 vT; varying float vSide; void main(){ vT = tint; vSide = edge; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-        fragmentShader: 'varying vec4 vT; varying float vSide; void main(){ if (vT.a < .02) discard; gl_FragColor = vec4(abs(vSide) > .78 ? vec3(.086,.07,.14) : vT.rgb, min(.92, vT.a * 1.6)); }',
+        fragmentShader: 'varying vec4 vT; varying float vSide; void main(){ if (vT.a < .02) discard; float e = abs(vSide); gl_FragColor = vec4(vT.rgb * mix(1., .62, smoothstep(.45, .8, e)), min(.9, vT.a * 1.4) * smoothstep(1., .75, e)); }',
       }), 2);
       m.frustumCulled = false; return { g, p, c, pts: [] };
     });
     const cCy = col(C.cyan), cLi = col(C.lime), cT = col(0);
     function updateTrails(st, dt) {
-      const live = st.phase !== 'ready' && st.mode !== 'bail' && st.mode !== 'air' && !(st.pivot && st.pivot.active), hype = clamp(num(st.hype, 0), 0, 1);
+      const live = st.phase !== 'ready' && st.mode === 'ground' && !(st.pivot && st.pivot.active), hype = clamp(num(st.hype, 0), 0, 1);
       trails.forEach((tr, i) => {
-        if (tr.mode !== st.mode) { tr.cut = true; tr.mode = st.mode; }   // ramp and coping are separate strokes
-        if (!live) tr.cut = true;
+        if (tr.mode !== st.mode) { tr.cut = true; tr.mode = st.mode; tr.wait = .2; }   // ramp and coping are separate strokes; none while the feet swing back onto the ramp
+        tr.wait = Math.max(0, num(tr.wait, 0) - dt); const on = live && !tr.wait;
+        if (!on) tr.cut = true;
         for (const q of tr.pts) q.t += dt;
         while (tr.pts.length && tr.pts[tr.pts.length - 1].t > TRAIL_T) tr.pts.pop();
-        if (live && num(st.speed, 0) > .8) {
+        if (on && num(st.speed, 0) > .8) {
           const f = feet[i]; axes(f); tA.copy(f.at).addScaledVector(f.y, .012); tB.copy(f.x); if (tr.pts[0] && tr.pts[0].side.dot(tB) < 0) tB.negate();
           if (tr.pts[0] && tr.pts[0].pos.distanceToSquared(tA) > .36) tr.cut = true;
           if (tr.cut) { if (tr.pts[0]) tr.pts.unshift({ pos: tr.pts[0].pos.clone(), side: tr.pts[0].side.clone(), t: 0, off: true }); tr.pts.unshift({ pos: tA.clone(), side: tB.clone(), t: 0, off: true }); tr.cut = false; }   // new contact: never bridge the gap
@@ -1078,7 +1214,7 @@
     const rMesh = new THREE.InstancedMesh(ringGeo, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
       vertexShader: BEND + 'varying vec3 vC; varying float vR; attribute float fade; varying float vF, vCut; void main(){ vC = instanceColor; vF = fade; vR = length(position.xz); vec4 w = bent(instanceMatrix, position); vCut = abs(normalize(instanceMatrix[1].xyz).y) < .9 ? w.y - 4.46 : -1.; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'varying vec3 vC; varying float vR, vF, vCut; void main(){ if (vCut > 0. || vR < .78 + vF * .22) discard; gl_FragColor = vec4(vR > mix(.93, 1., vF) ? vec3(.086,.07,.14) : vC, 1.); }',
+      fragmentShader: 'varying vec3 vC; varying float vR, vF, vCut; void main(){ if (vCut > 0.) discard; float e = smoothstep(.78, .84, vR) * smoothstep(1., .94, vR); gl_FragColor = vec4(vC, .7 * e * smoothstep(0., .3, vF) * smoothstep(1., .5, vF)); }',
     }), RN);
     const fade = new THREE.InstancedBufferAttribute(new Float32Array(RN), 1); ringGeo.setAttribute('fade', fade);
     for (let i = 0; i < RN; i++) rMesh.setColorAt(i, cCy); rMesh.frustumCulled = false; rMesh.renderOrder = 3; scene.add(rMesh);
@@ -1096,11 +1232,16 @@
           size * (.6 + Math.random() * .8), life * (.6 + Math.random() * .6), colors[i % colors.length], grav, long);
       }
     }
-    let sparkAcc = 0, jumpT = 0, lineKick = 0;
+    let sparkAcc = 0, jumpT = 0;
     function updateFx(st, dt) {
-      if (st.mode === 'grind' && st.grind && st.grind.active) {
-        sparkAcc += dt * (low ? 45 : 90);
-        while (sparkAcc > 1) { sparkAcc--; emit(st.pos.x + rr(.08), st.pos.y + .02, st.pos.z + rr(.2), rr(1.6), 1 + Math.random() * 2.6, -Math.sign(num(st.vel.z, 1)) * (1 + Math.random() * 3), .035, .4, Math.random() > .4 ? 0xfff3b0 : 0xff8a3d, 9, 1); }
+      if (st.mode === 'grind' && cop.on) {   // only where metal or plate really touches the tube
+        const vz = num(st.vel.z, 0) * num(st.pace, 1); sparkAcc += dt * Math.min(1, Math.abs(vz) / 2.5) * (low ? .5 : 1) * 60;
+        while (sparkAcc > 1) {
+          sparkAcc--; const i = Math.random() < .5 ? 0 : 1, c = cop.feet[i]; if (c.at === 'free' || c.at === 'deck') continue;
+          const metal = c.at === 'truck' || c.at === 'back'; if (!metal && Math.random() > .3) continue;
+          const f = feet[i]; axes(f); local(f, 0, REST[c.at][1], c.at === 'truck' ? (Math.random() < .5 ? .175 : -.15) : c.at === 'back' ? -.15 : 0, tA);
+          emit(cop.g * COPE + rr(.03), TUBE_Y + TUBE_R + .01, tA.z + rr(.05), rr(1.1) - cop.g * .5, .6 + Math.random() * (metal ? 2 : .8), -Math.sign(vz) * (.8 + Math.random() * 2), metal ? .032 : .026, metal ? .34 : .26, metal ? (Math.random() > .4 ? 0xfff3b0 : 0xff8a3d) : 0xd9a066, 9, 1);
+        }
       }
       for (let i = 0; i < PN; i++) {
         const p = parts[i]; if (p.life <= 0) { pMesh.setMatrixAt(i, NOWHERE); continue; }
@@ -1115,7 +1256,7 @@
       for (let i = 0; i < RN; i++) {
         const r = rings[i]; r.t += dt; const k = r.t / r.dur;
         if (k >= 1 || !r.p) { rMesh.setMatrixAt(i, NOWHERE); fade.setX(i, 1); continue; }
-        const e = 1 - Math.pow(1 - k, 3), s = Math.max(.05, r.size * e); rMesh.setMatrixAt(i, decalMatrix(mT, r.p, r.z, s, s)); fade.setX(i, k * k);
+        const e = 1 - Math.pow(1 - k, 3), s = Math.max(.05, r.size * e); rMesh.setMatrixAt(i, decalMatrix(mT, r.p, r.z, s, s)); fade.setX(i, k);
       }
       rMesh.instanceMatrix.needsUpdate = fade.needsUpdate = true;
     }
@@ -1136,87 +1277,76 @@
         }`,
     }), 1);
     star.frustumCulled = false; star.visible = false;
-    let slowmo = false, slowK = 0, starT = 0, starK = 0;
+    let starT = 0, starK = 0;
 
     // ───────── screen-space overlays
     const quad = new THREE.PlaneGeometry(2, 2);
     const lines = add(quad, new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false,
-      uniforms: Object.assign({ uAmt: { value: 0 }, uCtr: { value: new THREE.Vector2(.5, .5) } }, U),
+      uniforms: Object.assign({}, U, { uAmt: { value: 0 }, uCtr: { value: new THREE.Vector2(.5, .5) }, uAnchor: { value: new THREE.Vector2() } }),
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: `
-        uniform vec2 uRes, uCtr; uniform float uAmt, uTime, uDpr; varying vec2 vUv;
+        uniform vec2 uRes, uCtr; uniform float uAmt, uDpr; varying vec2 vUv;
         ${HALFTONE}
         float h(float n){ return fract(sin(n * 127.1) * 43758.5453); }
         void main(){
           vec2 d = (vUv - uCtr) * vec2(uRes.x / uRes.y, 1.) / max(1., uRes.x / uRes.y) * 2.;
-          float a = (atan(d.y, d.x) / 6.28318 + .5) * 130., id = floor(a), tick = floor(uTime * 14.);
-          float k = h(id + tick * 17.), start = mix(1.2, .8, uAmt) + h(id * 3. + tick) * .35, r = length(d);
-          float w = .27 * smoothstep(start, start + .8, r) * step(1. - uAmt * .55, k);
+          float a = (atan(d.y, d.x) / 6.28318 + .5) * 130., id = floor(a);
+          float k = h(id), start = 1. + h(id * 3.) * .35, r = length(d);   // every streak keeps its place, only its strength changes
+          float w = .27 * smoothstep(start, start + .8, r) * step(.72, k);
           float e = abs(fract(a) - .5), aa = fwidth(a) + .002;
-          if (w > .035 && r > start && e < w + aa && aa < .5) {
-            gl_FragColor = vec4(k > .93 ? vec3(1.,.99,.96) : vec3(.086,.07,.14), .92 * smoothstep(w + aa, w - aa, e)); return;
+          if (uAmt > .01 && w > .035 && r > start && e < w + aa && aa < .5) {
+            gl_FragColor = vec4(k > .93 ? vec3(1.,.99,.96) : vec3(.086,.07,.14), .42 * uAmt * smoothstep(w + aa, w - aa, e)); return;
           }
           // paper tooth + halftone corner print, always on
           vec2 q = floor(gl_FragCoord.xy / uDpr), c = abs(vUv * 2. - 1.);
           float g = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) - .5;
           float v = smoothstep(1.08, 1.5, length(c)), m = v > .01 ? dots(7., v * .46) * .2 : 0.;
           vec3 ink = vUv.y > .5 ? vec3(.80,.20,.24) : vec3(.24,.12,.50);
-          gl_FragColor = m > .02 ? vec4(ink, m) : vec4(g > 0. ? vec3(1.,.98,.9) : vec3(.3,.12,.22), abs(g) * .10);
+          gl_FragColor = m > .02 ? vec4(ink, m) : vec4(g > 0. ? vec3(1.,.98,.9) : vec3(.3,.12,.22), abs(g) * .07);
         }`,
     }), 50); lines.frustumCulled = false;
-    const invert = add(quad, new THREE.MeshBasicMaterial({ color: 0xffffff }), 60);
-    invert.material = new THREE.ShaderMaterial({
-      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.ZeroFactor,
-      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,   // keep the canvas opaque
-      vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }',
-    });
-    invert.frustumCulled = false; invert.visible = false;
-    let invFrames = 0, invTime = 0;
-
     // ───────── camera
-    const cam = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: 0, vair: 0, d: 0, vd: 0, kick: 0, vkick: 0, shake: 0, pulse: 0, init: false };
-    // Critically damped spring. With `lead` it runs in the frame of the moving target: no trailing at constant speed.
-    function damp(o, k, target, time, dt, lead) {
-      if (!(dt > 0)) return;
-      const v = 'v' + k, was = o['t' + k] === undefined ? target : o['t' + k], tv = lead ? (target - was) / dt : 0; o['t' + k] = target;
-      o[v] += num(o['s' + k], tv) - tv; o['s' + k] = tv;   // the camera's own speed stays continuous when the target's changes
-      const w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), c = o[k] - (lead ? was : target), t = (o[v] + w * c) * dt;
+    // Broadcast tripod: one wide shot that holds the flat and both copings. The skater moves, the stage stands still.
+    // It never follows the skater from wall to wall. Only slow corrections: a dolly along the coping, a rise with a slight widening for very high airs, and in portrait, where the pipe does not fit, a slow truck toward the wall the skater is heading for.
+    const cam = { pan: 0, vpan: 0, z: 0, vz: 0, over: 0, vover: 0, top: 0, bump: 0, init: false }, aim = V();
+    const SKATER = 2.75, FRAME = .195, SEEN = 13;   // metres standing; share of the view height
+    function damp(o, k, target, time, dt) {   // critically damped spring
+      const v = 'v' + k, w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), c = o[k] - target, t = (o[v] + w * c) * dt;
       o[v] = (o[v] - w * t) * e; o[k] = target + (c + t) * e;
     }
     const pv = V(), PORTRAIT_SAFE = { top: 130, right: 0, bottom: 300, left: 0 }, NO_SAFE = { top: 0, right: 0, bottom: 0, left: 0 };
     let safe = null;
+    // Portrait look-ahead by place, not by speed: the shot starts back while the skater still falls and is at the far wall when they get there.
+    const TRAVEL = 2.15;
+    function follow(st) {
+      const s = num(st.s, 0), wall = num(st.wall, 1) < 0 ? -1 : 1;
+      if (st.phase === 'ready') return wall * TRAVEL;
+      if (st.mode === 'air') return wall * TRAVEL * (num(st.vel.y, 0) > 0 ? 1 : lerp(.2, 1, clamp(num(st.airHeight, 0) / Math.max(.3, num(st.apex, 0)), 0, 1)));
+      if (st.mode === 'grind' || st.mode === 'lip') return wall * TRAVEL;
+      const go = num(st.u, 0) < 0 ? -1 : 1; return go * TRAVEL * clamp(lerp(-.2, 1, (s * go / S_LIP + 1) / 1.5), -1, 1);
+    }
     function updateCamera(st, dt, snap) {
-      const ah = Math.max(0, st.mode === 'air' ? num(st.airHeight, 0) : 0), p = st.pos, wall = clamp(Math.abs(p.x) / 7, 0, 1);
-      const near = clamp(ah / 1.3, 0, 1), high = Math.max(0, ah - 3.2);   // hero framing: airs pull the camera in, landings hand back the wide view
-      const tx = p.x * (portrait ? .76 : lerp(.44, .76, near)) + clamp(num(st.vel.x, 0) * .04, -.4, .4), ty = p.y, tz = clamp(p.z, -5, 5) * .7;
-      const lag = Math.max(0, tz - p.z);   // far-side riders must not shrink further
-      const td = lerp(portrait ? lerp(14.5, 9.8, wall * wall) : lerp(9.6, 8.6, wall), (portrait ? 8.5 : 7.3) + high * .8, near) - lag * .7;
-      if (snap || !cam.init) Object.assign(cam, { x: tx, y: ty, z: tz, d: td, air: ah, tx, ty, tz, sx: 0, sy: 0, sz: 0, vx: 0, vy: 0, vz: 0, vd: 0, vair: 0, kick: 0, vkick: 0, shake: 0, pulse: 0, init: true });
-      else { damp(cam, 'x', tx, .16, dt, 1); damp(cam, 'y', ty, .14, dt, 1); damp(cam, 'z', tz, .22, dt, 1); damp(cam, 'd', td, .2, dt); damp(cam, 'air', ah, .12, dt); }
-      for (let i = 0, n = steps(dt); i < n; i++) { cam.vkick += (-cam.kick * 400 - cam.vkick * 34) * dt / n; cam.kick += cam.vkick * dt / n; }
-      cam.shake *= Math.exp(-11 * dt); cam.pulse *= Math.exp(-13 * dt);
-      const swell = clamp(cam.air / 3, 0, 1), base = portrait ? 60 : 52;
-      camera.fov = base + (portrait ? 2 : 8) * swell * (2 - swell) - 2.4 * cam.pulse - (calm ? 0 : 3.5 * slowK);
-      const t = U.uTime.value, sx = cam.shake * Math.sin(t * 71) * .22, sy = cam.shake * Math.cos(t * 83) * .18;
-      camera.position.set(cam.x * .82 + 1.1 + sx, 3.1 + cam.y * .34 + cam.kick + sy, cam.z + cam.d);
-      const hero = clamp(cam.air / 1.3, 0, 1), wide = (portrait ? 1.45 : 1.75) + cam.y * (portrait ? .82 : .62);
-      camera.lookAt(cam.x + sx * .5, lerp(wide, cam.y - (portrait ? .1 : .5), hero * hero * (3 - 2 * hero)) + cam.kick * .5, cam.z - 1);
-      camera.updateMatrixWorld(true);
-      // Optical centre = centre of the area free of DOM chrome; then clamp the rider's body into that area.
       const a = safe || (portrait ? PORTRAIT_SAFE : NO_SAFE), fw = Math.max(80, W - a.left - a.right), fh = Math.max(80, HH - a.top - a.bottom);
-      let ox = W / 2 - (a.left + fw / 2), oy = HH / 2 - (a.top + fh / 2);
-      camera.setViewOffset(W, HH, ox, oy, W, HH);
-      pv.copy(Y_).applyQuaternion(rider.quaternion).multiplyScalar(.95).add(rider.position).project(camera);
-      const bx = (pv.x * .5 + .5) * W, by = (.5 - pv.y * .5) * HH;
-      const m = Math.min(1.6 * HH / (2 * cam.d * Math.tan(camera.fov * Math.PI / 360)), fw * .4, fh * .4);
-      ox += bx - clamp(bx, a.left + m, a.left + fw - m); oy += by - clamp(by, a.top + m, a.top + fh - m);
-      camera.setViewOffset(W, HH, ox, oy, W, HH);
+      const ppm = Math.min(HH * FRAME / SKATER, fw / (portrait ? SEEN : 15.6)), half = fh / ppm / 2, midY = portrait ? 4.4 : 3.7;   // pixels per metre in the skater's plane
+      cam.top = st.mode === 'air' ? Math.max(cam.top, num(st.apex, 0)) : cam.top * Math.exp(-dt / (portrait ? 45 : 8));   // remembers the last big air: no pumping between walls
+      const over = Math.max(0, H + cam.top + 2.4 - midY - half), pan = portrait ? follow(st) : 0;
+      const pz = num(st.pos.z, 0), z = Math.sign(pz) * Math.max(0, Math.min(5, Math.abs(pz)) - 1) * (portrait ? .8 : .4);   // small wanders along the coping leave the camera alone
+      if (snap || !cam.init) Object.assign(cam, { pan, z, over, vpan: 0, vz: 0, vover: 0, bump: 0, init: true });
+      else { damp(cam, 'pan', pan, .58, dt); damp(cam, 'z', z, 1.6, dt); damp(cam, 'over', over, .9, dt); }
+      cam.bump = Math.max(0, cam.bump - dt);
+      const dist = portrait ? 36 : 18, y = midY + cam.over * (portrait ? .85 : .55), jolt = cam.bump > 0 ? .025 * Math.sin(cam.bump * 40) * cam.bump / .3 : 0;
+      camera.fov = 2 * Math.atan(HH / ppm * (1 + (portrait ? 0 : cam.over * .45 / half)) / 2 / dist) * 180 / Math.PI;
+      camera.position.set((portrait ? cam.pan : 0) + .8, midY + dist * .17, cam.z + dist); aim.set(cam.pan, y + jolt, cam.z);
+      camera.up.set(0, 1, 0); camera.lookAt(aim); camera.updateMatrixWorld(true);
+      camera.setViewOffset(W, HH, W / 2 - (a.left + fw / 2), HH / 2 - (a.top + fh / 2), W, HH);   // the aim sits in the centre of the area free of controls
+      pv.set(0, 0, 0).project(camera); U.uAnchor.value.set((pv.x * .5 + .5) * W * U.uDpr.value, (pv.y * .5 + .5) * HH * U.uDpr.value);
+      lines.material.uniforms.uCtr.value.set((a.left + fw / 2) / W, 1 - (a.top + fh / 2) / HH);
     }
 
-    // Follows the drawn rider: `drawn` is its offset from the simulated position (deck pose, hop lift, clearance).
-    function project(v) {
-      pv.set(v.x, v.y, v.z).add(drawn).project(camera);
+    // Follows the drawn rider: `drawn` is its offset from the simulated position (deck pose, hop lift, clearance). `raw` is for fixed points of the ramp.
+    function project(v, raw) {
+      pv.set(v.x, v.y, v.z); if (!raw) pv.add(drawn); pv.project(camera);
       const x = (pv.x * .5 + .5) * W, y = (.5 - pv.y * .5) * HH;
       return { x, y, visible: pv.z > -1 && pv.z < 1 && x >= 0 && x <= W && y >= 0 && y <= HH };
     }
@@ -1226,14 +1356,14 @@
         W = Math.max(1, w); HH = Math.max(1, h); portrait = W / HH < .9;
         const d = Math.min(num(dpr, 1), low ? 1.5 : 2);
         renderer.setPixelRatio(d); renderer.setSize(W, HH, false);
-        U.uDpr.value = d; U.uRes.value.set(W * d, HH * d); U.uPx.value = Math.min(W, HH) < 560 ? 1.5 : 2.4;
+        U.uDpr.value = d; U.uRes.value.set(W * d, HH * d); U.uPx.value = Math.min(W, HH) < 560 ? 1 : 1.9;
         camera.aspect = W / HH; camera.updateProjectionMatrix();
       },
-      setSlowmo(on) { slowmo = !!on; },
+      setSlowmo() {},   // slow motion is the shell's clock; the picture stays still
       setSafeArea(a) { safe = a ? { top: num(a.top, 0), right: num(a.right, 0), bottom: num(a.bottom, 0), left: num(a.left, 0) } : null; },
       setCharacter(c) { buildRider(c === 'female' ? 'female' : 'male'); fresh = true; },
       reset() {
-        fresh = true; cam.init = false; squash = squashV = 0; invFrames = 0; slowmo = false; jumpT = lineKick = slowK = starT = starK = 0; lines.material.uniforms.uAmt.value = 0;
+        fresh = true; cam.init = false; squash = squashV = 0; cam.top = 0; jumpT = starT = starK = 0; lines.material.uniforms.uAmt.value = 0;
         trails.forEach(t => { t.pts.length = 0; }); parts.forEach(p => { p.life = 0; }); rings.forEach(r => { r.t = r.dur; });
       },
       event(ev, st) {
@@ -1241,61 +1371,49 @@
         const imp = clamp(num(ev.impact, 0), 0, 1), z = num(st.pos.z, 0);
         switch (ev.type) {
           case 'land':
-            ring(surfaceAt(st), z, 1 + imp * 2, .38, C.ui); ring(surfaceAt(st), z, .7 + imp * 1.3, .28, ev.quality === 'clean' ? C.lime : C.orange);
-            burst(st, 8 + imp * 26, 1.6 + imp * 3, [C.ui, 0xe9b98a, 0xffe2b0], 1.5, .5, .07 + imp * .06);
-            if (imp > .25) burst(st, 6 + imp * 14, 3 + imp * 4, [0xfff3b0, C.orange], 9, .4, .04, 1);
+            ring(surfaceAt(st), z, 1 + imp * 1.4, .5, ev.quality === 'clean' ? C.lime : C.orange);
+            burst(st, 6 + imp * 10, 1.4 + imp * 2, [C.ui, 0xe9b98a, 0xffe2b0], 1.5, .5, .06 + imp * .04);
             if (imp > .6 && ev.quality === 'clean') jumpT = Math.max(jumpT, .6);
-            squashV += 1.6 + imp * 5.8; cam.vkick -= 1.7 + imp * 7; if (!calm) cam.shake = Math.max(cam.shake, imp > .3 ? imp : 0);
+            squashV += 1.6 + imp * 5.8;
             break;
           case 'bail':
-            ring(surfaceAt(st), z, 1.5 + imp * 1.6, .45, C.pink); burst(st, 20 + imp * 22, 2 + imp * 3, [C.ui, 0xe9b98a, C.pink], 2.5, .65, .1);
-            cam.vkick -= 2.6 + imp * 7; if (!calm) cam.shake = Math.max(cam.shake, .35 + imp * .7); break;
+            ring(surfaceAt(st), z, 1.5 + imp, .55, C.pink); burst(st, 12 + imp * 12, 2 + imp * 2, [C.ui, 0xe9b98a, C.pink], 2.5, .65, .09);
+            if (!calm && imp > .6) cam.bump = .3; break;
           case 'pump':
-            if (ev.quality === 'perfekt') { ring(surfaceAt(st), z, 1.9, .42, C.lime); ring(surfaceAt(st), z, 1.1, .34, C.lime); burst(st, 10, 3, [C.lime, C.ui], 3, .4, .045, 1); copeMat.uniforms.uFlash.value = .8; }
-            else if (ev.quality === 'gut') ring(surfaceAt(st), z, 1.2, .34, C.lime); break;
+            if (ev.quality === 'perfekt') { ring(surfaceAt(st), z, 1.6, .6, C.lime); burst(st, 6, 2.4, [C.lime, C.ui], 3, .4, .04, 1); }
+            else if (ev.quality === 'gut') ring(surfaceAt(st), z, 1.1, .55, C.lime); break;
           case 'takeoff':
-            copeMat.uniforms.uFlash.value = 1; lineKick = .35; burst(st, 8, 1.8, [C.ui, 0xffe2b0], 1, .4, .06);
-            for (let i = 0; i < (low ? 9 : 18); i++) emit(st.pos.x + rr(.12), st.pos.y, z + rr(.45), rr(1.1), 4 + Math.random() * 5, rr(1.2), .045, .5, i % 3 ? C.ui : C.orange, 6, 1);
+            burst(st, 6, 1.6, [C.ui, 0xffe2b0], 1, .4, .05);
             break;
-          case 'apex': {
-            const o = rider.position, q = tA.copy(Y_).applyQuaternion(rider.quaternion).multiplyScalar(.8).add(o), ax = q.x, ay = q.y, az = q.z;
-            for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, c = Math.cos(a), s = Math.sin(a); emit(ax + c * .9, ay + s * .9, az, c * 4.2, s * 4.2, rr(.3), .06, .42, i % 2 ? C.cyan : C.ui, 0, 1); }
-            if (num(ev.height, 0) >= 1.6) starT = .34;
-            if (!calm) cam.pulse = 1; break;
-          }
-          case 'grindStart': burst(st, 16, 3.4, [0xfff3b0, C.orange], 9, .45, .045, 1); cam.vkick -= 1.4; break;
+          case 'grindStart': burst(st, 16, 3.4, [0xfff3b0, C.orange], 9, .45, .045, 1); break;
           case 'record':
-            jumpT = 1.4;
+            jumpT = 1.4; starT = .8;
             for (let i = 0; i < (low ? 28 : 72); i++) emit((i % 2 ? 1 : -1) * (7.9 + Math.random()), H + 1.2, z + rr(4), (i % 2 ? -1 : 1) * (1 + Math.random() * 4), 4 + Math.random() * 4.5, rr(2), .14, 1.7, [C.pink, C.skyTop, C.ui, C.orange][(i >> 1) % 4], 6);
             break;
           case 'dropin': burst(st, 8, 1.4, [C.ui, 0xffe2b0], 1, .4, .06); break;
         }
-        if ((ev.type === 'land' || ev.type === 'bail') && imp > .6 && !calm) { invFrames = 2; invTime = 0; }
       },
       frame(st, dt, hitstop) {
         if (!st || !st.pos) return;
-        dt = clamp(num(dt, 1 / 60), 0, .05); frameDt = dt; U.uTime.value += dt; U.uHype.value += (clamp(num(st.hype, 0), 0, 1) - U.uHype.value) * ease(3, dt);
+        dt = clamp(num(dt, 1 / 60), 0, .05); frameDt = dt; U.uTime.value += dt; U.uHype.value += (clamp(num(st.hype, 0), 0, 1) - U.uHype.value) * ease(1.2, dt); U.uBeat.value += dt * (2.2 + 2 * U.uHype.value);
         const snap = fresh; fresh = false;
-        slowK += ((slowmo ? 1 : 0) - slowK) * ease(32, dt); starT = Math.max(0, starT - dt);
-        starK += ((slowmo || starT > 0 ? 1 : 0) - starK) * ease(slowmo || starT > 0 ? 24 : 13, dt);
+        starT = Math.max(0, starT - dt); starK += ((starT > 0 ? 1 : 0) - starK) * ease(7, dt);
         poseRider(st, hitstop ? dt * .25 : dt, snap); updateCamera(st, dt, snap); if (!hitstop) updateTrails(st, dt); updateFx(st, dt);
         const air = st.mode === 'air' ? Math.max(0, num(st.airHeight, 0)) : 0, p = surfaceAt(st), k = 1 / (1 + air * .22), along = Math.abs(num(st.fwd.z, 0)) > .7;
         decalMatrix(shadow.matrix, p, st.pos.z, (along ? .75 : 1.15) * k, (along ? 1.15 : .75) * k); shadow.matrixWorldNeedsUpdate = true;
         shadow.material.uniforms.uA.value = lerp(.82, .6, clamp(air / 3, 0, 1));
-        const f = copeMat.uniforms.uFlash; f.value *= Math.exp(-7 * dt);
         const bh = num(st.bestHeight, 0); best.visible = bh > .02; best.position.y = H + bh;
         clouds.position.x = Math.sin(U.uTime.value * .02) * 14;
-        const amt = st.phase === 'ready' ? 0 : clamp(Math.max((num(st.speed, 0) * num(st.pace, 1) - 6.5) / 6.5, air / 3.2) * .85, 0, .9) * (calm ? .35 : 1), lu = lines.material.uniforms;
-        lineKick *= Math.exp(-5 * dt); jumpT = Math.max(0, jumpT - dt); U.uJump.value += ((jumpT > 0 ? 1 : 0) - U.uJump.value) * ease(12, dt);
-        lu.uAmt.value += (Math.min(1, amt + (calm ? 0 : .35 * slowK) + lineKick * (calm ? 0 : 1)) - lu.uAmt.value) * ease(lineKick > .1 ? 24 : 12, dt);
-        star.visible = starK > .03 && st.mode === 'air';
+        const amt = st.phase === 'ready' || calm ? 0 : clamp((num(st.speed, 0) * num(st.pace, 1) - 11) / 4, 0, 1), lu = lines.material.uniforms;
+        jumpT = Math.max(0, jumpT - dt); U.uJump.value += ((jumpT > 0 ? 1 : 0) - U.uJump.value) * ease(5, dt);
+        lu.uAmt.value += (amt - lu.uAmt.value) * ease(2.5, dt);
+        star.visible = starK > .03;
         if (star.visible) {
           tA.copy(Y_).applyQuaternion(rider.quaternion).multiplyScalar(1.0).add(rider.position);
           star.position.copy(tA).add(tB.subVectors(tA, camera.position).normalize().multiplyScalar(1.5)); star.quaternion.copy(camera.quaternion);
           star.scale.setScalar(1.95); star.material.uniforms.uK.value = starK;
         }
-        paintCue(st); const c = project(tA.set(st.pos.x, st.pos.y + .8, st.pos.z)); lu.uCtr.value.set(c.x / W, 1 - c.y / HH);
-        invTime += dt; invert.visible = invFrames > 0 && invTime < .09; if (invFrames > 0) invFrames--;
+        paintCue(st);
         renderer.render(scene, camera);
       },
       project,
@@ -1309,6 +1427,8 @@
         });
         return { depth, probe: name };
       },
+      // Test only: where the camera stands, what it looks at, its field of view and roll in degrees.
+      debugCamera: () => ({ position: camera.position.toArray(), target: aim.toArray(), fov: camera.fov, roll: Math.asin(clamp(tA.set(1, 0, 0).applyQuaternion(camera.quaternion).y, -1, 1)) * 180 / Math.PI }),
       info: () => renderer.info.render,
       dispose() { renderer.dispose(); },
     };

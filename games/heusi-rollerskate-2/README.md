@@ -2,7 +2,7 @@
 
 Comic, cel-shaded vert on quad roller skates at the Heusenstamm skatepark, hosted by jr.doing from the pixel-art skate shop on the splash. Made for [Heusenstamm Enthusiasten](https://www.heusenstamm-enthusiasten.de/).
 
-**Earn your altitude.** No button adds speed. It comes only from leg timing: go low on the flat, extend in the transition while the ramp presses back. Tuck in the air to spin and flip faster, open up to spot the landing.
+**Earn your altitude.** Speed comes from leg timing: go low on the flat, extend in the transition while the ramp presses back. Flow assist (on by default) keeps beginners airing and pumps for a held key; timed pumps, a pop at the lip and an absorbed landing pay progressively more, and switching the assist off gives the pure simulation. Tuck in the air to spin and flip faster, open up to spot the landing.
 
 Pick the male or female skater (same physics), then a mode:
 
@@ -10,7 +10,9 @@ Pick the male or female skater (same physics), then a mode:
 - **Height Hunt** (`hoehe`): no clock, three bails, one goal: higher.
 - **Free Skate** (`frei`): no clock, no limit.
 
-Hold **Space** to crouch and release it to extend; the first press drops in, and in the air Space tucks. **Left / Right** held just before the lip throws a spin, **Up / Down** a Backflip or Frontflip; on the ramp Up / Down carve across it. **G** (or S) holds a Safety Grab, **X** (or D) locks a Coping Grind on a slow approach with sideways speed, **Shift** brakes with the toe stop. **Escape** pauses, **R** restarts, **B** mutes. Touch buttons cover everything except the brake.
+Hold **Space** to crouch and release it to extend; the first press drops in, and in the air Space tucks. A fresh **Left / Right** press on the ground is a 180 hop, on the wall a kickturn, and just before the lip a spin throw; a fresh **Up / Down** press at the lip throws a Backflip or Frontflip on airs above 1.5 m, and on the ramp Up / Down carve across it.
+
+On the coping the keys follow Heusi Flow: hold **F** (or X) at the top to grind a 50-50 and release in the green window; the arrows change the grind (Axle Grind, 5-0, Soul, Frontside Slide, Backside Slide, Backslide) and Space hops off. Tap F for a Rock to Fakie or, out of an air, a Toe Stop Stall. Tap **D** for a Handplant 180, hold it for an Invert, and press Up inside it for a Death Drop. **S** (or G) grabs in the air: Safety, with Up a Liu Kang, with Down a Method, while tucked a Cannonball. All names are the ones quad skaters use. **Shift** brakes with the toe stop, **Escape** pauses, **R** restarts, **B** mutes. Touch buttons cover everything except the brake.
 
 Personal bests stay in the browser. There is no online leaderboard.
 
