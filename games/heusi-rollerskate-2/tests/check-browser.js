@@ -169,16 +169,62 @@
       await until(() => g.state().mode !== 'air', 5000);
       const land = seen.find((e) => e.type === 'land' || e.type === 'bail');
       allPass.heldTurnIsNotClean = Boolean(land && (land.type === 'bail' || (land.turning && land.quality === 'sketchy')));
-      allPass.landingResult = /SKETCHY|OFF/.test($('tags').textContent) && !visible($('needles'));
+      allPass.landingResult = (land.type === 'bail' ? /OFF/.test($('tags').textContent) : visible($('lipLine')) && /SKETCHY/.test($('lipExit').textContent)) && !visible($('needles'));
       await sleep(700);
       allPass.noStoredTurn = !seen.some((e) => e.type === 'pivot') && !g.state().pivot.active;
       key('keyup', 'ArrowLeft');
       g.dispatch({ type: 'land', quality: 'sketchy', clean: false, points: 0, height: 1, tricks: [], impact: 0.3, spinErr: 27.4, flipErr: 0, turning: false, rotation: { yaw: 180, flips: 0 } });
-      allPass.sketchyLabel = $('tags').textContent.includes('SKETCHY 27° OFF');
+      allPass.sketchyLabel = $('lipExit').textContent === 'SKETCHY 27° OFF' && $('tags').childElementCount === 0 && $('words').childElementCount === 0;
       g.sim.drainEvents = drain;
     }
     allPass.cueStripShown = await until(() => visible($('cueStrip')), 8000);
   }
+  // A high air at normal speed, first straight, then with a held spin. The way up to speed runs outside the frame loop.
+  const highAir = async (apex) => {
+    g.start('frei');
+    for (let i = 0; i < 60 * 90; i += 1) {
+      const st = g.state(), run = st.phase === 'run';
+      if (run && st.mode === 'air' && st.apex >= apex && st.airTime < 0.06) break;
+      g.sim.step(1 / 60, { crouch: run ? st.mode === 'ground' && Math.abs(st.s) < 4.5 : i % 2 === 0 });
+      g.sim.drainEvents();
+    }
+    return g.state().mode === 'air' && g.state().apex >= apex;
+  };
+  const quietParts = ['trickStrip', 'pumpChips', 'words', 'tags', 'countdown'];
+  const speaks = () => quietParts.some((id) => $(id).childElementCount && getComputedStyle($(id)).visibility !== 'hidden')
+    || ['coachBubble', 'lipLine', 'lipMeter'].some((id) => visible($(id)));
+  allPass.straightHighAir = await highAir(2.5);
+  let slowed = false, tagged = false;
+  await until(() => { if (g.state().mode !== 'air') return true; slowed ||= g.slow.rate !== 1; tagged ||= Boolean(document.querySelector('#words .height-tag')); return false; }, 5000);
+  allPass.noAirSlowmo = !slowed;
+  allPass.straightAirTag = tagged;
+  allPass.spinHighAir = await highAir(2);
+  key('keydown', 'ArrowLeft');
+  let held = true, noisy = false, needle = 0;
+  await until(() => {
+    const st = g.state();
+    if (st.mode !== 'air') return true;
+    if (held && st.spin.stop >= 355) { key('keyup', 'ArrowLeft'); held = false; }
+    if (st.spin.dir && visible($('spinRing'))) needle += 1;
+    if ($('ghud').classList.contains('quiet') ? speaks() : needle) noisy = true;
+    return false;
+  }, 5000);
+  if (held) key('keyup', 'ArrowLeft');
+  allPass.onlyNeedleInSpin = needle > 5 && !noisy;
+  await until(() => visible($('lipLine')), 300);
+  allPass.composedLanding = visible($('lipLine')) && /360.* m/.test($('lipNames').textContent) && /^\+/.test($('lipPoints').textContent) && visible($('lipExit'))
+    && ['words', 'tags', 'trickStrip'].every((id) => !$(id).childElementCount);
+
+  // Every fifth clean landing in a row: one short slow beat on the ramp
+  g.start('frei');
+  key('keydown', 'Space'); key('keyup', 'Space');
+  await until(() => g.state().phase === 'run' && g.state().mode === 'ground', 2000);
+  const clean = () => g.dispatch({ type: 'land', quality: 'clean', clean: true, points: 10, height: 1, tricks: [], impact: 0.2, spinErr: 0, flipErr: 0, turning: false, rotation: { yaw: 0, flips: 0 } });
+  for (let i = 0; i < 4; i += 1) clean();
+  const early = g.slow.left;
+  clean();
+  allPass.fifthLandingBeat = early === 0 && (matchMedia('(prefers-reduced-motion:reduce)').matches || g.slow.left > 0.2)
+    && await until(() => g.slow.left === 0 && g.slow.rate === 1, 600);
   if ('pivot' in g.state()) {
     await until(() => g.state().mode === 'ground' && Math.abs(g.state().s) < 2, 8000);
     const before = g.state().fakie;
@@ -231,7 +277,10 @@
     await until(() => g.state().phase === 'run', 1000);
     key('keydown', 'KeyF');
     allPass.releaseRing = await until(() => g.state().lip.kind === 'grind' && visible($('lipMeter')) && $('lipName').textContent.includes('50-50'), 15000);
-    await until(() => g.state().lip.inGreen, 4000);
+    allPass.quietCoping = !['trickStrip', 'pumpChips', 'words', 'tags', 'lipLine'].some((id) => visible($(id)) && $(id).childElementCount && getComputedStyle($(id)).visibility !== 'hidden');
+    let hints = 0;
+    await until(() => { hints = Math.max(hints, visible($('lipHint')) + visible($('coachBubble'))); return g.state().lip.inGreen; }, 4000);
+    allPass.oneCopingHint = hints <= 1;
     key('keyup', 'KeyF');
     allPass.copingLine = await until(() => visible($('lipLine')) && $('lipNames').textContent.includes('50-50'), 2000);
     allPass.perfectExit = $('lipExit').textContent === 'PERFECT EXIT';

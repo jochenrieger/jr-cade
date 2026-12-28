@@ -15,9 +15,11 @@ An air is worth `100 × height²` (height in metres above the coping) plus its t
 | Safety Grab / Cannonball / Liu Kang / Method | 150 / 220 / 250 / 280 per second held, from 0.2 s |
 | Straddle Air / Straight Leg Air / Zen Air | 200 / 240 / 260 per second held, from 0.2 s |
 
+Held seconds are physics seconds, which in the air equal real ones except for the faster first and last 0.15 s ([Pace](PHYSICS.md#pace)).
+
 Within one air only one spin and one flip count: the half turns and full flips the rider lands with, rounded to the nearest.
 
-On landing the sum is multiplied by 1.25 if clean or 0.6 if sketchy, then by the current multiplier. With Flow assist an absorbed landing (`land.absorb`) adds another 10%. The multiplier rises after the points are awarded. A bail forfeits the pending points.
+On landing the sum is multiplied by 1.25 if clean (at most 16° off) or 0.6 if sketchy (at most 36° off, or still turning), then by the current multiplier. With Flow assist an absorbed landing (`land.absorb`) adds another 10%. The multiplier rises after the points are awarded. A bail forfeits the pending points.
 
 ### Coping tricks
 

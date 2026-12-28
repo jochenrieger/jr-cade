@@ -77,15 +77,13 @@
 @keyframes pop{from{scale:.3}to{scale:1}}
 #lipMeter{position:absolute;left:0;top:0;z-index:2;display:flex;flex-direction:column;align-items:center;min-width:130px}
 #lipMeter strong{position:relative;padding:1px 12px 3px;background:var(--cp);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:25px;line-height:1.2;white-space:nowrap}#lipMeter strong b{display:block;font-weight:400}
-#lipBonus{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;white-space:nowrap;font-style:normal}#lipBonus span{display:block;padding:0 8px 1px;background:var(--sun);border:3px solid var(--ink);font-size:18px;animation:chip-in .9s both}
-@keyframes chip-in{0%{scale:.7}10%,75%{scale:1;opacity:1}100%{opacity:0}}
+#ghud:is(.quiet,.coping) :is(#gPending,#trickStrip,#pumpChips,#words,#tags,#countdown,.trick.total,#lcPop){visibility:hidden}
 #lipMeter svg{width:104px;height:104px;margin-top:4px;overflow:visible}#lipMeter circle{fill:none;stroke-width:15;transform:rotate(-90deg);transform-origin:50px 50px}
 #lipMeter .lip-edge{stroke:var(--ink);stroke-width:23}.lip-track{stroke:var(--cp)}#lipGreen{stroke:#5fd400}#lipFill{stroke:var(--ink);stroke-width:5!important}
 #lipHead{stroke:var(--hot);stroke-width:9;transform-origin:50px 50px}
 #lipMeter.green svg{animation:lip-pulse .3s ease-in-out infinite alternate}#lipMeter.green .lip-track{stroke:var(--lime)}#lipMeter.green strong{background:var(--lime)}
 @keyframes lip-pulse{to{scale:1.14}}
 #lipHint{padding:2px 8px 3px;background:var(--ink);color:var(--cp);font-size:16px;line-height:1.2;white-space:nowrap}#lipMeter.green #lipHint{background:var(--lime);color:var(--ink);font-size:20px}
-#lipSum{display:none;position:absolute;left:0;right:0;text-align:center;font-size:14px;line-height:1}
 #lipLine{position:absolute;left:50%;top:104px;transform:translateX(-50%);z-index:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 12px;width:max-content;max-width:min(620px,56%);padding:7px 18px 9px;background:var(--sun);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);font-size:25px;line-height:1.2;text-align:center;animation:pop .15s both}
 #lipExit{font-style:normal;font-size:20px;padding:1px 10px 2px;border:3px solid var(--ink);background:var(--cp)}#lipExit.perfect{background:var(--lime)}#lipExit.bad{background:var(--hot);color:var(--cp)}
 
@@ -198,7 +196,7 @@
   #gTimer .life{width:21px;height:21px}
   #chase{left:14px;top:74px;font-size:15px;padding:2px 9px 3px}#gPending{margin:38px 0 0 4px}
   #heightMeter{top:84px;height:22%}
-  #ghud.coping #heightMeter,#ghud.coping #gPending{visibility:hidden}#lipSum{display:block;top:61px}
+  #ghud.coping #heightMeter,#ghud.coping #gPending{visibility:hidden}
   #coachBubble{top:74px;left:44%;max-width:286px;font-size:17px;border-radius:16px}
   #trickStrip{top:126px}#countdown{top:66px}#readyPrompt{top:auto;bottom:calc(var(--safe-bottom,208px) + 26px)}
   .pad-dirs{grid-template:44px 54px 44px/repeat(2,min(74px,17vw))}.pad-acts{grid-template:44px 96px/repeat(4,clamp(44px,12.3vw,62px));gap:8px 6px}#pads .pad-acts button{font-size:15px}
@@ -226,7 +224,7 @@
   #heightMeter{top:92px;height:70px;right:22px}#hmNow{display:none}
   .pad-dirs{grid-template:44px 58px 44px/70px 70px}.pad-acts{grid-template:44px 84px/repeat(4,clamp(44px,6.3vw,56px));gap:8px 6px}#pads .pad-acts button{font-size:15px}
   #pads .pad-dirs small{font-size:12px}
-  #lipMeter{min-width:96px}#lipMeter strong{font-size:17px;padding:0 8px 1px;border-width:2px}#lipMeter svg{width:64px;height:64px}#lipHint{font-size:13px}#lipMeter.green #lipHint{font-size:15px}#lipBonus{top:auto;bottom:100%;margin:0 0 3px}#ghud.coping #pumpChips{visibility:hidden}
+  #lipMeter{min-width:96px}#lipMeter strong{font-size:17px;padding:0 8px 1px;border-width:2px}#lipMeter svg{width:64px;height:64px}#lipHint{font-size:13px}#lipMeter.green #lipHint{font-size:15px}
   #lipLine{top:60px;max-width:48%;font-size:17px;padding:3px 11px 4px}#lipExit{font-size:14px;border-width:2px}
   #coachBubble{font-size:18px;padding:6px 12px}
   #readyPrompt{font-size:21px;top:16%}

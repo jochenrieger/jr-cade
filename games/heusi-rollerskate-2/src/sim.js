@@ -11,7 +11,8 @@
 
   // ---- tuning -------------------------------------------------------------
   const T = {
-    PACE: 1.3,           // physics seconds per real second; clock, penalties and input windows stay in real seconds
+    PACE: 1.3,           // physics seconds per real second on the ramp and the coping; clock, penalties and input windows stay in real seconds
+    AIR_PACE: 1, AIR_EDGE: 0.15, // the same in the air, and the physics seconds it takes to blend in after the takeoff and out before the touchdown
     H_MIN: 0.45, H_RANGE: 0.5,
     LEG_G: 4.05,         // max leg force in body weights; this caps the reachable height
     LEG_W: 34, LEG_V: 5, // leg command bandwidth (rad/s) and top speed (m/s)
@@ -23,13 +24,15 @@
     POP: 0.3,            // share of the leg extension rate that becomes vertical speed at the lip
     RET_BASE: 0.97, RET_BEST: 0.995, RET_TUCK: 0.94,
     MIN_AIR_V: 1.1,      // slower than this at the lip is a stall, not an air
-    // Rotation in the air (rad per physics second): turns while the key is held, brakes when it is released
-    SPIN_OPEN: 6.5, SPIN_TUCK: 0.41, FLIP_OPEN: 1.15 * TAU, FLIP_TUCK: 0.425, // rate, and the share of the inertia a tuck removes
+    // Rotation in the air (rad per physics second): turns while the key is held, settles when it is released
+    SPIN_OPEN: 7.5, SPIN_TUCK: 0.37, FLIP_OPEN: 1.2 * TAU, FLIP_TUCK: 0.4, // rate, and the share of the inertia a tuck removes
     TUCK_TIME: 0.15,
-    TURN_UP: 80, TURN_DOWN: 120, // acceleration while held, brake after the release (rad/s²)
+    TURN_UP: 60, TURN_PRE: 0.5, // acceleration while held (rad/s²), and the share of the rate a turn from the lip starts with
+    SETTLE: 0.16, SETTLE_MIN: 0.1, SETTLE_MAX: 0.19, SETTLE_FAR: 0.26, // easing out after the release (physics s): without help, and its limits with help; the last one for a long way
+    SWING_BACK: 0.4,     // a flip barely begun swings back upright (physics s)
     SPIN_TAP: 0.25,      // a spin press shorter than this (real s) finishes its 180
-    MAGNET: { easy: [40, 25], real: [18, 0], pure: [0, 0] }, MAGNET_BIG: 540, MAGNET_V: 4, // landing help: reach (deg) below and from 540 on, speed (rad/s)
-    CLEAN: 18, SKETCHY: 40, // degrees off at the touchdown
+    MAGNET: { easy: [40, 25], real: [18, 0], pure: [0, 0] }, MAGNET_BIG: 540, // landing help: reach (deg) below and from 540 on
+    CLEAN: 16, SKETCHY: 36, // degrees off at the touchdown
     CARVE: 8, VZ_MAX: 5, LEAN_W: 14,
     PERFEKT: 0.9, GUT: 0.45, // share of the best gain
     HOP_T: 0.3,          // duration of a ground 180 (real s)
@@ -59,9 +62,11 @@
     GRIND_PUSH: 2.2, GRIND_PUSH_PURE: 1, // least speed along the coping at the lock
     GRIND_GREEN: [0.45, 0.9], GRIND_GREEN_PURE: [0.55, 0.85],
     SWITCH: 150,         // bonus for each new variant in a grind
-    SWITCH_GAP: 0.15,    // least time between two variants; a faster press waits
+    LOCK_HOLD: 0.04,     // a grind or slide sits this long before it moves
+    ROLL_IN: 0.2, ROLL_FROM: 0.35, // a released exit rolls in at this share of the pace and is back at full speed after ROLL_IN
+    SWITCH_GAP: 0.2,     // least time between two variants; a faster press waits
     HOP_V: [3.4, 2.6], // lip speed of the hops off a grind, one per entry and visit
-    STALL_T: 0.45, HANDPLANT_T: 0.55, DROP_T: 0.55,
+    STALL_T: 0.55, HANDPLANT_T: 0.65, DROP_T: 0.55,
     PLANT_V: [1.8, 9], PLANT_V_PURE: [2.5, 8], PLANT_VZ: 1.5,
     INVERT_GREEN: [0.5, 1.4], INVERT_GREEN_PURE: [0.6, 1.2], INVERT_MAX: 1.6, INVERT_RATE: 300,
     BAIL_T: 1.1, BAIL_MU: 0.06, BAIL_KEEP: 0.6,
@@ -135,10 +140,10 @@
     const help = T.MAGNET[opts.help] ? opts.help : opts.assist === false ? 'pure' : 'real'; // landing help
     const lossless = !!opts.lossless, lockLegs = !!opts.lockLegs;
     const flow = help !== 'pure' && !lossless; // pump help, called Flow assist below
-    const pace = T.PACE, RT = DT / pace; // real seconds per tick
+    let pace = T.PACE, RT = DT / pace; // physics seconds per real second in this tick, and its real seconds
     const v3 = () => ({ x: 0, y: 0, z: 0 });
     const S = {
-      time: 0, pace, help, phase: 'ready', mode: 'ground', wall: 1,
+      time: 0, pace, alpha: 0, prev: { pos: v3(), n: v3(), fwd: v3(), yaw: 0, pitch: 0, com: v3() }, help, phase: 'ready', mode: 'ground', wall: 1,
       s: S_LIP, u: 0, z: 0, vz: 0,
       pos: v3(), n: v3(), fwd: v3(), com: v3(), vel: v3(),
       leg: 1, lean: 0, load: 1, speed: 0, fakie: false,
@@ -172,9 +177,11 @@
     let flipAt = -9, flipDir = 0; // last fresh Up / Down press (real s)
     let clashAt = -9;           // last time Up and Down contradicted each other
     let vy = 0, cy = H, v0 = 0, apexDone = false, airPeak = 0;
+    let flight = [0];           // real seconds from the takeoff to each tick of this air, the last one is the touchdown
+    let rollAt = -9;            // when the last coping trick was left by a release (real s)
     let spinN = 0, flipN = 0, usedTuck = false, rotated = false;
     // One axis of rotation. held: direction of the key, since / tap: when it was pressed, and the 180 a tap would finish (only from a straight stand),
-    // rel: what happens after the release: { goal } turns on to an angle, { corr } lets the magnet add the last degrees.
+    // rel: what happens after the release: { goal, dir } turns on to an angle, with a T it settles there; null at rest.
     const axis = yaw => ({ yaw, at: 0, rate: 0, held: 0, since: 0, tap: null, rel: null });
     const yawTurn = axis(true), pitchTurn = axis(false);
     const live = { yaw: 0, pitch: 0 }; // direction of the arrow that is held for a rotation; a press spent elsewhere never counts
@@ -219,6 +226,19 @@
     function startMix(sec) {
       for (const k of ['pos', 'n', 'fwd']) Object.assign(from[k], S[k]);
       mix = 1; mixT = sec || 0.18; mixNew = true;
+    }
+
+    // ---- pace ---------------------------------------------------------------
+    // The air runs slower than the ramp; both ends blend, so neither the takeoff nor the touchdown jerks.
+    const airPace = t => T.PACE + (T.AIR_PACE - T.PACE) * smooth(Math.min(t, 2 * v0 / G - t) / T.AIR_EDGE);
+    const airTick = () => Math.min(flight.length - 1, Math.round(S.airTime / DT));
+    const airLeft = tick => flight[flight.length - 1] - flight[tick]; // real seconds from a tick to the touchdown
+    // Pace of the next tick.
+    function setPace() {
+      const roll = S.time - rollAt;
+      pace = S.pace = S.mode === 'air' ? airPace(S.airTime + DT / 2)
+        : S.mode === 'ground' && roll < T.ROLL_IN ? T.PACE * (T.ROLL_FROM + (1 - T.ROLL_FROM) * smooth(roll / T.ROLL_IN)) : T.PACE;
+      RT = DT / pace;
     }
 
     // ---- legs ---------------------------------------------------------------
@@ -534,9 +554,9 @@
       // Up / Down held for carving since before the window turn nothing
       const flick = live.pitch && S.time - flipAt <= T.LIP_WINDOW && S.time - clashAt > T.LIP_WINDOW, blocked = flick && S.apex < T.FLIP_MIN_APEX;
       if (!flick || blocked) live.pitch = 0;
-      // an arrow held at the lip starts at full rate; one tapped on the way there has its 180 coming
-      if (live.yaw || S.time - sideAt <= T.LIP_WINDOW) { hold(yawTurn, live.yaw || sideDir); yawTurn.rate = yawTurn.held * topRate(yawTurn); }
-      if (live.pitch) { hold(pitchTurn, live.pitch); pitchTurn.rate = pitchTurn.held * topRate(pitchTurn); }
+      // an arrow held at the lip starts at half the rate; one tapped on the way there has its 180 coming
+      if (live.yaw || S.time - sideAt <= T.LIP_WINDOW) { hold(yawTurn, live.yaw || sideDir); yawTurn.rate = yawTurn.held * T.TURN_PRE * topRate(yawTurn); }
+      if (live.pitch) { hold(pitchTurn, live.pitch); pitchTurn.rate = pitchTurn.held * T.TURN_PRE * topRate(pitchTurn); }
       flipAt = sideAt = -9;
       emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop, bonus: pop ? extra : 0 });
       if (blocked) emit('flipBlocked', { need: T.FLIP_MIN_APEX });
@@ -547,7 +567,9 @@
       S.mode = 'air'; prep = false; carry = back;
       vy = v0 = v; cy = H; airPeak = 0; apexDone = false;
       S.airTime = 0; S.airHeight = 0; S.apex = v * v / (2 * G);
-      S.yaw = S.pitch = 0; S.tuck = 0; S.yawRate = S.pitchRate = 0; dropGrip();
+      flight = [0];
+      for (let i = 0, n = Math.ceil(2 * v / G / DT - 1e-6); i < n; i++) flight.push(flight[i] + DT / airPace((i + 0.5) * DT));
+      S.yaw = S.pitch = S.prev.yaw = S.prev.pitch = 0; S.tuck = 0; S.yawRate = S.pitchRate = 0; dropGrip();
       Object.assign(yawTurn, axis(true)); Object.assign(pitchTurn, axis(false));
       S.tricks = []; S.pending = 0; spinN = flipN = 0; usedTuck = false;
       S.load = 0; S.pumpWindow = 0; S.lean = 0;
@@ -561,29 +583,40 @@
     function hold(o, dir) {
       const running = o.rel && o.rel.goal && (o.rel.goal - o.at) * dir > 0; // further taps leave a tapped 180 as it is
       o.tap = running ? o.rel.goal : !o.rate && offBy(o) <= T.CLEAN ? nearest(o, o.at) + dir * PI : null;
-      o.held = dir; o.since = S.time;
+      o.held = dir; o.since = S.time; o.rel = null;
     }
+    // One eased way from the current rate to rest at angle `to`: a cubic, so the rate never rises on the way
+    // as long as it covers at most 2/3 of rate × time.
+    function settle(o, to, time) { o.rel = { goal: to, from: o.at, v: o.rate, d: to - o.at, t: 0, T: time }; }
     function release(o, now) {
-      const dir = o.held, stop = o.at + o.rate * Math.abs(o.rate) / (2 * T.TURN_DOWN), n = nearest(o, stop);
+      const dir = o.held, v = Math.abs(o.rate), stop = o.at + o.rate * T.SETTLE / 2, n = nearest(o, stop);
       o.held = 0;
-      if (o.yaw && o.tap !== null && now - o.since < T.SPIN_TAP - 1e-9 && (stop - o.tap) * dir < PI / 2) o.rel = { goal: o.tap };
-      else if (!o.yaw && Math.abs(o.at) < PI / 2) o.rel = { goal: 0 }; // barely begun: back upright
-      else { const reach = T.MAGNET[help][Math.abs(n) * DEG < T.MAGNET_BIG - 1 ? 0 : 1] / DEG; o.rel = { corr: clamp(n - stop, -reach, reach) }; }
-    }
-    function turn(o, dt) {
-      const to = (v, up) => { const d = v - o.rate; return Math.abs(d) <= up * dt ? v : o.rate + sgn(d) * up * dt; };
-      const r = o.rel, was = o.rate;
-      if (o.held) o.rate = to(o.held * topRate(o), T.TURN_UP);
-      else if (!r) return;
-      else if (r.corr === undefined) {
-        const rest = r.goal - o.at;
-        if (Math.abs(rest) < 0.012 && Math.abs(was) < 3) { o.at = r.goal; o.rate = 0; return; }
-        o.rate = to(sgn(rest) * Math.min(o.yaw ? T.SPIN_OPEN : T.FLIP_OPEN, Math.sqrt(1.6 * T.TURN_DOWN * Math.abs(rest))), T.TURN_DOWN);
-      } else {
-        const c = clamp(r.corr, -T.MAGNET_V * dt, T.MAGNET_V * dt);
-        r.corr -= c; o.at += c; o.rate = to(0, T.TURN_DOWN);
+      if (o.yaw && o.tap !== null && now - o.since < T.SPIN_TAP - 1e-9 && (stop - o.tap) * dir < PI / 2) o.rel = { goal: o.tap, dir };
+      else if (!o.yaw && Math.abs(o.at) < PI / 2) settle(o, 0, T.SWING_BACK); // barely begun: back upright
+      else { // the magnet moves the end of the settle, as far as the rate carries
+        const reach = Math.min(T.MAGNET[help][Math.abs(n) * DEG < T.MAGNET_BIG - 1 ? 0 : 1] / DEG, v * (T.SETTLE_FAR * 2 / 3 - T.SETTLE / 2));
+        const to = stop + clamp(n - stop, -reach, reach), way = v ? (to - o.at) / o.rate : 0;
+        settle(o, to, Math.max(clamp(2 * way, T.SETTLE_MIN, T.SETTLE_MAX), 1.5 * way));
       }
-      o.at += (was + o.rate) / 2 * dt;
+    }
+    // left: physics seconds from the end of this tick to the touchdown
+    function turn(o, dt, left) {
+      const to = (v, up) => { const d = v - o.rate; return Math.abs(d) <= up * dt ? v : o.rate + sgn(d) * up * dt; };
+      let r = o.rel;
+      if (r && !r.T) { // a tapped 180 turns on until it can settle on its goal, on a small air just before the touchdown
+        const rest = Math.abs(r.goal - o.at), v = Math.abs(o.rate);
+        if (v && rest <= v * Math.min(T.SETTLE, Math.max(dt, left)) / 2) { settle(o, r.goal, 2 * rest / v); r = o.rel; }
+      }
+      if (o.held || (r && !r.T)) {
+        const was = o.rate;
+        o.rate = to(o.held ? o.held * topRate(o) : r.dir * T.SPIN_OPEN, T.TURN_UP);
+        o.at += (was + o.rate) / 2 * dt;
+      } else if (r) {
+        const u = (r.t += dt) / r.T;
+        if (u >= 1 - 1e-6) { o.at = r.goal; o.rate = 0; o.rel = null; return; }
+        o.at = r.from + r.d * u * u * (3 - 2 * u) + r.v * r.T * u * (1 - u) * (1 - u);
+        o.rate = (1 - u) * (r.v * (1 - 3 * u) + 6 * r.d / r.T * u);
+      }
     }
     const offBy = o => Math.abs(o.at - nearest(o, o.at)) * DEG;
     // Still tucked at the touchdown: 0 fine, 1 sketchy, 2 bail. A straight air may land low.
@@ -593,7 +626,7 @@
     function foresee(o) {
       const q = Object.assign({}, o, { rel: o.rel && Object.assign({}, o.rel) });
       if (q.held) release(q, S.time + RT);
-      if (q.rel) for (let n = Math.ceil((2 * v0 / G - S.airTime) / DT - 1e-6); n > 0 && (q.rate || q.rel.corr || (q.rel.corr === undefined && q.at !== q.rel.goal)); n--) turn(q, DT);
+      for (let i = 1, n = Math.ceil((2 * v0 / G - S.airTime) / DT - 1e-6); i <= n && q.rel; i++) turn(q, DT, 2 * v0 / G - S.airTime - i * DT);
       return q;
     }
     function writeTurn(out, o, q, low) {
@@ -634,7 +667,7 @@
       S.airTime += dt;
       vy -= G * dt; cy = H + v0 * S.airTime - 0.5 * G * S.airTime * S.airTime;
       S.airHeight = Math.max(0, cy - H); airPeak = Math.max(airPeak, S.airHeight);
-      if (inp.crouch && !prev.crouch) prep = flow && (2 * v0 / G - S.airTime) / pace <= T.PREP; // legs ready, no tuck
+      if (inp.crouch && !prev.crouch) prep = flow && airLeft(airTick()) <= T.PREP; // legs ready, no tuck
       const tucked = inp.crouch && !spent && !prep;
       S.tuck = clamp(S.tuck + (tucked ? dt : -dt) / T.TUCK_TIME, 0, 1);
       if (S.tuck > 0.5) usedTuck = true;
@@ -642,7 +675,7 @@
       for (const [o, k] of [[yawTurn, 'yaw'], [pitchTurn, 'pitch']]) {
         const dir = k === 'pitch' && inp.up && inp.down ? 0 : live[k];
         if (o.held && !dir) release(o, S.time);
-        turn(o, dt);
+        turn(o, dt, 2 * v0 / G - S.airTime);
         S[k] = o.at; S[k + 'Rate'] = o.rate;
       }
       S.u = S.wall * vy;
@@ -784,7 +817,7 @@
     }
     // Real seconds until the skates meet the coping, exact in the air and estimated on the way up, and the lip speed of a climb.
     function contact() {
-      if (S.mode === 'air') return { in: (Math.ceil((2 * v0 / G - S.airTime) / DT - 1e-6) - 1) * RT, rise: 0 };
+      if (S.mode === 'air') return { in: airLeft(Math.min(flight.length - 1, airTick() + 1)), rise: 0 };
       const a = Math.abs(S.s), q = rampPoint(S.s), v = Math.abs(vc), left = v * v - 2 * G * (H - q.y - q.ny * legH());
       if (S.mode !== 'ground' || a <= FLAT || vc * S.s <= 0 || left <= 0) return { in: 9, rise: 0 };
       const rise = Math.sqrt(left), arc = Math.max(0, S_VERT - a);
@@ -896,12 +929,13 @@
         } else if (L.trick === 'invert') { lipTime = T.HANDPLANT_T; variant('handplant', true); }
       }
       if (L.kind === 'grind') {
+        const go = L.t > T.LOCK_HOLD ? dt : 0;
         if (queue.length && S.time - changeAt >= T.SWITCH_GAP - 1e-9) lipArrow(queue.shift());
         const mu = T.GRIND_MU * G * TRICKS[L.trick].mu, sp = Math.abs(S.vz), stop = T.GRIND_STOP;
         const room = Math.max(0, RIDE_W - L.dir * S.z), rest = Math.min(room, Math.max(0, sp * sp - stop * stop) / (2 * mu));
-        const ds = Math.min(rest, sp * dt);
+        const ds = Math.min(rest, sp * go);
         L.progress = rest - ds < 0.004 ? 1 : L.progress + (1 - L.progress) * ds / rest; // share of the predicted travel, steady over variant changes
-        S.z += L.dir * ds; S.vz = L.dir * Math.max(stop, sp - mu * dt); g.length += ds;
+        S.z += L.dir * ds; S.vz = L.dir * Math.max(stop, sp - mu * go); g.length += ds;
         if (!paid.includes(L.trick)) S.tricks.find(t => t.id === L.trick).points += TRICKS[L.trick].points * ds;
         if (g.length >= tickAt) { emit('grindTick', { length: g.length }); tickAt += 0.5; }
       } else L.progress = Math.min(1, L.progress + (1 - L.progress) * RT / Math.max(RT, lipTime - L.t + RT));
@@ -956,7 +990,7 @@
         const v = T.HOP_V[hops++];
         face = w; launch(v, back); // chest to the deck like any other takeoff
         emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop: null, bonus: 0, hop: true });
-      } else { S.mode = 'ground'; vc = -w * back; S.u = vc; S.fakie = vc * face < 0; }
+      } else { S.mode = 'ground'; vc = -w * back; S.u = vc; S.fakie = vc * face < 0; rollAt = S.time; }
       setCue(plan(w * S_LIP, -w * back), false);
     }
 
@@ -1130,8 +1164,16 @@
         else { live.pitch = 0; emit('flipBlocked', { need: T.FLIP_MIN_APEX }); }
       }
     }
+    // Remember the pose: the renderer blends from it to the current one by state.alpha.
+    function keepPose() {
+      const q = S.prev;
+      for (const k of ['pos', 'n', 'fwd', 'com']) Object.assign(q[k], S[k]);
+      q.yaw = S.yaw; q.pitch = S.pitch;
+    }
     function tick(inp) {
-      const pressed = inp.crouch && !prev.crouch;
+      const pressed = inp.crouch && !prev.crouch, rt = RT;
+      let moved = false; // set down elsewhere, nothing to blend
+      keepPose();
       if (S.phase === 'ready') {
         if (pressed) { S.phase = 'run'; dropIn(); }
         prev = inp; writePose(DT); return;
@@ -1162,24 +1204,26 @@
       // Standing still on the flat there is nothing to pump against: climb back up and drop in again.
       if (S.mode === 'ground' && Math.abs(S.s) < FLAT && Math.abs(vc) < 0.4) {
         restT += RT;
-        if (restT > 0.8 && pressed && S.phase === 'run') { S.z = S.vz = 0; S.s = S_LIP; S.leg = 1; mix = 0; dropIn(); }
+        if (restT > 0.8 && pressed && S.phase === 'run') { S.z = S.vz = 0; S.s = S_LIP; S.leg = 1; mix = 0; dropIn(); moved = true; }
       } else restT = 0;
 
       stepCoach();
+      setPace();
       writePose(DT); writeSpin();
+      if (moved) keepPose();
       prev = inp;
       if (!scoreRec && best.score > 0 && S.score > best.score) { scoreRec = true; emit('record', { kind: 'score', value: S.score }); }
       if (S.phase === 'ending') {
         // Out of lives: over once the slide ends. Out of time: ride on to the next landing or for END_T,
         // but never cut off an air or a coping trick.
-        endT += RT;
+        endT += rt;
         const rolling = S.mode === 'ground' || S.mode === 'bail';
         if (S.lives === 0 ? S.mode === 'ground' : landed || (endT >= T.END_T - 1e-9 && rolling)) finish();
       }
       landed = false;
     }
 
-    writePose(DT);
+    writePose(DT); keepPose();
     return {
       state: S,
       step(dt, input) {
@@ -1187,8 +1231,9 @@
         const i = input || {};
         const inp = { crouch: !!i.crouch, left: !!i.left, right: !!i.right, up: !!i.up, down: !!i.down,
           grab: !!i.grab, legs: !!i.legs, grind: !!i.grind, plant: !!i.plant, brake: !!i.brake };
-        acc += Math.min(dt, 0.1) * pace;
-        while (acc >= DT - 1e-9 && S.phase !== 'done') { acc -= DT; tick(inp); }
+        acc += Math.min(dt, 0.1);
+        while (acc >= RT - 1e-9 && S.phase !== 'done') { acc -= RT; tick(inp); }
+        S.alpha = S.phase === 'done' ? 1 : clamp(acc / RT, 0, 1);
       },
       drainEvents() { const e = events; events = []; return e; },
       finish,
@@ -1196,7 +1241,7 @@
       _place(s, v, leg) {
         S.phase = 'run'; S.mode = 'ground'; S.s = s; vc = v; hv = 0; pass = null;
         if (leg !== undefined) S.leg = leg;
-        face = sgn(v); S.fakie = false; S.wall = sgn(s); writePose(DT);
+        face = sgn(v); S.fakie = false; S.wall = sgn(s); writePose(DT); keepPose();
       },
       _energy() {
         if (S.mode === 'air') return 0.5 * vy * vy + G * cy;

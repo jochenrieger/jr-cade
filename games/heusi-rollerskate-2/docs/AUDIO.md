@@ -8,17 +8,15 @@
 - `music('run')` starts a fresh 44-bar D minor track at 140.8 BPM. The first eight bars introduce the syncopated hook. A breakbeat verse leads into a four-on-the-floor reprise. A half-time break and a rising fill set up the final two six-bar phrases. The form repeats in untimed play.
 - `music('off')` fades the track and stops the sequencer. Effects have their own volume.
 
-The sequencer uses the audio clock. It schedules 125 ms ahead and skips missed notes after a stalled frame. The song keeps its tempo through slow motion and hit-stop.
+The sequencer uses the audio clock. It schedules 125 ms ahead and skips missed notes after a stalled frame. The song keeps its tempo through slow motion and hit-stop. During play the music bus stays at unity, with fixed 26 Hz high-pass and 15 kHz low-pass filters. Air, landing, coping and bail effects play independently. Each run kick briefly trims only the bass and power chords by up to 2.2 dB.
+
+Speed, multiplier and hype are sampled on the downbeat. New notes in the adaptive parts fade between the previous and current strengths over two beats. The drums, bass and hook follow the arrangement throughout.
 
 | Input | Response |
 | --- | --- |
 | Speed | Faster rolling adds hi-hat subdivisions. |
 | Multiplier | Offbeat plucks at ×2, upper octave at ×3 and power chords at ×4. The full refrain also brings these parts in. |
 | Hype | The lead and chord accents get stronger. Above 68%, a high arpeggio answers the hook. |
-| Air height | The bottom drops out at the lip. The band gets quieter and narrower with height. Touchdown restores the full mix. |
-| Invert and Death Drop | An Invert gently muffles the music. A Death Drop cuts it further until the heavy return to the ramp. |
-| `setSlowmo(true)` | A rising tone and filtered swell mark the muffled passage. Passing `false` reopens the filter. |
-| Bail | The music ducks and loses its high end during the fall. |
 | Last ten seconds | The next bar picks up the closing phrase with extra hats and a building snare roll. The last air can continue past zero. |
 | Finish | Three hits resolve to D major, then the sequencer stops. |
 
@@ -30,17 +28,18 @@ The sequencer uses the audio clock. It schedules 125 ms ahead and skips missed n
 
 - The five pump grades range from a downward thud to a rising two-note reward. An automatic stroke has a short double pop.
 - Perfect pumps, perfect pops and absorbed landings have different D minor pentatonic figures. Each trick climbs a step until the next takeoff resets the sequence.
+- Air speed shapes the wind. A narrower whoosh follows the combined spin and flip rates and fades as the turn settles. The apex adds a light chime. Straddle, Straight Leg and Zen each have a different cloth swish.
 - Safety Grab has a dry tick. Liu Kang answers it higher, Method lower, and Cannonball adds a low pop.
-- A pivot whips across the stereo field. A blocked flip gets a soft descending pair. Sketchy landings skid and rebound. Bails end in a comic pitch dive and a second impact.
+- A pivot whips across the stereo field. A blocked flip gets a soft descending pair. Clean landings stomp. A clean air of at least 0.25 m landing on the ramp at a positive multiple of five in the line adds one low swell. Sketchy landings chirp and rebound. Rotation bails tumble through three impacts and a trailing scrape. Other bails have a comic pitch dive and a second impact.
 
 `ui(kind)` accepts `click`, `start`, `tick`, `stamp` and `medal`. The shell also uses `tick` for the final five seconds.
 
 ## Coping
 
-- `lipStart` plays a metal clack for a grind, a rubber chirp for Toe Stop Stall, a wooden knock for Rock to Fakie or a palm slap for a plant. A perfect lock adds a bright chime.
-- Truck pitch follows travel speed. Axle and 5-0 sound thinner and higher than 50-50. Soul mixes in a plate scrape. Frontside, Backside and Backslide crossfade to a duller scrape. Each `lipVariant` plays a higher tick within the visit. `grindTick` marks distance. The paired `grindStart` and `grindEnd` events only supply fallback sounds when the simulation has no `lip` field.
+- `lipStart` plays a metal clack for a grind, a rubber chirp for Toe Stop Stall, a wooden knock for Rock to Fakie or a palm slap for a plant. Frontside Stall stops with a dull plate scuff, including when a slide becomes a stall. A quiet contact texture lasts as long as a stall or plant. A perfect lock adds a bright chime.
+- Truck pitch follows travel speed. Axle and 5-0 sound thinner and higher than 50-50. Soul mixes in a plate scrape. Frontside, Backside and Backslide crossfade to a duller scrape. Fastslide has a lighter, higher single-plate sound. Each `lipVariant` plays a higher tick within the visit. `grindTick` marks distance. The paired `grindStart` and `grindEnd` events only supply fallback sounds when the simulation has no `lip` field.
 - While `lip.inGreen` is true, overlapping notes rise to signal the release window. The shimmer fades when the window closes or the rider starts a Death Drop.
-- `lipEnd` resolves a perfect exit with a D minor chord. Early and automatic exits get a neutral knock, a sketchy exit wobbles, and a hop pops. Death Drop ends in a bass-heavy stomp. A failed plant uses the bail sound.
+- `lipEnd` resolves a perfect exit with a D minor chord. Early and automatic exits get a neutral knock, a sketchy exit wobbles, and a hop pops. Death Drop ends in a bass-heavy stomp. A failed plant uses the bail sound. The wheels swell and accelerate with the 0.2 s roll-in on release. Hops skip the swell.
 
 ## Output and lifecycle
 

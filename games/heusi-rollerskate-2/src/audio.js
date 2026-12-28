@@ -14,6 +14,7 @@
     soul:      [.74, 1.13, .54,  1000],
     fsslide:   [.15, 1,    1.08, 1000],
     bsslide:   [.15, 1,    1.08, 780],
+    fastslide: [.08, 1,    .86,  1630],
     backslide: [.15, 1,    1.08, 1350],
   };
 
@@ -81,10 +82,10 @@
         return fn(...args);
       } catch (_) { /* Sound is optional. */ }
     };
-    let ctx, master, musicVol, fx, bus, low, high, gate, echo, duck, room, ambience, wheel, wind, scrape, rail;
+    let ctx, master, musicVol, fx, bus, gate, echo, duck, room, ambience, wheel, wind, scrape, rail;
     let white, bassWave, reed, tine, shimmer;
     let music = .45, effects = .7, muted = false, kind = 'off', timer = null, step = 0, next = 0;
-    let slow = false, state = null, lastUpdate = 0, pace = 0, mult = 1, tricks = 0, bailUntil = 0;
+    let layers = {}, previous = {}, state = null, lastUpdate = 0, pace = 0, mult = 1, tricks = 0;
     let rush = -1, paused = false;
     let switches = 0, greenAt = null, sparkle = 0;
     const notes = new Set(), hits = new Set();
@@ -138,7 +139,7 @@
       src.loop = true;
       src.connect(tone);
       src.start(0, Math.random());
-      return { level: level.gain, freq: tone.frequency, rate: src.playbackRate };
+      return { level: level.gain, freq: tone.frequency, q: tone.Q, rate: src.playbackRate };
     }
     function reflection(out, time, level, pan) {
       const delay = ctx.createDelay(.6), side = ctx.createStereoPanner();
@@ -172,8 +173,8 @@
       musicVol = gain(soft, 0);
       fx = gain(soft, 0);
       shimmer = gain(fx, 0);
-      low = filter(musicVol, 'lowpass', 15000, -.7);
-      high = filter(low, 'highpass', 26, -.7);
+      const low = filter(musicVol, 'lowpass', 15000, -.7);
+      const high = filter(low, 'highpass', 26, -.7);
       bus = gain(high);
       room = plate(bus);
       echo = filter(reflection(bus, RUN * 3, .32, .5), 'lowpass', 2550, 0);
@@ -257,7 +258,7 @@
       play(gate, t, 'sine', 178, amp, .39, { to: 49, slide: .049, a: .001 });
       play(gate, t, 'triangle', 410, amp * .54, .118, { to: 102, slide: .025, a: .001 });
       noise(gate, t, amp * .67, .061, 2590, 730, { a: .001, q: .69 });
-      duck.gain.setTargetAtTime(.32, t, .005);
+      duck.gain.setTargetAtTime(kind === 'run' ? .78 : .32, t, .005);
       duck.gain.setTargetAtTime(1, t + .047, .054);
     }
     function snare(t, amp) {
@@ -321,17 +322,26 @@
       let section = 0, i = index;
       while (i >= FORM[section][0].length) i -= FORM[section++][0].length;
       const [changes, tune] = FORM[section], chord = CHORDS[changes[i]];
-      const flow = unit(state?.hype), combo = state?.mult || 1;
       const half = section === 3 && i < 4, verse = section === 1, build = section === 3 && !half;
       const big = final || section === 2 || section >= 4, fill = i === changes.length - 1, odd = i % 2;
       const stop = fill && q >= 12, accent = q % 4 === 2;
+      // Sample play once per bar. Fade the velocities of new notes over two beats.
+      if (!q) {
+        const combo = state?.mult || 1, hype = unit(state?.hype);
+        previous = layers;
+        layers = { hype, hats: +(pace > 6), pluck: +(big || combo >= 2), octave: +(big || combo >= 3),
+          power: +(big || combo >= 4), arp: +(final || hype > .68) };
+      }
+      const level = key => (previous[key] || 0) + ((layers[key] || 0) - (previous[key] || 0)) * Math.min(1, q / 8);
+      const flow = level('hype'), hats = level('hats'), power = level('power');
+      const octave = level('octave'), pluck = level('pluck'), arp = level('arp');
       // Breakbeat verse, a half-time middle eight and four to the floor on the return.
       const kicks = half ? [0, 10] : verse ? [0, 6, 10] : big ? [0, 4, 8, 12] : odd ? [0, 6, 8, 11] : [0, 6, 8];
       if (!stop && kicks.includes(q)) kick(t, .60);
       if (half ? q === 8 : q === 4 || q === 12) snare(t + .004, .43);
       if (q === 15 && odd && !fill && !half) snare(t, .12);
-      if (!half && (q % 2 === 0 || (pace > 6 && (q === 7 || q === 13)) || (final && q % 2))) {
-        hat(t, accent ? .163 : q % 2 ? .064 : .092, accent && !verse ? .245 : .098);
+      if (!half && (q % 2 === 0 || (hats && (q === 7 || q === 13)) || (final && q % 2))) {
+        hat(t, accent ? .163 : q % 2 ? .064 * (final ? 1 : hats) : .092, accent && !verse ? .245 : .098);
       }
       if (!q && !i) hat(t, .195, 1.26, -.32);
       if (stop && q > 12) {
@@ -359,9 +369,9 @@
           if (q === 3 || q === 8 || (odd && q === 11)) bass(t, root + (q === 3 ? 12 : 0), RUN * (q === 8 ? 1.7 : .87), .26, false);
         }
       }
-      if ((big || combo >= 4) && !half && !stop && (q === 0 || q === 6 || q === 10)) {
+      if (power && !half && !stop && (q === 0 || q === 6 || q === 10)) {
         for (const pitch of [root + 12, root + 19]) {
-          play(duck, t, 'sawtooth', hz(pitch) * .996, .091, RUN * (q ? 3.5 : 5.5), { cut: 2200, end: 780, pan: -.31, hold: .74 });
+          play(duck, t, 'sawtooth', hz(pitch) * .996, .091 * power, RUN * (q ? 3.5 : 5.5), { cut: 2200, end: 780, pan: -.31, hold: .74 });
         }
       }
       if (half || verse) {
@@ -372,15 +382,15 @@
       for (const [at, n, d] of tune[i]) {
         if (q === at) {
           lead(t, n, d * RUN * .94, (half ? .12 : .177) + .036 * flow, half || (verse && i < 4));
-          if ((big || combo >= 3) && d >= 3) play(gate, t, 'triangle', hz(n + 12), .043, d * RUN, { hold: .62, pan: -.34 });
+          if (octave && d >= 3) play(gate, t, 'triangle', hz(n + 12), .043 * octave, d * RUN, { hold: .62, pan: -.34 });
         }
       }
-      if (!half && !stop && (combo >= 2 || big) && (q === 5 || q === 7 || q === 13)) {
-        play(gate, t, reed, hz(chord[q === 7 ? 4 : 2]), .089, .115, { cut: 2300, end: 580, pan: -.38 });
+      if (!half && !stop && pluck && (q === 5 || q === 7 || q === 13)) {
+        play(gate, t, reed, hz(chord[q === 7 ? 4 : 2]), .089 * pluck, .115, { cut: 2300, end: 580, pan: -.38 });
       }
-      if (!half && !stop && (flow > .68 || final) && q % 2 && (odd || big)) {
+      if (!half && !stop && arp && q % 2 && (odd || big)) {
         const m = chord[1 + ((q >> 1) % 4)] + 12;
-        play(gate, t, tine, hz(m), .059, .22, { pan: q % 4 === 1 ? .5 : -.5 });
+        play(gate, t, tine, hz(m), .059 * arp, .22, { pan: q % 4 === 1 ? .5 : -.5 });
       }
     }
 
@@ -443,10 +453,11 @@
       kind = name;
       step = 0;
       rush = -1;
-      paused = slow = false;
+      paused = false;
+      layers = previous = {};
       state = null;
       mult = 1;
-      tricks = pace = bailUntil = 0;
+      tricks = pace = 0;
       greenAt = null;
       glide(shimmer.gain, 0, .02);
       gate = gain(bus, 0);
@@ -458,19 +469,13 @@
       syncTimer();
     }
     function mix() {
-      const air = state?.mode === 'air', lift = air ? unit(state.airHeight / 3) : 0;
-      const crash = state?.mode === 'bail' || ctx.currentTime < bailUntil;
-      const plant = state?.mode === 'lip' && state.lip?.trick;
-      const invert = plant === 'invert', drop = plant === 'deathdrop';
-      const cutoff = drop ? 620 : invert ? 3500 : 15000;
-      const volume = drop ? .16 : invert ? .70 : 1;
-      glide(high.frequency, air ? 110 + 320 * lift : 26, air ? .039 : .009);
-      glide(low.frequency, crash ? 300 : slow ? 840 : air ? 4300 - 2200 * lift : cutoff, air || crash || plant ? .049 : .016);
-      glide(bus.gain, paused || kind === 'off' ? 0 : crash ? .23 : slow ? .28 : air ? .58 - .32 * lift : volume, air || plant ? .042 : .014);
+      glide(bus.gain, paused || kind === 'off' ? 0 : 1, .025);
     }
     // Let the two surfaces overlap briefly as weight moves between trucks and plates.
     function coping(grind, carve) {
       const lip = state?.lip, id = lip?.trick;
+      const air = state?.mode === 'air', hold = state?.mode === 'lip';
+      glide(scrape.q, air ? 2.8 : 1.2);
       if (grind) {
         const [metal, ratio, plastic, freq] = CONTACT[id] || CONTACT.fifty;
         const speed = unit(Math.abs(state.vz ?? state.speed) / 4.5);
@@ -483,8 +488,10 @@
         glide(scrape.freq, freq + 320 * speed);
       } else {
         glide(rail.level, 0, .024);
-        glide(scrape.level, carve, .024);
-        glide(scrape.freq, 2450);
+        // The plate loop is free in flight. Its moving band follows the actual turn, including coast.
+        const turn = air ? unit(Math.hypot(state.spin?.rate || 0, state.flip?.rate || 0) / 720) : 0;
+        glide(scrape.level, air ? .31 * turn : hold ? .103 : carve, .024);
+        glide(scrape.freq, air ? 440 + 2430 * turn : hold ? (lip?.kind === 'plant' ? 580 : 940) : 2450, .027);
       }
 
       // Start on entry, even mid-beat. Never queue another cue after the window closes.
@@ -513,19 +520,22 @@
       state = s?.phase === 'done' ? null : s;
       if (kind === 'run' && paused !== !state) {
         paused = !state;
+        mix();
         syncTimer();
       }
       const speed = state?.speed || 0, k = unit(speed / 13), load = unit((state?.load - 1) / 3);
       pace += (speed - pace) * (1 - Math.exp(-Math.min(dt || 0, .1)));
       const ground = state?.mode === 'ground', air = state?.mode === 'air', grind = state?.mode === 'grind';
       const vy = unit(Math.abs(state?.vel?.y) / 9);
-      glide(wheel.rate, .35 + 1.15 * k);
+      // Ground pace ramps up only on a released coping exit. Hops skip this swell.
+      const tuning = RS2.Sim?.TUNING;
+      const roll = ground && tuning ? unit((1 - state.pace / tuning.PACE) / (1 - tuning.ROLL_FROM)) : 0;
+      glide(wheel.rate, (.35 + 1.15 * k) * (1 - .5 * roll));
       glide(wheel.freq, 450 + 950 * k + 660 * load);
-      glide(wheel.level, ground ? k * (.165 + .125 * load) : 0, .023);
-      glide(wind.freq, 390 + 980 * vy);
-      glide(wind.level, air ? .043 + .115 * vy : 0);
+      glide(wheel.level, ground ? k * (.165 + .125 * load) + .17 * roll : 0, .023);
+      glide(wind.freq, 460 + 980 * vy);
+      glide(wind.level, air ? .065 + .095 * vy : 0);
       coping(grind, ground ? .09 * k * Math.abs(state.lean || 0) : 0);
-      mix();
     }
     // Short D-minor pentatonic rewards leave space for the next physical hit.
     const scale = [62, 65, 67, 69, 72, 74, 77, 79, 81, 84, 86, 89, 91, 93];
@@ -553,6 +563,9 @@
         noise(fx, t, .65, .115, 2700, 670, { q: .48, a: .001, send: ambience });
         noise(fx, t + .012, .36, .078, 1320, 370);
         play(fx, t, 'triangle', 270, .30, .11, { to: 135, slide: .032 });
+      } else if (e.trick === 'fsstall') {
+        knock(t, .54, 1.22);
+        noise(fx, t, .33, .24, 1550, 590, { a: .018 });
       } else if (e.trick === 'toestall') {
         knock(t, .44);
         play(fx, t + .012, reed, 385, .18, .092, { to: 930, slide: .077, hold: .75 });
@@ -587,10 +600,8 @@
       const impact = unit(e.impact ?? .45);
       switch (e.type) {
         case 'dropin':
-          slow = false;
           mult = 1;
           tricks = 0;
-          bailUntil = 0;
           knock(t, .74, 1.08);
           noise(fx, t + .02, .235, .42, 350, 2360, { a: .145 });
           break;
@@ -620,6 +631,12 @@
         case 'trick': {
           const n = Math.min(9, 4 + tricks++);
           const id = e.id === 'grab' ? s?.grabTrick : e.id;
+          const cloth = { straddle: 1800, straightleg: 2450, zen: 1190 }[id];
+          if (cloth) {
+            noise(fx, t, .23, .29, cloth, 610, { a: .047, hold: .26, pan: -.18 });
+            glint(t + .042, n, .103, .32, .18);
+            break;
+          }
           const grab = { safety: 2700, liukang: 4700, method: 1750, cannonball: 1050 }[id];
           noise(fx, t, .31, .053, grab || 3340, 1870, { a: .001 });
           if (id === 'liukang') glint(t + .043, n + 3, .11, .16);
@@ -629,13 +646,16 @@
           break;
         }
         case 'land':
-          knock(t, .8 + impact * .61);
-          noise(fx, t + .013, .33 + .17 * impact, .17, 1930, 230, { q: .65, send: ambience });
           if (e.quality === 'sketchy') {
-            noise(fx, t + .05, .27, .39, 2700, 790, { a: .03 });
-            play(fx, t + .027, 'triangle', 720, .161, .29, { to: 225, slide: .139 });
-            knock(t + .113, .45, 1.3);
+            knock(t, .55 + impact * .31, 1.24);
+            noise(fx, t + .02, .38, .32, 3100, 790, { a: .03 });
+            play(fx, t + .027, reed, 960, .15, .137, { to: 385, slide: .096, hold: .45 });
+            knock(t + .127, .41, 1.52);
           } else {
+            knock(t, .8 + impact * .61);
+            noise(fx, t + .013, .33 + .17 * impact, .17, 1930, 230, { q: .65, send: ambience });
+            if (e.quality === 'clean' && e.height >= .25 && s?.mode === 'ground' && s.line > 0 && s.line % 5 === 0)
+              play(fx, t, 'triangle', hz(38), .23, .31, { a: .112, hold: .49, to: hz(45) });
             if (e.absorb === 'perfekt') shine(t + .049, [0, 3, 5, 8], .208, .046);
             else if (e.absorb === 'gut') shine(t + .039, [0, 3], .134);
             else if (tricks || e.height > 1.5) glint(t + .057, 3, .12, .43);
@@ -651,22 +671,27 @@
           play(fx, t + .157, reed, 202, .195, .21, { to: 154, slide: .087 });
           break;
         case 'bail':
-          bailUntil = t + .75;
           knock(t, 1.03 + .38 * impact, .87);
           noise(fx, t + .033, .58, .63, 3350, 440, { q: .43, a: .019 });
+          if (e.reason === 'rotation') {
+            knock(t + .147, .72, 1.28);
+            knock(t + .373, .70, .83);
+            noise(fx, t + .34, .35, .59, 1850, 370, { a: .068, pan: .32 });
+            break;
+          }
           play(fx, t + .08, reed, 625, .224, .37, { to: 128, slide: .31, hold: .61, send: ambience });
           play(fx, t + .095, 'sawtooth', 310, .22, .35, { to: 65, slide: .29, cut: 1870, end: 320, hold: .58 });
           knock(t + .393, .85, .85);
           pop(t + .54, .212, 432);
           break;
         case 'recover':
-          bailUntil = 0;
           shine(t, [0, 3], .134, .085);
           break;
         case 'lipStart':
           lock(t, e);
           break;
         case 'lipVariant':
+          if (e.trick === 'fsstall') { lock(t, e); break; }
           glint(t, Math.min(10, 4 + switches++), .19, .26);
           if (e.trick === 'deathdrop') noise(fx, t, .19, .42, 1700, 320, { a: .13 });
           break;
@@ -770,16 +795,6 @@
       }),
       update: safe((st, dt) => {
         if (ctx) update(st, dt);
-      }),
-      setSlowmo: safe((on) => {
-        if (!ctx || slow === !!on) return;
-        slow = !!on;
-        if (slow && kind === 'run') {
-          const t = ctx.currentTime + .004;
-          noise(gate, t, .145, .53, 320, 2900, { a: .27 });
-          play(gate, t, tine, hz(57), .114, .57, { to: hz(69), slide: .45, a: .24, send: echo });
-        }
-        mix();
       }),
       event: safe((e, s) => {
         if (ctx && !doc?.hidden && e) event(ctx.currentTime + .004, e, s);

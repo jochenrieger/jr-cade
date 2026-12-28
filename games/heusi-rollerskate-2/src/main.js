@@ -70,8 +70,9 @@ function readInput(){
   for(const n of tapped.keys())input[n]=true; // a tap shorter than one frame still counts
   return input;
 }
-// A tap stays down until the sim has been fed one whole tick: at 120 Hz and in slow motion a frame can hold none.
-const TICK=1/120;
+// A tap stays down until the sim has surely run a tick: at 120 Hz, in the slow beat and during the coping
+// roll-in (ticks of up to 18 ms) a frame can hold none.
+const TICK=1/50;
 function tap(name){tapped.set(name,TICK);}
 function stepSim(time){
   while(time>1e-6&&sim.state.phase!=='done'){
@@ -79,6 +80,7 @@ function stepSim(time){
     call(sim,'Sim','step',part,readInput());
     for(const [n,left] of tapped)if(left-part<=1e-9)tapped.delete(n);else tapped.set(n,left-part);
   }
+  if(!quiet&&turning(sim.state))setQuiet(true); // before the takeoff speaks
   for(const ev of call(sim,'Sim','drainEvents')||[])dispatch(ev);
 }
 function clearInput(){heldKeys.clear();touches.clear();tapped.clear();paintPads();}
@@ -163,7 +165,7 @@ function start(value){
   unlock();
   const next=makeSim();
   if(!next){$('loadError').hidden=false;$('loadError').textContent='The ramp is not ready yet. Reload the page.';return false;}
-  sim=next;hitstop=0;shownScore=scoreGoal=0;resultTimer=0;resultCount=null;
+  sim=next;shownScore=scoreGoal=0;resultTimer=0;resultCount=null;
   pumpHelp=save.help!=='pure';resetHud();
   if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
   setUi('playing');last=performance.now();
@@ -172,7 +174,7 @@ function start(value){
   persist();return true;
 }
 function toMenu(){
-  endSlowmo();hitstop=0;resultCount=null;
+  beatT=hitstop=0;resultCount=null;
   sim=makeSim();call(render,'Render','reset',sim.state);
   setUi('menu');call(audio,'Audio','update',null,0);if(soundUnlocked)menuMusic();
   $('startBtn').focus({preventScroll:true});
@@ -192,10 +194,10 @@ const TIERS=[
   {name:'Pro',goals:[['Air 2 m',f=>f.air>=2],['Land a 540',f=>f.spin>=540],['8 clean landings in a row',f=>f.clean>=8]]},
   {name:'Legend',goals:[['Air 3 m',f=>f.air>=3],['Flip + spin in one air',f=>f.combo],['Grind 2 m',f=>f.grind>=2]]},
 ];
-let card=null,popTimer=0;
+let card=null,popTimer=0,cardToast='';
 function resetCard(){
   card={tier:Math.min(save.tier,TIERS.length-1),done:[false,false,false],cleared:false,streak:0,facts:{air:0,spin:0,clean:0,combo:false,grind:0}};
-  clearTimeout(popTimer);$('lcPop').hidden=true;$('lineCard').className='badge';
+  clearTimeout(popTimer);cardToast='';$('lcPop').hidden=true;$('lineCard').className='badge';
   $('lcTier').textContent='LINE CARD · '+TIERS[card.tier].name.toUpperCase();fillGoals('lcGoals');
 }
 function fillGoals(id){$(id).replaceChildren(...TIERS[card.tier].goals.map(([text],i)=>{const li=document.createElement('li');li.textContent=text;li.classList.toggle('done',card.done[i]);return li;}));}
@@ -217,27 +219,25 @@ function cardEvent(ev){
     card.cleared=true;save.tier++;persist();$('lineCard').classList.add('cleared');text=TIERS[card.tier].name.toUpperCase()+' CARD CLEARED!';
     call(audio,'Audio','ui','stamp');
   }else call(audio,'Audio','ui','tick');
-  $('lcPop').textContent=text;$('lcPop').hidden=false;clearTimeout(popTimer);popTimer=setTimeout(()=>{$('lcPop').hidden=true;},1500);
+  cardToast=text;
+}
+function showToast(){
+  $('lcPop').textContent=cardToast;cardToast='';$('lcPop').hidden=false;clearTimeout(popTimer);popTimer=setTimeout(()=>{$('lcPop').hidden=true;},1500);
 }
 
-/* ---------- Signature apex pause ---------- */
-const SLOW={SCALE:.55,TIME:.35,EASE:.06,LEAD:.095,MIN_AIR:2,GAIN:.2,MAX:3};
+/* ---------- A short slow beat on the ramp after every fifth clean landing in a row ---------- */
+const BEAT={SCALE:.6,TIME:.22,EASE:.05,EVERY:5};
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
-let slowT=0,slowCount=0,slowAir=false,bestLanded=0,lastLanded=null;
-function setSlowmo(on){for(const target of [render,audio])if(target&&typeof target.setSlowmo==='function')call(target,target===render?'Render':'Audio','setSlowmo',on);}
-function endSlowmo(){if(slowT>0){slowT=0;setSlowmo(false);}}
-function resetAirMemory(){endSlowmo();slowCount=0;slowAir=false;bestLanded=0;lastLanded=null;}
+let beatT=0,timeRate=1,lastLanded=null;
+function startBeat(ev){
+  if(ev.quality==='clean'&&ev.height>=.25&&card.streak>0&&card.streak%BEAT.EVERY===0&&sim.state.mode==='ground'&&!calm.matches)beatT=BEAT.TIME;
+}
 function timeScale(dt){
-  const s=sim.state,vy=s.vel?num(s.vel.y):0;
-  if(s.mode!=='air'){slowAir=false;endSlowmo();return 1;}
-  if(!slowAir&&vy>0&&vy/9.81/(num(s.pace)||1)<=SLOW.LEAD){
-    slowAir=true; // decided once per air
-    if(!calm.matches&&slowCount<SLOW.MAX&&s.apex>=SLOW.MIN_AIR&&(!slowCount||s.apex>=bestLanded+SLOW.GAIN)){slowCount++;slowT=SLOW.TIME;setSlowmo(true);}
-  }
-  if(slowT<=0)return 1;
-  const ease=clamp(Math.min(SLOW.TIME-slowT+dt/2,slowT)/SLOW.EASE,0,1);
-  slowT-=dt;if(slowT<=0){slowT=0;setSlowmo(false);}
-  return 1-(1-SLOW.SCALE)*ease;
+  if(sim.state.mode!=='ground')beatT=0; // never in the air or on the coping
+  if(beatT<=0)return 1;
+  const ease=clamp(Math.min(BEAT.TIME-beatT+dt/2,beatT)/BEAT.EASE,0,1);
+  beatT=Math.max(0,beatT-dt);
+  return 1-(1-BEAT.SCALE)*ease;
 }
 
 /* ---------- Personal bests ---------- */
@@ -269,16 +269,20 @@ const textCache=new Map();
 function setText(id,value){if(textCache.get(id)!==value){textCache.set(id,value);$(id).textContent=value;}}
 function toggle(id,cls,on){const k=id+'.'+cls;if(textCache.get(k)!==on){textCache.set(k,on);$(id).classList.toggle(cls,on);}}
 function show(id,on){if($(id).hidden===on)$(id).hidden=!on;}
-let coachId='',lastRecord=-99,recordAir=false,coachBox=null,tags=[],crossPump=false,send=false,tucked=false,flipHint=-99,turn={},safe={top:0,right:0,bottom:0,left:0},lifeCount=-1,maxLives=3;
+let coachId='',lastRecord=-99,recordAir=false,coachBox=null,tags=[],crossPump=false,send=false,tucked=false,flipHint=-99,turn={},safe={top:0,right:0,bottom:0,left:0},lifeCount=-1,maxLives=3,quiet=false,heldLine=null;
 const SKATE='<svg class="life" viewBox="0 0 32 32"><path d="M8 3h10v11l9 4v6H6V10z"/><circle cx="10" cy="27" r="4"/><circle cx="23" cy="27" r="4"/></svg>';
 
 function resetHud(){
   textCache.clear();coachId='';lifeCount=-1;lastRecord=-99;recordAir=false;coachBox=null;tags=[];crossPump=false;send=false;tucked=false;flipHint=-99;turn={};$('needles').hidden=true;showing={};runShown={};lips=0;runTricks=new Set();copingBest=null;clearTimeout(lineTimer);$('lipLine').hidden=$('lipMeter').hidden=true;$('chase').hidden=true;
   for(const id of ['trickStrip','pumpChips','words','countdown','tags'])$(id).replaceChildren();
   $('timerBox').className='badge';$('coachBubble').hidden=true;
-  resetCard();resetAirMemory();$('loadHint').hidden=save.runs>=3;
+  resetCard();beatT=hitstop=0;timeRate=1;lastLanded=null;heldLine=null;quiet=false;$('loadHint').hidden=save.runs>=3;
   const lives=sim.state.lives;if(lives!=null)maxLives=lives;
 }
+// A quiet air: from the first turn to the landing only the needle speaks. The rest waits for one composed line.
+function turning(s){return s.mode==='air'&&!!(s.spin&&s.spin.dir||s.flip&&s.flip.dir||(input.left||input.right)&&!input.grind&&!input.plant&&!(s.lip&&s.lip.pending));}
+function clearPops(){clearTags();for(const id of ['trickStrip','pumpChips','words'])$(id).replaceChildren();}
+function setQuiet(on){quiet=on;toggle('ghud','quiet',on);if(on){clearPops();$('lipLine').hidden=true;}}
 function stageSize(){return [$('stage').clientWidth,$('stage').clientHeight];}
 let stageW=0,stageH=0;
 function riderPoint(lift){
@@ -297,8 +301,9 @@ function drawLeg(leg,load){
 const LOAD_LIMIT=num(RS2.Sim&&RS2.Sim.TUNING&&RS2.Sim.TUNING.LEG_G)||4,LOAD_MAX=LOAD_LIMIT*1.25; // the marker sits at 80 %, see .load in game.css
 // The band follows the sim's coach, so the widget and the bubble never contradict each other.
 function legBand(s){
+  if(quiet)return 'AIRBORNE';
   if(s.mode==='air')return s.spin&&s.spin.rate||s.flip&&s.flip.rate?'LET GO TO STOP':'HOLD ← → TO SPIN';
-  if(s.mode!=='ground')return onCoping(s)?s.lip.green&&s.lip.kind!=='stall'?'LET GO IN GREEN':'HOLD IT':'OUCH';
+  if(s.mode!=='ground')return onCoping(s)?'COPING':'OUCH';
   const hint=s.coach&&s.coach.id,rising=Math.abs(s.s)>RS2.Sim.RAMP.FLAT&&s.u*s.s>0;
   if(hint==='crouch')return 'GET LOW';
   if(num(s.pumpWindow)>.3)return 'EXTEND NOW';
@@ -307,12 +312,13 @@ function legBand(s){
 }
 const COUNT_UP=.14;
 function updateHud(dt){
-  const s=sim.state,air=s.mode==='air',width=stageW;
+  const s=sim.state,air=s.mode==='air',busy=quiet||onCoping(s);
+  if(quiet&&!air)setQuiet(false);
   const target=num(s.score);
   if(target!==scoreGoal){scoreGoal=target;scoreRate=Math.abs(target-shownScore)/COUNT_UP;}
   shownScore=shownScore<target?Math.min(target,shownScore+scoreRate*dt):Math.max(target,shownScore-scoreRate*dt);
   setText('gScore',points(shownScore));
-  setText('gPending',s.pending>=1?'+'+points(s.pending):'');
+  if(!busy)setText('gPending',s.pending>=1?'+'+points(s.pending):'');
   setText('gMult',multText(s.mult));toggle('gMult','hot',s.mult>=3);show('gFakie',!!s.fakie&&s.phase!=='ready'&&!air&&!onCoping(s));
   $('hypeFill').style.transform=`scaleX(${clamp(num(s.hype),0,1).toFixed(3)})`;
   const hype=String(Math.round(num(s.hype)*100));if(textCache.get('hype')!==hype){textCache.set('hype',hype);$('hypeBar').setAttribute('aria-valuenow',hype);}
@@ -338,18 +344,18 @@ function updateHud(dt){
   const band=legBand(s);toggle('legsBand','on',band==='EXTEND NOW');setText('legsBand',band);cueStrip(s);
   setText('padCrouch',air?'TUCK':s.lip&&s.lip.kind==='grind'&&s.lip.hop!==false?'HOP':'PUMP');padLabels(s,air);
 
-  lipMeter(s);
+  const chasing=mode==='ruhm'&&save.score.ruhm>0&&s.timeLeft!=null&&s.timeLeft<=10&&s.phase!=='ready';
+  if(cardToast&&!busy)showToast();
+  updateCoach(s,chasing,dt);lipMeter(s);
   show('readyPrompt',s.phase==='ready');
   if(s.phase==='ready'){setText('readyName',save.playerName);setText('readyText',touchUser?'PUMP: DROP IN':'SPACE: DROP IN');show('readyKey',!touchUser);}
 
-  const chasing=mode==='ruhm'&&save.score.ruhm>0&&s.timeLeft!=null&&s.timeLeft<=10&&s.phase!=='ready';
   show('chase',chasing);
   if(chasing){const gap=Math.round(num(s.score))-save.score.ruhm;setText('chase',gap>0?'NEW BEST +'+points(gap):points(1-gap)+' TO BEAT BEST');toggle('chase','won',gap>0);}
 
   if(air&&s.tuck>.5&&(num(s.spin?.rate)||num(s.flip?.rate)))tucked=true; // tucked while it turns
   needles(s,air);
   moveTags(dt);
-  updateCoach(s,chasing,dt);
 }
 // The climb through the transition as a strip: rider marker, lime zone that grades PERFECT, tick on the best release.
 function cueStrip(s){
@@ -392,19 +398,31 @@ function lipMeter(s){
   $('lipFill').style.strokeDasharray=at.toFixed(1)+' 100';$('lipHead').style.transform=`rotate(${(at*3.6-90).toFixed(1)}deg)`;
   $('lipGreen').style.display=timed?'':'none'; // SVG has no hidden property
   if(timed){const from=clamp(l.green[0],0,1)*100,to=clamp(l.green[1],0,1)*100;$('lipGreen').style.strokeDasharray=`0 ${from.toFixed(1)} ${(to-from).toFixed(1)} 100`;}
-  toggle('lipMeter','green',!!l.inGreen);setText('lipSum',s.pending>=1?'+'+points(s.pending):'');
-  const key=l.kind!=='grind'?'plant':onPlates(s)?'legs':'grind',hint=timed&&l.trick!=='deathdrop'&&l.trick!=='handplant'&&!(save.taught.exit>=3);
+  toggle('lipMeter','green',!!l.inGreen);
+  const key=l.kind!=='grind'?'plant':onPlates(s)?'legs':'grind',hint=timed&&l.trick!=='deathdrop'&&l.trick!=='handplant'&&!(save.taught.exit>=3)&&$('coachBubble').hidden; // one hint at a time
   show('lipHint',hint);if(hint)setText('lipHint',l.inGreen?'LET GO!':'release '+keyName(key)+' in green');
 }
 function keyName(action){return touchUser?{crouch:'PUMP',tuck:'TUCK'}[action]||action.toUpperCase():{crouch:'SPACE',tuck:'SPACE',legs:'A',grab:'S',plant:'D',grind:'F'}[action];}
-function lipBonus(text){$('lipBonus').replaceChildren(...(text?[Object.assign(document.createElement('span'),{textContent:text})]:[]));}
 const EXITS={perfekt:['PERFECT EXIT','perfect'],early:['EARLY',''],sketchy:['SKETCHY','bad'],hop:['HOP','perfect'],auto:['AUTO','']};
 function lipLine(ev){
   const names=(ev.names&&ev.names.length?ev.names:[ev.name]).filter(Boolean),far=ev.kind==='grind'&&ev.length>=.1?' · '+metres(ev.length):'',text=names.map((n,i)=>i?n.replace(/^Fakie /,''):n).join(' + ')+far;
   if(!copingBest||num(ev.points)>copingBest.points)copingBest={text,points:num(ev.points)};
-  const [grade,cls]=ev.exit==='auto'&&ev.kind!=='grind'?['','']:EXITS[ev.exit]||['',''],box=$('lipLine');
-  $('lipNames').textContent=text;$('lipPoints').textContent='+'+points(ev.points);$('lipExit').textContent=grade;$('lipExit').className=cls;$('lipExit').hidden=!grade;
-  box.hidden=false;clearTimeout(lineTimer);lineTimer=setTimeout(()=>{box.hidden=true;},1700);
+  holdLine(text,ev.points);
+  if(!quiet)showLine(...(ev.exit==='auto'&&ev.kind!=='grind'?[]:EXITS[ev.exit]||[]));
+  if(ev.exit!=='hop')heldLine=null; // a hop goes on: its landing tells the whole line
+}
+// One line for a coping visit, a turned air or both: names, points, grade.
+function holdLine(text,value){heldLine={names:[...(heldLine?heldLine.names:[]),text],points:(heldLine?heldLine.points:0)+num(value)};}
+function showLine(grade='',cls=''){
+  if(recordAir){recordAir=false;[grade,cls]=recordGrade(grade,cls);}
+  $('lipNames').textContent=heldLine.names.join(' + ');$('lipPoints').textContent=heldLine.points>0?'+'+points(heldLine.points):'';
+  $('lipExit').textContent=grade;$('lipExit').className=cls;$('lipExit').hidden=!grade;
+  $('lipLine').hidden=false;clearTimeout(lineTimer);lineTimer=setTimeout(()=>{$('lipLine').hidden=true;},1700);
+}
+const recordGrade=(grade,cls)=>cls==='bad'?['RECORD! '+grade,cls]:['RECORD!','perfect'];
+function markRecord(small){
+  if($('lipLine').hidden){recordWord(small);return;}
+  const el=$('lipExit');[el.textContent,el.className]=recordGrade(el.textContent,el.className);el.hidden=false;
 }
 
 /* ---------- Trick book: every trick the sim knows, ticked once landed ---------- */
@@ -454,8 +472,8 @@ const LESSONS=[
   {id:'plant',need:'lip',when:()=>save.taught.grind>0,text:()=>'At the top, let go in green',key:()=>'PLANT HOLD',doing:()=>input.plant},
   {id:'turn',need:'pivot',text:()=>'Tap for a quick 180',key:()=>'← →',doing:s=>s.pivot.active||RS2.Sim.rampPoint(s.s).y>1.8},
   {id:'spinhold',need:'spin',air:true,text:()=>'Spin. Let go to stop',key:()=>'← → HOLD',doing:s=>input.left||input.right||s.spin.dir!==0},
-  {id:'needle',need:'spin',air:true,when:s=>s.spin.dir!==0&&save.taught.spinhold>=LESSON_DONE,text:()=>'Needle in green = clean',key:()=>'LET GO'},
-  {id:'spintuck',need:'spin',air:true,when:s=>s.spin.dir!==0&&save.taught.spinhold>=LESSON_DONE,text:()=>'Faster, harder to stop',key:()=>'TUCK HOLD',doing:()=>input.crouch},
+  {id:'needle',need:'spin',air:true,when:()=>save.taught.spinhold>=LESSON_DONE,text:()=>'Let go with the needle in green',key:()=>'← → HOLD'},
+  {id:'spintuck',need:'spin',air:true,when:()=>save.taught.spinhold>=LESSON_DONE,text:()=>'Tuck a spin: faster, harder to stop',key:()=>'← → + TUCK'},
   {id:'fliphold',need:'flip',air:true,when:s=>canFlip(s)&&!s.spin.dir&&save.taught.spinhold>=LESSON_DONE,text:()=>'Flip. Let go to stop',key:()=>'↑ HOLD',doing:s=>input.up||input.down||s.flip.dir!==0||s.spin.dir!==0||s.vel.y<0},
   {id:'letters',need:'legTrick',air:true,when:s=>s.apex>=1&&save.taught.spinhold>=LESSON_DONE,text:()=>'Hold a trick, let go to land',key:()=>'LEGS · GRAB',doing:s=>input.legs||input.grab||s.spin.dir!==0||s.flip.dir!==0||s.vel.y<0},
   {id:'pop',need:'cue',assist:true,text:()=>'Right at the lip to pop',key:()=>'PUMP RELEASE'},
@@ -470,7 +488,7 @@ function updateCoach(s,chasing,dt){
   const bubble=$('coachBubble'),air=s.mode==='air',small=stageW<=700||innerHeight<=500;
   let hint=null;
   if(showing.mode!==s.mode)showing={mode:s.mode};
-  if(s.phase==='run'&&(!s.fakie||air||onCoping(s))&&(air||s.mode==='ground'||s.mode==='grind')&&!chasing&&!(s.timeLeft!=null&&s.timeLeft<=5)&&!(small&&!$('lcPop').hidden)){
+  if(s.phase==='run'&&!quiet&&!(onCoping(s)&&s.lip.inGreen)&&(!s.fakie||air||onCoping(s))&&(air||s.mode==='ground'||s.mode==='grind')&&!chasing&&!(s.timeLeft!=null&&s.timeLeft<=5)&&!(small&&!$('lcPop').hidden)){
     const l=lesson(),rescue=s.mode==='ground'&&s.coach&&(s.coach.id==='early'||s.coach.id==='late');
     if(rescue&&(!l||l.id==='pump'||l.id==='zone'))hint={id:s.coach.id,text:s.coach.text,key:'PUMP'};
     else if(l&&!!l.air===air&&(!air||s.apex>.4)&&!(l.id===showing.id&&showing.time>=LESSON_TIME)&&!(l.doing&&l.doing(s)))hint={id:l.id,text:l.text(s),key:l.key(s),lesson:true};
@@ -515,7 +533,6 @@ function ring(k,q,clockwise){
 function needles(s,air){
   const on=air&&s.spin&&s.flip&&(s.spin.dir||s.flip.dir);show('needles',!!on);if(!on){turn={};return;}
   ring('spin',s.spin,s.spin.dir<0);ring('flip',s.flip,s.flip.dir*s.wall*(s.fakie?-1:1)<0); // the flip ring turns the way the rider does on screen
-  if(!turn.on){turn.on=true;document.querySelectorAll('#words .word').forEach(el=>el.remove());} // one voice at a time
   // Below the rider, or above when the pads are in the way. The apex tag sits beside.
   const box=$('needles'),c=riderPoint(0),up=riderPoint(1.15),reach=Math.max(30,Math.abs(c.y-up.y)),w=box.offsetWidth,h=box.offsetHeight,low=stageH-safe.bottom-h-6;
   if(turn.above===undefined)turn.above=c.y+reach>low;else if(!turn.above&&c.y+reach>low+20)turn.above=true;
@@ -650,6 +667,7 @@ function heightTag(ev){
   el.box=side<0?{l:x-w,r:x,t:y-26,b:y+62}:{l:x,r:x+w,t:y-26,b:y+62};
   setTimeout(()=>el.remove(),900);
 }
+function nameFlash(){$('lipName').parentElement.animate([{background:'#f6b64a'},{background:'#f6b64a',offset:.6},{}],{duration:450});}
 const pick=list=>list[Math.floor(Math.random()*list.length)];
 function hud(ev){
   const impact=clamp(num(ev.impact),0,1),small=stageW<=700?.85:1;
@@ -659,35 +677,39 @@ function hud(ev){
     case 'pump':chip(ev);if(ev.quality==='perfekt')crossPump=true;break;
     case 'takeoff':
       lips++;
-      $('trickStrip').replaceChildren();send=crossPump&&ev.pop==='perfekt';
+      $('trickStrip').replaceChildren();send=crossPump&&ev.pop==='perfekt';if(quiet)break;
       if(ev.pop)riderTag(ev.pop==='perfekt'?'PERFECT POP'+(ev.bonus>=.05?' '+speedText(ev.bonus):''):'POP!',ev.pop==='perfekt'?'perfect':'');
-      else if(ev.predictedApex>1&&!(sim.state.spin&&sim.state.spin.dir))word('WHOOSH!','air',.7*small,{plain:true,time:.7});break;
-    case 'apex':heightTag(ev);break;
-    case 'trick':{const el=document.createElement('div'),n=document.createElement('small');el.className='trick';el.textContent=ev.name||'';n.textContent='+'+points(ev.points);el.append(n);const strip=$('trickStrip');while(strip.children.length>5)strip.firstElementChild.remove();strip.append(el);break;}
+      else if(ev.predictedApex>1)word('WHOOSH!','air',.7*small,{plain:true,time:.7});break;
+    case 'apex':if(!quiet)heightTag(ev);break;
+    case 'trick':{if(quiet||onCoping(sim.state))break;const el=document.createElement('div'),n=document.createElement('small');el.className='trick';el.textContent=ev.name||'';n.textContent='+'+points(ev.points);el.append(n);const strip=$('trickStrip');while(strip.children.length>5)strip.firstElementChild.remove();strip.append(el);break;}
     case 'pivot':riderTag('180','',.55);break;
     case 'flipBlocked':
-      if(sim.state.time-flipHint<6)break;
+      if(quiet||sim.state.time-flipHint<6)break;
       flipHint=sim.state.time;riderTag('FLIPS NEED '+metres(ev.need),'info',1.1);break;
-    case 'land':
-      crossPump=false;clearTags();
-      if(ev.absorb&&!(send&&ev.absorb==='perfekt'))riderTag(ev.absorb==='perfekt'?'PERFECT LANDING +10%':'SOFT LANDING',ev.absorb==='perfekt'?'perfect':'');
-      if(onCoping(sim.state)){if(recordAir){recordAir=false;landingWord=null;}} // the coping trick has the stage
-      else if(send&&ev.absorb==='perfekt'){word('FULL SEND!','big',1.15*small,{time:1.2});if(recordAir){recordAir=false;landingWord=null;recordWord(small);}}
-      else if(ev.quality!=='clean'){riderTag('SKETCHY '+landingFault(ev),'sketchy',1.5);if(recordAir){recordAir=false;landingWord=null;recordWord(small);}}
-      else if(ev.rotation&&(ev.rotation.yaw||ev.rotation.flips))landWord('CLEAN!','good',(.75+impact*.5)*small);
+    case 'land':{
+      const turned=quiet||!!(ev.rotation&&(ev.rotation.yaw||ev.rotation.flips)),full=send&&ev.absorb==='perfekt',names=(ev.tricks||[]).map(t=>typeof t==='string'?t:t&&t.name).filter(Boolean).join(' ');
+      crossPump=send=false;lastLanded=num(ev.height);landingWord=null;clearTags();setQuiet(false);
+      if(onCoping(sim.state)){$('trickStrip').replaceChildren();if(names)holdLine(names,ev.points);break;} // the coping has the stage, its line tells the air too
+      if(turned){
+        clearPops();holdLine((names?names+' · ':'')+metres(ev.height),ev.points);
+        showLine(...(ev.quality!=='clean'?['SKETCHY '+landingFault(ev),'bad']:[full?'FULL SEND!':ev.absorb==='perfekt'?'PERFECT +10%':'CLEAN!','perfect']));heldLine=null;break;
+      }
+      heldLine=null;
+      if(ev.absorb&&!full)riderTag(ev.absorb==='perfekt'?'PERFECT LANDING +10%':'SOFT LANDING',ev.absorb==='perfekt'?'perfect':'');
+      if(full){word('FULL SEND!','big',1.15*small,{time:1.2});if(recordAir){recordAir=false;recordWord(small);}}
+      else if(ev.quality!=='clean'){riderTag('SKETCHY '+landingFault(ev),'sketchy',1.5);if(recordAir){recordAir=false;recordWord(small);}}
       else landWord(impact>.6?'WHAM!':impact>.35?'BAM!':'NAILED IT!',impact>.6?'big':'good',(.75+impact*.6)*small);
-      send=false;lastLanded=num(ev.height);bestLanded=Math.max(bestLanded,lastLanded);
       flyTotal(ev);break;
-    case 'bail':clearTags();recordAir=send=crossPump=false;lastLanded=null;$('trickStrip').replaceChildren();if(bailFault(ev))riderTag(bailFault(ev),'bail',1.5);word(pick(['OUCH!','SPLAT!']),'big',(1+impact*.4)*small,{time:1.1});break;
+    }
+    case 'bail':setQuiet(false);heldLine=null;clearTags();recordAir=send=crossPump=false;lastLanded=null;$('trickStrip').replaceChildren();if(bailFault(ev))riderTag(bailFault(ev),'bail',1.5);word(pick(['OUCH!','SPLAT!']),'big',(1+impact*.4)*small,{time:1.1});break;
     case 'lipStart':
-      lips++;clearTags();show('lipLine',false);$('trickStrip').replaceChildren();
-      lipBonus(ev.perfect?'PERFECT LOCK':'');break;
-    case 'lipVariant':lipBonus(ev.bonus>0?'+'+points(ev.bonus):ev.perfect&&sim.state.lip.kind==='stall'&&ev.trick!=='rocknroll'?'PERFECT LOCK':'');$('lipName').animate([{scale:1.45},{scale:1}],{duration:150,easing:'ease-out'});break;
+      lips++;clearPops();show('lipLine',false);if(ev.perfect)nameFlash();break;
+    case 'lipVariant':$('lipName').animate([{scale:1.18},{scale:1}],{duration:180,easing:'ease-out'});if(ev.bonus>0||ev.perfect&&sim.state.lip.kind==='stall'&&ev.trick!=='rocknroll')nameFlash();break;
     case 'lipEnd':lipLine(ev);break;
     case 'record':
       if(sim.state.time-lastRecord<=12)break;
       lastRecord=sim.state.time;
-      if(sim.state.mode==='air')recordAir=true;else recordWord(small); // mid-air records wait for the landing
+      if(sim.state.mode==='air'||onCoping(sim.state))recordAir=true;else markRecord(small); // records wait for the landing or the exit
       break;
     case 'mult':$('gMult').animate([{scale:1},{scale:1.6},{scale:.9},{scale:1}],{duration:150,easing:'ease-out'});break;
     case 'time':if(ev.left<=5&&ev.left>0){const b=document.createElement('b');b.textContent=ev.left;$('countdown').replaceChildren(b);setTimeout(()=>b.remove(),950);call(audio,'Audio','ui','tick');}break;
@@ -700,7 +722,8 @@ function dispatch(ev){
   try{cardEvent(ev);}catch(error){warnOnce('Line card',error);}
   try{teach(ev);}catch(error){warnOnce('Coach '+ev.type,error);}
   try{hud(ev);}catch(error){warnOnce('HUD '+ev.type,error);}
-  if((ev.type==='land'||ev.type==='bail')&&ev.impact>.5)hitstop=Math.max(hitstop,.035+.035*clamp((ev.impact-.5)/.5,0,1));
+  if((ev.type==='land'||ev.type==='bail')&&ev.impact>.5)hitstop=Math.max(hitstop,.03+.03*clamp((ev.impact-.5)/.5,0,1));
+  if(ev.type==='land')startBeat(ev);
 }
 
 /* ---------- Results ---------- */
@@ -764,7 +787,7 @@ function frame(now){
   let frozen=false;
   if(ui==='playing'){
     const held=Math.min(hitstop,dt),free=dt-held;hitstop-=held;frozen=free<=0&&held>0; // the rest of the frame still moves
-    if(free>0)stepSim(free*timeScale(free));
+    if(free>0)stepSim(free*(timeRate=timeScale(free)));
     if(sim.state.phase==='done'&&sim.state.result){if(resultTimer<=0)resultTimer=.7;resultTimer-=dt;if(resultTimer<=0)showResults(sim.state.result);}
   }
   const paused=ui==='paused'||(ui==='menu'&&calm.matches);
@@ -833,7 +856,7 @@ $('fxVol').oninput=e=>{save.fx=e.target.value/100;applySound();persist();};
 $('fxVol').onchange=()=>click();
 
 /* ---------- Boot ---------- */
-if(TEST)window.__rs2={get sim(){return sim;},get render(){return render;},get audio(){return audio;},get ui(){return ui;},input:forced,start,dispatch,get slow(){return {left:slowT,count:slowCount};},state:()=>sim&&sim.state};
+if(TEST)window.__rs2={get sim(){return sim;},get render(){return render;},get audio(){return audio;},get ui(){return ui;},input:forced,start,dispatch,get slow(){return {left:beatT,rate:timeRate};},state:()=>sim&&sim.state};
 $('helpFlip').textContent=metres(FLIP_APEX);
 if(RS2.Sim&&RS2.Sim.MEDALS)$('helpMedals').textContent=MEDALS.map(m=>MEDAL_NAMES[m]+' '+points(RS2.Sim.MEDALS[m])).join(', ');
 selectMode(mode);selectCharacter(save.character);setUi('menu');
