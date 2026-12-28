@@ -31,6 +31,26 @@
     return rampPoint(sg * (FLAT + R * Math.asin(Math.min(0.97, (a - FLAT) / R))));
   }
 
+  // Signed distance (positive = free) to everything solid: ramp, vert, decks and coping tubes. Writes the push-out normal.
+  const TUBE_Y = H - .01, TUBE_R = .075, SD = { d: 0, x: 0, y: 1 };
+  const sdSet = (d, x, y) => { SD.d = d; SD.x = x; SD.y = y; return d; };
+  function ride(x, y) {   // the surface wheels roll on, with the vert carried on above the lip
+    const X = Math.abs(x), g = x < 0 ? -1 : 1;
+    if (y >= R) return sdSet(COPE - X, -g, 0);
+    if (X <= FLAT) return sdSet(y, 0, 1);
+    const dx = X - FLAT, dy = y - R, h = Math.hypot(dx, dy) || 1e-6;
+    return sdSet(R - h, -g * dx / h, -dy / h);
+  }
+  function solid(x, y) {
+    const X = Math.abs(x), g = x < 0 ? -1 : 1, tx = X - COPE, ty = y - TUBE_Y;
+    if (y < H) { ride(x, y); if (tx > 0 && H - y < -SD.d) sdSet(y - H, 0, 1); }
+    else if (tx >= 0) sdSet(y - H, 0, 1);
+    else { const h = Math.hypot(tx, y - H) || 1e-6; sdSet(h, g * tx / h, (y - H) / h); }
+    const t = Math.hypot(tx, ty) || 1e-6;
+    if (t - TUBE_R < SD.d) { if (tx > 0 && ty < 0) sdSet(-tx - TUBE_R, -g, 0); else sdSet(t - TUBE_R, g * tx / t, ty / t); }
+    return SD.d;
+  }
+
   function create(canvas, opts) {
     opts = opts || {};
     const THREE = root.THREE;
@@ -44,7 +64,7 @@
     renderer.setClearColor(C.skyLow, 1);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(52, 1.6, 0.1, 400);
-    let W = 1, HH = 1, portrait = false;
+    let W = 1, HH = 1, portrait = false, frameDt = 0;
 
     // ───────── shared uniforms + materials
     const U = {
@@ -711,6 +731,28 @@
         B.open.push(hand(.14, .40, .42, .051, [.080, -.056, .010, .112, -.086, .012], .05));
         B.fore.push(fo);
       }
+      nameProbes();
+    }
+    // Clearance probes: the outermost vertices of every bone in 64 directions, so they follow the art without hand tuning.
+    const DIRS = Array.from({ length: 64 }, (_, i) => { const y = 1 - (i + .5) / 32, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
+    function probe(mesh, name) {
+      const list = []; mesh.children.forEach(c => { if (c.isMesh && !c.geometry.isInstancedBufferGeometry && !c.name.startsWith('hand')) list.push(c.geometry); }); list.push(mesh.geometry);
+      const set = new Map();
+      for (const [x, y, z] of DIRS) {
+        let top = -1e9, at = null;
+        for (const g of list) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 3) { const d = p[i] * x + p[i + 1] * y + p[i + 2] * z; if (d > top + 1e-6) { top = d; at = [p[i], p[i + 1], p[i + 2]]; } } }
+        set.set(at.join(), at);
+      }
+      const hull = [...set.values()], cells = new Map();   // near the coping the tube can sit between two extremes: `q` also covers the surface in 2.5 cm steps
+      for (const g of list) { const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 3) { const c = [p[i], p[i + 1], p[i + 2]], k = c.map(v => Math.round(v * 40)).join(); if (!cells.has(k)) cells.set(k, c); } }
+      if (name.startsWith('skate')) for (let z = -.2; z <= .29; z += .035) for (const x of [-.065, 0, .065]) hull.push([x, .115, z]);
+      return { mesh, name, p: Float32Array.from(hull.flat()), q: Float32Array.from(hull.concat([...cells.values()]).flat()) };
+    }
+    function nameProbes() {
+      const side = (k, l) => B[l || k].map((m, i) => probe(m, k + (i ? 'R' : 'L')));
+      B.core = [probe(B.hips, 'hips'), probe(B.torso, 'torso'), probe(B.tail, 'tail'), probe(B.head, 'head')].concat(B.pony ? [probe(B.pony, 'ponytail')] : [], side('thigh'), side('shoulder', 'up'));
+      B.knees = side('knee', 'shin'); B.boots = side('skate');
+      B.arms = side('elbow', 'fore').map((f, i) => [f].concat(['fist', 'curl', 'open', 'grab'].map(k => probe(B[k][i], 'hand' + (i ? 'R' : 'L')))));
     }
     const tA = V(), tB = V(), tC = V(), tD = V(), tE = V(), tF = V(), basis = new THREE.Matrix4();
     function setBone(m, a, b, front) {
@@ -732,28 +774,83 @@
     const qBody = new THREE.Quaternion(), qWant = new THREE.Quaternion(), lv = V(), qT = new THREE.Quaternion(), eul = new THREE.Euler();
     const shoulders = [V(), V()], hands = [V(), V()], ankles = [V(), V()], hipJ = V(), joint = V(), neck = V(), pole = V(), grip = V(), tG = V(), tH = V();
 
-    const deck = { off: V() }, rootPos = V();
+    // ───────── contact and clearance. All of it is presentation: the sim position stays the truth, `drawn` is the offset on screen.
+    const deck = { off: V() }, rootPos = V(), push = V(), drawn = V(), hop = V();
+    const WHEEL = .1 * SCALE, WHEEL_W = .036 * SCALE, AXLES = [.175, -.15], AXLE_MID = .0125, TOE = V(0, .0517, .3535), SKIN = .002, MARGIN = .006;
+    const steps = dt => clamp(Math.ceil(dt * 240), 1, 16);   // springs run on fixed-size slices: same motion at 30, 60 and 144 Hz
+    const feet = [0, 1].map(() => ({ at: V(), q: new THREE.Quaternion(), raise: V(), x: V(), y: V(), z: V() }));
+    const hit = { d: 0, x: 0, y: 1, name: '' }, bA = V(), bB = V(), bC = V(), bD = V(), bE = V(), qInv = new THREE.Quaternion(), qF = new THREE.Quaternion(), mB = new THREE.Matrix4();
+    let kind = null, grip01 = 0, look = 1;
+    const note = (d, name) => { if (d < hit.d) { hit.d = d; hit.x = SD.x; hit.y = SD.y; hit.name = name; } };
+    // A disc or wheel (radius r, half width w, axle a) touches along the surface normal at this distance from its centre.
+    const reachOf = (a, r, w) => { const k = Math.abs(a.x * SD.x + a.y * SD.y); return r * Math.sqrt(Math.max(0, 1 - k * k)) + w * k; };
+    const nearTube = (x, y) => Math.hypot(Math.abs(x) - COPE, y - TUBE_Y) < .85;
+    const axes = f => { f.x.set(1, 0, 0).applyQuaternion(f.q); f.y.set(0, 1, 0).applyQuaternion(f.q); f.z.set(0, 0, 1).applyQuaternion(f.q); };
+    const local = (f, x, y, z, out) => out.copy(f.at).addScaledVector(f.x, x * SCALE).addScaledVector(f.y, y * SCALE).addScaledVector(f.z, z * SCALE);
+    function footHit(f, i, ox, oy) {
+      const side = i ? 'R' : 'L';
+      for (const z of AXLES) for (const x of [-.095, .095]) { local(f, x, .1, z, bA); solid(bA.x + ox, bA.y + oy); note(SD.d - reachOf(f.x, WHEEL, WHEEL_W) - SKIN, 'wheel' + side); }
+      local(f, TOE.x, TOE.y, TOE.z, bA); solid(bA.x + ox, bA.y + oy); bB.copy(f.y).multiplyScalar(.9).addScaledVector(f.z, -.435); note(SD.d - reachOf(bB, .07 * SCALE, 0) - SKIN, 'toestop' + side);
+      const p = nearTube(f.at.x + ox, f.at.y + oy) ? B.boots[i].q : B.boots[i].p; for (let k = 0; k < p.length; k += 3) { local(f, p[k], p[k + 1], p[k + 2], bA); note(solid(bA.x + ox, bA.y + oy) - SKIN, 'skate' + side); }
+    }
+    function boneHit(b, ox, oy) {
+      const e = b.mesh.matrixWorld.elements; if (solid(e[12] + ox, e[13] + oy) > 1) return;
+      const p = nearTube(e[12] + ox, e[13] + oy) ? b.q : b.p;
+      for (let k = 0; k < p.length; k += 3) note(solid(e[0] * p[k] + e[4] * p[k + 1] + e[8] * p[k + 2] + e[12] + ox, e[1] * p[k] + e[5] * p[k + 1] + e[9] * p[k + 2] + e[13] + oy) - MARGIN, b.name);
+    }
+    // Rolls one skate on the surface: every axle end is dropped onto the ground below it, the plate follows the four of them.
+    function fitFoot(f, i) {
+      const s = i ? -1 : 1, up = kind !== 'ramp', b = bC.copy(rootPos).add(deck.off), g = b.x < 0 ? -1 : 1;
+      const under = p => up ? sdSet(p.y - H, 0, 1) : ride(p.x, p.y);
+      const frame = () => {   // body heading laid onto the surface at SD
+        f.y.set(SD.x, SD.y, 0); if (kind === 'grind') f.y.lerp(bD.copy(Y_).applyQuaternion(qBody), .35).normalize();
+        f.z.copy(Z_).applyQuaternion(qBody); f.z.addScaledVector(f.y, -f.z.dot(f.y)).normalize(); f.x.crossVectors(f.y, f.z);
+      };
+      under(b); frame(); f.at.copy(b).addScaledVector(f.x, s * pose.wide * SCALE).addScaledVector(f.z, s * pose.stag * SCALE);
+      if (kind === 'grind') f.at.set(g * COPE, H, f.at.z);
+      under(f.at); f.at.x -= SD.x * SD.d; f.at.y -= SD.y * SD.d; frame();
+      if (kind !== 'grind') { f.z.addScaledVector(f.x, s * .03).normalize(); f.x.crossVectors(f.y, f.z); }
+      bA.set(0, 0, 0); bB.set(0, 0, 0); bD.set(0, 0, 0);   // sum, front minus rear, left minus right
+      for (const z of AXLES) for (const x of [-.095, .095]) {
+        local(f, x, .1, z, bE);
+        if (kind !== 'grind') { under(bE); const lift = reachOf(f.x, WHEEL, WHEEL_W) + SKIN - SD.d; bE.x += SD.x * lift; bE.y += SD.y * lift; }
+        bA.addScaledVector(bE, .25); bB.addScaledVector(bE, z > 0 ? 1 : -1); bD.addScaledVector(bE, x > 0 ? 1 : -1);
+      }
+      f.z.copy(bB).normalize(); f.y.crossVectors(f.z, bD).normalize(); f.x.crossVectors(f.y, f.z);
+      f.at.copy(bA).addScaledVector(f.z, -AXLE_MID * SCALE).addScaledVector(f.y, -.1 * SCALE).add(hop);
+      f.q.setFromRotationMatrix(mB.makeBasis(f.x, f.y, f.z));
+    }
+    const toBody = v => v.sub(rider.position).applyQuaternion(qInv).multiplyScalar(1 / SCALE);
+    const place = (m, parent) => { m.updateMatrix(); m.matrixWorld.multiplyMatrices(parent.matrixWorld, m.matrix); };
+
     function poseRider(st, dt, snap) {
       const side = num(st.pos.x, 7) < 0 ? -1 : 1, onDeck = st.phase === 'ready' && Math.abs(num(st.pos.x, 7)) < COPE + .4;
       rootPos.set(num(st.pos.x, 0), num(st.pos.y, 0), num(st.pos.z, 0));
-      if (onDeck) { deck.off.set(side * (COPE + .5) - rootPos.x, H + .01 - rootPos.y, 0); }
-      else if (snap) deck.off.set(0, 0, 0); else deck.off.multiplyScalar(1 - ease(11, dt));
+      if (onDeck) { deck.off.set(side * (COPE + .74) - rootPos.x, H - rootPos.y, 0); }
+      else if (snap) deck.off.set(0, 0, 0); else deck.off.multiplyScalar(1 - ease(24, dt));
       const n = tA.set(num(st.n.x, 0), num(st.n.y, 1), num(st.n.z, 0)).normalize();
       if (onDeck) n.set(0, 1, 0);
       const f = onDeck ? tB.set(-side, 0, .25) : tB.set(num(st.fwd.x, -1), num(st.fwd.y, 0), num(st.fwd.z, 0)); f.addScaledVector(n, -f.dot(n));
       if (f.lengthSq() < 1e-6) f.set(0, 0, 1).addScaledVector(n, -n.z); f.normalize();
       basis.makeBasis(tC.crossVectors(n, f), n, f); qWant.setFromRotationMatrix(basis);
       const air = st.mode === 'air', bail = st.mode === 'bail', grind = st.mode === 'grind', ready = st.phase === 'ready';
-      if (snap) qBody.copy(qWant); else qBody.slerp(qWant, ease(bail || deck.off.lengthSq() > .004 ? 11 : 42, dt));
-      rider.position.copy(rootPos).add(deck.off); rider.quaternion.copy(qBody);
+      if (snap) qBody.copy(qWant); else qBody.slerp(qWant, ease(bail ? 30 : deck.off.lengthSq() > .004 ? 24 : 90, dt));
+      rider.quaternion.copy(qBody); qInv.copy(qBody).invert();
 
       const t = U.uTime.value, leg = clamp(num(st.leg, .7), 0, 1), tuck = clamp(num(st.tuck, 0), 0, 1), lean = num(st.lean, 0), w = want;
-      lv.set(num(st.vel.x, 0), num(st.vel.y, 0), num(st.vel.z, 0)); const speed = lv.length();
+      lv.set(num(st.vel.x, 0), num(st.vel.y, 0), num(st.vel.z, 0)); const pace = clamp(num(st.pace, 1), .5, 3), speed = lv.length() * pace;
       w.hip = lerp(.62, 1.23, leg); w.hipZ = -.24 * (1 - leg); w.pitch = lerp(1.0, .16, leg); w.roll = -lean * .25; w.twist = 0;
-      w.stag = .17; w.wide = .145; w.foot = 0; w.ay = 0; w.az = 0; w.headP = -w.pitch * .72; w.headY = st.fakie ? 1.15 : 0; w.pole = w.ay0 = w.az0 = w.ay1 = w.az1 = w.hold = w.kn = 0;
+      w.stag = .17; w.wide = .145; w.foot = 0; w.ay = 0; w.az = 0; w.headP = -w.pitch * .72; w.headY = 0; w.pole = w.ay0 = w.az0 = w.ay1 = w.az1 = w.hold = w.kn = 0;
       w.gx = -1; w.gy = 0; w.gz = 0; w.flex = .1;   // palm direction for the left hand (mirrored for the right) and wrist flexion; default: palms to the body
       // arms: relaxed half-fists beside the hips, drawn back in the crouch and swinging forward on extension
       w.lx = lerp(.40, .44, leg); w.ly = lerp(.78, 1.10, leg); w.lz = lerp(-.34, .16, leg); w.rx = lerp(-.42, -.44, leg); w.ry = lerp(.68, 1.13, leg); w.rz = lerp(.34, .0, leg);
+      if (st.fakie && !air) {   // rolling backwards: chest opens, one arm trails, eyes over the shoulder that faces the camera
+        const side = tC.set(1, 0, 0).applyQuaternion(qBody).z; if (Math.abs(side) > .15) look = side > 0 ? 1 : -1;
+        w.twist = look * .5; w.headY = look * 1.25; w.headP = -w.pitch * .5; w.hipZ += .05;
+        if (look > 0) { w.lx = .50; w.ly = lerp(.95, 1.16, leg); w.lz = -.36; } else { w.rx = -.50; w.ry = lerp(.95, 1.16, leg); w.rz = -.36; }
+      }
+      const pv180 = st.pivot && st.pivot.active && !air && !bail ? st.pivot : null, arc = pv180 ? Math.sin(Math.PI * clamp(num(pv180.t, 0), 0, 1)) : 0;
+      if (arc) { const d = num(pv180.dir, 1) < 0 ? 1 : -1; w.twist -= d * .4 * arc; w.headY += d * .6 * arc; w.lx += .16 * arc; w.rx -= .16 * arc; w.ly += .3 * arc; w.ry += .3 * arc; w.lz -= d * .22 * arc; w.rz += d * .22 * arc; }
       if (ready) {
         const b = Math.sin(t * 5.2); w.stag = .15; w.wide = .19;
         if (B.female) {   // weight on one leg, hand on the hip, chin up
@@ -780,7 +877,7 @@
         }
       } else if (grind) {
         const b = num(st.grind && st.grind.balance, 0);
-        w.hip = .84; w.hipZ = -.1; w.pitch = .5; w.roll = -b * .7; w.stag = .17; w.headP = -.3;
+        w.hip = .84; w.hipZ = -.1; w.pitch = .5; w.roll = -b * .7; w.stag = .31; w.wide = 0; w.headP = -.3;
         w.twist = .22; w.headY = -.12;
         w.lx = .54; w.ly = 1.60 + b * .3 + Math.sin(t * 17) * .04; w.lz = .28; w.rx = -.68; w.ry = 1.02 - b * .3 + Math.cos(t * 15) * .04; w.rz = -.18; w.gx = 0; w.gy = -1; w.gz = .3; w.flex = .22;
       } else if (bail) {
@@ -789,56 +886,105 @@
         // right hand braces low behind the hip, left one flails overhead
         w.lx = .46; w.ly = 1.34 + wob * 2; w.lz = .02; w.rx = -.45; w.ry = .17; w.rz = -.50; w.gx = 0; w.gy = -.6; w.gz = 1; w.flex = .4;
       }
-      for (const k of PK) pose[k] = snap || pose[k] === undefined ? w[k] : pose[k] + (w[k] - pose[k]) * ease(k === 'hip' ? 34 : k[0] === 'l' || k[0] === 'r' ? 15 : 18, dt);
-      squashV += (-squash * 420 - squashV * 30) * dt; squash += squashV * dt;
+      for (const k of PK) pose[k] = snap || pose[k] === undefined ? w[k] : pose[k] + (w[k] - pose[k]) * ease(k === 'hip' ? 60 : k[0] === 'l' || k[0] === 'r' ? 28 : 32, dt);
+      const sub = steps(dt), h = dt / sub;
+      for (let i = 0; i < sub; i++) { squashV += (-squash * 720 - squashV * 42) * h; squash += squashV * h; }
       const P = pose, hipY = Math.max(.52, P.hip - squash);
-      hipJ.set(-lean * .05, hipY, P.hipZ);
-      B.hips.position.copy(hipJ); B.hips.rotation.set(P.pitch * .4, P.twist * .3, P.roll * .5);
-      eul.set(P.pitch, P.twist, P.roll); B.torso.position.set(hipJ.x, hipJ.y + .04, hipJ.z); B.torso.quaternion.setFromEuler(eul);
-      const tq = B.torso.quaternion;
-      neck.set(0, .6, .02).applyQuaternion(tq).add(B.torso.position);
-      B.head.position.copy(neck); B.head.quaternion.copy(tq).multiply(qT.setFromEuler(eul.set(P.headP, P.headY, 0, 'YXZ')));
-      eul.order = 'XYZ';
       // cloth lags the body: follow local airflow
-      lv.applyQuaternion(qT.copy(qBody).invert()); flut += dt * (6 + speed * 3.4);
-      const flow = clamp(lv.z * .12, -.5, 1.25), lift = clamp(-lv.y * .16, -.3, 1.5);
-      const spring = (k, target, stiff, dampK) => { cloth['v' + k] += ((target - cloth[k]) * stiff - cloth['v' + k] * dampK) * dt; cloth[k] += cloth['v' + k] * dt; if (snap) { cloth[k] = target; cloth['v' + k] = 0; } return cloth[k]; };
-      B.tail.position.set(0, .03, -.075).applyQuaternion(tq).add(B.torso.position);
-      B.tail.quaternion.setFromAxisAngle(X_, spring('tail', P.pitch * .35 + .22 + Math.max(0, flow) + Math.max(0, lift), 130, 11) + Math.sin(flut) * .18 * Math.min(1, speed / 4));
-      if (B.pony) { B.pony.position.set(0, .2, -.17).applyQuaternion(B.head.quaternion).add(neck); B.pony.quaternion.setFromAxisAngle(X_, spring('pony', .45 + flow + lift, 90, 8) + Math.sin(flut * .8) * .2); }
+      lv.applyQuaternion(qInv); flut += dt * (6 + speed * 3.4);
+      const flow = clamp(lv.z * pace * .12, -.5, 1.25), lift = clamp(-lv.y * pace * .16, -.3, 1.5);
+      const spring = (k, target, stiff, dampK) => { for (let i = 0; i < sub; i++) { cloth['v' + k] += ((target - cloth[k]) * stiff - cloth['v' + k] * dampK) * h; cloth[k] += cloth['v' + k] * h; } if (snap) { cloth[k] = target; cloth['v' + k] = 0; } return cloth[k]; };
+      const tailA = spring('tail', P.pitch * .35 + .22 + Math.max(0, flow) + Math.max(0, lift), 200, 16) + Math.sin(flut) * .18 * Math.min(1, speed / 4);
+      const ponyA = B.pony ? spring('pony', .45 + flow + lift, 140, 12) + Math.sin(flut * .8) * .2 : 0;
       const spread = (air && tuck < .5) || bail || grind;
-      const state = [spread || st.grab ? 'open' : ready ? 'curl' : 'curl', st.grab ? 'grab' : spread ? 'open' : 'curl'];
+      const state = [spread || st.grab ? 'open' : 'curl', st.grab ? 'grab' : spread ? 'open' : 'curl'];
       if (!ready && !air && !bail && !grind && leg < .3) state[0] = state[1] = 'fist';
-      if (air && st.grab) state[0] = 'open';
-      for (let i = 0; i < 2; i++) for (const k of ['fist', 'curl', 'open', 'grab']) B[k][i].visible = state[i] === k;
+      const HANDS = ['fist', 'curl', 'open', 'grab'];
+      for (let i = 0; i < 2; i++) for (const k of HANDS) B[k][i].visible = state[i] === k;
       faceMat.uniforms.uMap.value = B.faces[bail ? 'pain' : air ? (st.grab || tuck < .5 ? 'grin' : 'focus') : grind ? 'grin' : !ready && leg < .45 ? 'focus' : 'cool'];
-      const r = lv.z * dt / (.1 * SCALE); wheel = (wheel + (air ? speed * dt * 5 : r)) % 6.2832;
-      for (let i = 0; i < 2; i++) {
-        const s = i ? -1 : 1, an = ankles[i];
-        an.set(s * P.wide, ANK + P.ay + (i ? P.ay1 : P.ay0), s * P.stag + P.az + (i ? P.az1 : P.az0));
-        joint.set(hipJ.x + s * .088, hipJ.y - .02, hipJ.z);
-        pole.set(s * (.12 + (i ? 0 : P.kn)), -.75 * P.pole, 1); ik(joint, an, L1, L2, pole, tC);
-        setBone(B.thigh[i], joint, tC, Z_); setBone(B.shin[i], tC, an, P.pole > .5 ? tB.set(0, -1, .3) : Z_);
-        const sk = B.skate[i]; sk.quaternion.setFromEuler(eul.set(P.foot + (air ? .05 + s * .12 : 0) - (i ? P.az1 : P.az0) * 1.6, s * (air ? .12 : .03), 0));
-        sk.position.set(0, -ANK, 0).applyQuaternion(sk.quaternion).add(an);
-        for (const a of B.ax) if (a.userData.i === i) {
-          a.position.set(0, .1, a.userData.z).applyQuaternion(sk.quaternion).add(sk.position);
-          a.quaternion.copy(sk.quaternion).multiply(qT.setFromAxisAngle(X_, wheel));
+      const r = lv.z * pace * dt / WHEEL; wheel = (wheel + (air ? speed * dt * 5 : r)) % 6.2832;
+
+      const now = onDeck ? 'deck' : grind ? 'grind' : st.mode === 'ground' && deck.off.lengthSq() < .01 ? 'ramp' : null;
+      if (snap) grip01 = now ? 1 : 0; else if (now && now !== kind) grip01 = 0; else grip01 = clamp(grip01 + (now ? dt / .05 : -dt / .05), 0, 1);
+      if (now) kind = now;
+      hop.multiplyScalar(snap ? 0 : Math.exp(-dt / .035)); if (arc) { ride(rootPos.x, rootPos.y); hop.set(SD.x, SD.y, 0).multiplyScalar(arc * (pv180.kind === 'kickturn' ? .07 : .12)); }
+
+      function solve() {
+        rider.position.copy(rootPos).add(deck.off).add(hop).add(push); rider.updateMatrix(); rider.matrixWorld.copy(rider.matrix);
+        hipJ.set(-lean * .05, hipY, P.hipZ);
+        for (let i = 0; i < 2; i++) {   // skates first: free pose, blended onto the ground, then lifted clear of coping and walls
+          const s = i ? -1 : 1, f = feet[i];
+          qF.setFromEuler(eul.set(P.foot + (air ? .05 + s * .12 : 0) - (i ? P.az1 : P.az0) * 1.6, s * (air ? .12 : .03), 0));
+          if (grip01 > 0) fitFoot(f, i);
+          if (grip01 < 1) {
+            tA.set(0, -ANK, 0).applyQuaternion(qF); tA.x += s * P.wide; tA.y += ANK + P.ay + (i ? P.ay1 : P.ay0); tA.z += s * P.stag + P.az + (i ? P.az1 : P.az0);
+            tA.multiplyScalar(SCALE).applyQuaternion(qBody).add(rider.position); qF.premultiply(qBody);
+            if (grip01 > 0) { f.at.lerp(tA, 1 - grip01); f.q.slerp(qF, 1 - grip01); } else { f.at.copy(tA); f.q.copy(qF); }
+          }
+          axes(f); f.raise.set(0, 0, 0);
+          for (let k = 0; k < 5; k++) { hit.d = 0; footHit(f, i, 0, 0); if (hit.d > -1e-4) break; tA.set(-hit.x * hit.d, -hit.y * hit.d, 0); f.at.add(tA); f.raise.add(tA); }
+          toBody(local(f, 0, ANK, 0, ankles[i]));
         }
-        const sh = shoulders[i].set(s * (B.female ? .163 : .197), SH - .04, 0).applyQuaternion(tq).add(B.torso.position);
-        const ha = hands[i]; i ? ha.set(P.rx, P.ry, P.rz) : ha.set(P.lx, P.ly, P.lz);
-        if (!ready && !bail) ha.y += (hipY - P.hip) * .6;
-        pole.set(s * .7, -.5, -.8); grip.set(s * P.gx, P.gy, P.gz);
-        const hold = i ? P.hold : 0;
-        ik(sh, ha, A1, A2, pole, tC);
-        if (hold > .02) {   // wrap the hand around the outside of the boot: fingertips meet the grip point, wrist stays straight
-          const free = tG.copy(ha), at = tH.set(-.114, .151, .018).applyQuaternion(sk.quaternion).add(sk.position), reach = .134 * B.grab[1].scale.x / 1.28;
-          for (let k = 0; k < 4; k++) { ha.sub(tC).normalize().multiplyScalar(-reach).add(at); ha.lerp(free, 1 - hold); ik(sh, ha, A1, A2, pole, tC); }
-          grip.lerp(tH.set(1, -.12, 0).applyQuaternion(sk.quaternion), hold);
+        for (let k = 0; k < 4; k++) {   // the pelvis gives way before a leg is overstretched
+          const i = k & 1, s = i ? -1 : 1; tA.set(hipJ.x + s * .088, hipJ.y - .02, hipJ.z).sub(ankles[i]); const d = tA.length(), over = d - (L1 + L2) * .996; if (over > 0) hipJ.addScaledVector(tA, -over / d);
         }
-        setBone(B.up[i], sh, tC, Z_); setBone(B.fore[i], tC, ha, grip);
-        const flex = clamp(P.flex * (1 - hold), -.5, .6); B.fist[i].rotation.x = B.curl[i].rotation.x = B.open[i].rotation.x = B.grab[i].rotation.x = flex;
+        B.hips.position.copy(hipJ); B.hips.rotation.set(P.pitch * .4, P.twist * .3, P.roll * .5);
+        eul.set(P.pitch, P.twist, P.roll); B.torso.position.set(hipJ.x, hipJ.y + .04, hipJ.z); B.torso.quaternion.setFromEuler(eul);
+        const tq = B.torso.quaternion;
+        neck.set(0, .6, .02).applyQuaternion(tq).add(B.torso.position);
+        B.head.position.copy(neck); B.head.quaternion.copy(tq).multiply(qT.setFromEuler(eul.set(P.headP, P.headY, 0, 'YXZ')));
+        eul.order = 'XYZ';
+        B.tail.position.set(0, .03, -.075).applyQuaternion(tq).add(B.torso.position); B.tail.quaternion.setFromAxisAngle(X_, tailA);
+        if (B.pony) { B.pony.position.set(0, .2, -.17).applyQuaternion(B.head.quaternion).add(neck); B.pony.quaternion.setFromAxisAngle(X_, ponyA); }
+        for (let i = 0; i < 2; i++) {
+          const s = i ? -1 : 1, an = ankles[i], f = feet[i];
+          joint.set(hipJ.x + s * .088, hipJ.y - .02, hipJ.z);
+          pole.set(s * (.12 + (i ? 0 : P.kn)), -.75 * P.pole, 1); ik(joint, an, L1, L2, pole, tC);
+          setBone(B.thigh[i], joint, tC, Z_); setBone(B.shin[i], tC, an, P.pole > .5 ? tB.set(0, -1, .3) : Z_);
+          const sk = B.skate[i]; sk.quaternion.copy(qInv).multiply(f.q);
+          sk.position.set(0, -ANK, 0).applyQuaternion(sk.quaternion).add(an); f.at.copy(sk.position).multiplyScalar(SCALE).applyQuaternion(qBody).add(rider.position);
+          for (const a of B.ax) if (a.userData.i === i) {
+            a.position.set(0, .1, a.userData.z).applyQuaternion(sk.quaternion).add(sk.position);
+            a.quaternion.copy(sk.quaternion).multiply(qT.setFromAxisAngle(X_, wheel));
+          }
+          const sh = shoulders[i].set(s * (B.female ? .163 : .197), SH - .04, 0).applyQuaternion(tq).add(B.torso.position);
+          const goal = hands[i]; i ? goal.set(P.rx, P.ry, P.rz) : goal.set(P.lx, P.ly, P.lz);
+          if (!ready && !bail) goal.y += (hipY - P.hip) * .6;
+          const hold = i ? P.hold : 0, arm = B.arms[i], brace = bail && i ? Math.min(1, num(st.bail && st.bail.t, 1) * 6) : 0;
+          for (let n = 0; n < 5; n++) {   // a hand that would reach into the ramp slides along it instead; the bracing hand is laid onto it
+            const ha = tA.copy(goal); pole.set(s * .7, -.5, -.8); grip.set(s * P.gx, P.gy, P.gz);
+            ik(sh, ha, A1, A2, pole, tC);
+            if (hold > .02) {   // wrap the hand around the outside of the boot: fingertips meet the grip point, wrist stays straight
+              const free = tG.copy(ha), at = tH.set(-.114, .151, .018).applyQuaternion(sk.quaternion).add(sk.position), reach = .134 * B.grab[1].scale.x / 1.28;
+              for (let k = 0; k < 4; k++) { ha.sub(tC).normalize().multiplyScalar(-reach).add(at); ha.lerp(free, 1 - hold); ik(sh, ha, A1, A2, pole, tC); }
+              grip.lerp(tH.set(1, -.12, 0).applyQuaternion(sk.quaternion), hold);
+            }
+            setBone(B.up[i], sh, tC, Z_); setBone(B.fore[i], tC, ha, grip);
+            const flex = clamp(P.flex * (1 - hold), -.5, .6), palm = B[state[i]][i]; B.fist[i].rotation.x = B.curl[i].rotation.x = B.open[i].rotation.x = B.grab[i].rotation.x = flex;
+            place(B.fore[i], rider); place(palm, B.fore[i]);
+            hit.d = brace ? 1 : 0; boneHit(arm[0], 0, 0); boneHit(arm[1 + HANDS.indexOf(state[i])], 0, 0);
+            const k = hit.d < 0 ? 1 : brace; if (Math.abs(hit.d) < 1e-3 || hold > .02 || hit.d === 1) break;
+            goal.copy(ha).add(tB.set(-hit.x, -hit.y, 0).applyQuaternion(qInv).multiplyScalar(hit.d * k / SCALE));
+          }
+        }
+        for (const b of B.core) place(b.mesh, rider);
+        for (const b of B.knees) place(b.mesh, rider);
       }
+      // Root clearance: relax the old offset, then project the whole body out of whatever it still touches. Never lags a contact.
+      const keep = snap ? 0 : Math.exp(-dt / (bail ? .15 : .06)); tA.copy(feet[0].raise).add(feet[1].raise).multiplyScalar(snap ? 0 : .5 * (1 - keep)); push.multiplyScalar(keep).add(tA);
+      const slide = bail ? Math.min(1, num(st.bail && st.bail.t, 1) * 4) : 0;
+      for (let pass = 0; pass < 5; pass++) {
+        solve(); let ox = 0, oy = 0;
+        if (slide && !pass) { hit.d = 1; for (const b of B.knees) boneHit(b, 0, 0); if (hit.d < 1) { ox = -hit.x * hit.d * slide; oy = -hit.y * hit.d * slide; } }   // knee pads glide on the surface
+        for (let k = 0; k < 8; k++) {
+          hit.d = 0; for (const b of B.core) boneHit(b, ox, oy); for (const b of B.knees) boneHit(b, ox, oy);
+          for (let i = 0; i < 2; i++) { boneHit(B.arms[i][0], ox, oy); boneHit(B.arms[i][1 + HANDS.indexOf(state[i])], ox, oy); footHit(feet[i], i, ox, oy); }
+          if (hit.d > -1e-4) break; ox -= hit.x * hit.d; oy -= hit.y * hit.d;
+        }
+        const far = Math.hypot(ox, oy); if (far < 5e-4) break;
+        push.x += ox; push.y += oy; if (pass === 4) { rider.position.x += ox; rider.position.y += oy; }
+      }
+      drawn.subVectors(rider.position, rootPos);
     }
 
     // ───────── shadow decal, bent to the transition
@@ -865,8 +1011,24 @@
       return rampPoint(num(st.s, 0));
     }
 
+    // ───────── painted pump zone: a soft lime band on the current transition, bent in the vertex shader
+    const cueBand = add((() => { const g = new THREE.PlaneGeometry(1, 1, 16, 1); g.translate(.5, 0, 0); return g; })(), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, side: THREE.DoubleSide,
+      uniforms: Object.assign({ uBand: { value: V(0, 0, 1) }, uZ: { value: 0 }, uOn: { value: 0 }, uLime: { value: col(C.lime) } }, U),   // uBand = arc angles from / to, wall
+      vertexShader: 'uniform vec3 uBand; uniform float uZ; varying vec2 vP; void main(){ vP = vec2(position.x, position.y * 2.); float a = mix(uBand.x, uBand.y, position.x), r = 3.985; gl_Position = projectionMatrix * viewMatrix * vec4(uBand.z * (3. + r * sin(a)), 4. - r * cos(a), uZ + position.y * 4.4, 1.); }',
+      fragmentShader: `uniform float uDpr, uOn; uniform vec3 uLime; varying vec2 vP; ${HALFTONE}
+        void main(){ float e = min(vP.x, 1. - vP.x) * 2., k = smoothstep(1., .45, abs(vP.y)) * smoothstep(0., .5, e) * uOn; float a = mix(dots(6., k * .62), 1., smoothstep(.8, 1., k)); if (a < .1) discard; gl_FragColor = vec4(uLime, a * .62 * uOn); }`,
+    }), 1);
+    cueBand.frustumCulled = false; cueBand.visible = false;
+    function paintCue(st) {
+      const z = st.cue && st.cue.zone, going = num(st.u, 0) < 0 ? -1 : 1, s = num(st.s, 0), on = !!z && st.mode === 'ground' && st.phase !== 'ready', u = cueBand.material.uniforms;
+      u.uOn.value += ((on ? 1 : 0) - u.uOn.value) * ease(18, frameDt); cueBand.visible = u.uOn.value > .04; if (!on) return;
+      const wall = Math.abs(s) > .3 ? Math.sign(s) : going, up = wall === going, arc = f => (up ? f : 1 - f) * Math.PI / 2;
+      u.uBand.value.set(arc(num(z[0], 0)), arc(num(z[1], 0)), wall); u.uZ.value = num(st.pos.z, 0);
+    }
+
     // ───────── wheel ribbons
-    const TN = low ? 36 : 64, trails = [0, 1].map(() => {
+    const TRAIL_T = .55, TN = low ? 36 : 72, trails = [0, 1].map(() => {
       const g = new THREE.BufferGeometry(), p = new Float32Array(TN * 6), c = new Float32Array(TN * 8), e = new Float32Array(TN * 2), ix = [];
       for (let i = 0; i < TN; i++) { e[i * 2] = -1; e[i * 2 + 1] = 1; }
       g.setAttribute('edge', new THREE.BufferAttribute(e, 1));
@@ -882,14 +1044,14 @@
     });
     const cCy = col(C.cyan), cLi = col(C.lime), cT = col(0);
     function updateTrails(st, dt) {
-      const live = st.phase !== 'ready' && st.mode !== 'bail' && st.mode !== 'air', hype = clamp(num(st.hype, 0), 0, 1);
+      const live = st.phase !== 'ready' && st.mode !== 'bail' && st.mode !== 'air' && !(st.pivot && st.pivot.active), hype = clamp(num(st.hype, 0), 0, 1);
       trails.forEach((tr, i) => {
+        if (tr.mode !== st.mode) { tr.cut = true; tr.mode = st.mode; }   // ramp and coping are separate strokes
         if (!live) tr.cut = true;
         for (const q of tr.pts) q.t += dt;
-        while (tr.pts.length && tr.pts[tr.pts.length - 1].t > .62) tr.pts.pop();
+        while (tr.pts.length && tr.pts[tr.pts.length - 1].t > TRAIL_T) tr.pts.pop();
         if (live && num(st.speed, 0) > .8) {
-          tA.set((i ? -.125 : .125) * SCALE, .03, (i ? -.09 : .09) * SCALE).applyQuaternion(rider.quaternion).add(rider.position);
-          tB.copy(X_).applyQuaternion(rider.quaternion); if (tr.pts[0] && tr.pts[0].side.dot(tB) < 0) tB.negate();
+          const f = feet[i]; axes(f); tA.copy(f.at).addScaledVector(f.y, .012); tB.copy(f.x); if (tr.pts[0] && tr.pts[0].side.dot(tB) < 0) tB.negate();
           if (tr.pts[0] && tr.pts[0].pos.distanceToSquared(tA) > .36) tr.cut = true;
           if (tr.cut) { if (tr.pts[0]) tr.pts.unshift({ pos: tr.pts[0].pos.clone(), side: tr.pts[0].side.clone(), t: 0, off: true }); tr.pts.unshift({ pos: tA.clone(), side: tB.clone(), t: 0, off: true }); tr.cut = false; }   // new contact: never bridge the gap
           const h = tr.pts[0];
@@ -899,7 +1061,7 @@
         cT.copy(cCy).lerp(cLi, hype);
         const wd = .11 + .07 * hype, n = tr.pts.length;
         for (let k = 0; k < TN; k++) {
-          const q = tr.pts[Math.min(k, n - 1)], a = q && !q.off ? 1 - q.t / .62 : 0, o = k * 6, c = k * 8;
+          const q = tr.pts[Math.min(k, n - 1)], a = q && !q.off ? 1 - q.t / TRAIL_T : 0, o = k * 6, c = k * 8;
           if (q) for (let j = 0; j < 2; j++) { const s = (j ? 1 : -1) * wd * a; tr.p[o + j * 3] = q.pos.x + q.side.x * s; tr.p[o + j * 3 + 1] = q.pos.y + q.side.y * s; tr.p[o + j * 3 + 2] = q.pos.z + q.side.z * s; }
           for (let j = 0; j < 2; j++) { tr.c[c + j * 4] = cT.r; tr.c[c + j * 4 + 1] = cT.g; tr.c[c + j * 4 + 2] = cT.b; tr.c[c + j * 4 + 3] = k < n ? a : 0; }
         }
@@ -1014,8 +1176,12 @@
 
     // ───────── camera
     const cam = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: 0, vair: 0, d: 0, vd: 0, kick: 0, vkick: 0, shake: 0, pulse: 0, init: false };
-    function damp(o, k, target, time, dt) {   // critically damped spring
-      const v = 'v' + k, w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), c = o[k] - target, t = (o[v] + w * c) * dt;
+    // Critically damped spring. With `lead` it runs in the frame of the moving target: no trailing at constant speed.
+    function damp(o, k, target, time, dt, lead) {
+      if (!(dt > 0)) return;
+      const v = 'v' + k, was = o['t' + k] === undefined ? target : o['t' + k], tv = lead ? (target - was) / dt : 0; o['t' + k] = target;
+      o[v] += num(o['s' + k], tv) - tv; o['s' + k] = tv;   // the camera's own speed stays continuous when the target's changes
+      const w = 2 / time, x = w * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), c = o[k] - (lead ? was : target), t = (o[v] + w * c) * dt;
       o[v] = (o[v] - w * t) * e; o[k] = target + (c + t) * e;
     }
     const pv = V(), PORTRAIT_SAFE = { top: 130, right: 0, bottom: 300, left: 0 }, NO_SAFE = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -1023,12 +1189,13 @@
     function updateCamera(st, dt, snap) {
       const ah = Math.max(0, st.mode === 'air' ? num(st.airHeight, 0) : 0), p = st.pos, wall = clamp(Math.abs(p.x) / 7, 0, 1);
       const near = clamp(ah / 1.3, 0, 1), high = Math.max(0, ah - 3.2);   // hero framing: airs pull the camera in, landings hand back the wide view
-      const tx = p.x * (portrait ? .76 : lerp(.44, .76, near)) + clamp(num(st.vel.x, 0) * .1, -1, 1), ty = p.y, tz = clamp(p.z, -5, 5) * .7;
+      const tx = p.x * (portrait ? .76 : lerp(.44, .76, near)) + clamp(num(st.vel.x, 0) * .04, -.4, .4), ty = p.y, tz = clamp(p.z, -5, 5) * .7;
       const lag = Math.max(0, tz - p.z);   // far-side riders must not shrink further
       const td = lerp(portrait ? lerp(14.5, 9.8, wall * wall) : lerp(9.6, 8.6, wall), (portrait ? 8.5 : 7.3) + high * .8, near) - lag * .7;
-      if (snap || !cam.init) Object.assign(cam, { x: tx, y: ty, z: tz, d: td, air: ah, vx: 0, vy: 0, vz: 0, vd: 0, vair: 0, kick: 0, vkick: 0, shake: 0, pulse: 0, init: true });
-      else { damp(cam, 'x', tx, .24, dt); damp(cam, 'y', ty, .2, dt); damp(cam, 'z', tz, .4, dt); damp(cam, 'd', td, .34, dt); damp(cam, 'air', ah, .26, dt); }
-      cam.vkick += (-cam.kick * 130 - cam.vkick * 15) * dt; cam.kick += cam.vkick * dt; cam.shake *= Math.exp(-9 * dt); cam.pulse *= Math.exp(-7 * dt);
+      if (snap || !cam.init) Object.assign(cam, { x: tx, y: ty, z: tz, d: td, air: ah, tx, ty, tz, sx: 0, sy: 0, sz: 0, vx: 0, vy: 0, vz: 0, vd: 0, vair: 0, kick: 0, vkick: 0, shake: 0, pulse: 0, init: true });
+      else { damp(cam, 'x', tx, .16, dt, 1); damp(cam, 'y', ty, .14, dt, 1); damp(cam, 'z', tz, .22, dt, 1); damp(cam, 'd', td, .2, dt); damp(cam, 'air', ah, .12, dt); }
+      for (let i = 0, n = steps(dt); i < n; i++) { cam.vkick += (-cam.kick * 400 - cam.vkick * 34) * dt / n; cam.kick += cam.vkick * dt / n; }
+      cam.shake *= Math.exp(-11 * dt); cam.pulse *= Math.exp(-13 * dt);
       const swell = clamp(cam.air / 3, 0, 1), base = portrait ? 60 : 52;
       camera.fov = base + (portrait ? 2 : 8) * swell * (2 - swell) - 2.4 * cam.pulse - (calm ? 0 : 3.5 * slowK);
       const t = U.uTime.value, sx = cam.shake * Math.sin(t * 71) * .22, sy = cam.shake * Math.cos(t * 83) * .18;
@@ -1047,9 +1214,9 @@
       camera.setViewOffset(W, HH, ox, oy, W, HH);
     }
 
-    // `deck.off` is the drawn-vs-simulated offset while standing on the deck / dropping in.
+    // Follows the drawn rider: `drawn` is its offset from the simulated position (deck pose, hop lift, clearance).
     function project(v) {
-      pv.set(v.x, v.y, v.z).add(deck.off).project(camera);
+      pv.set(v.x, v.y, v.z).add(drawn).project(camera);
       const x = (pv.x * .5 + .5) * W, y = (.5 - pv.y * .5) * HH;
       return { x, y, visible: pv.z > -1 && pv.z < 1 && x >= 0 && x <= W && y >= 0 && y <= HH };
     }
@@ -1078,11 +1245,11 @@
             burst(st, 8 + imp * 26, 1.6 + imp * 3, [C.ui, 0xe9b98a, 0xffe2b0], 1.5, .5, .07 + imp * .06);
             if (imp > .25) burst(st, 6 + imp * 14, 3 + imp * 4, [0xfff3b0, C.orange], 9, .4, .04, 1);
             if (imp > .6 && ev.quality === 'clean') jumpT = Math.max(jumpT, .6);
-            squashV += 1.2 + imp * 4.5; cam.vkick -= 1 + imp * 4; if (!calm) cam.shake = Math.max(cam.shake, imp > .3 ? imp : 0);
+            squashV += 1.6 + imp * 5.8; cam.vkick -= 1.7 + imp * 7; if (!calm) cam.shake = Math.max(cam.shake, imp > .3 ? imp : 0);
             break;
           case 'bail':
             ring(surfaceAt(st), z, 1.5 + imp * 1.6, .45, C.pink); burst(st, 20 + imp * 22, 2 + imp * 3, [C.ui, 0xe9b98a, C.pink], 2.5, .65, .1);
-            cam.vkick -= 1.5 + imp * 4; if (!calm) cam.shake = Math.max(cam.shake, .35 + imp * .7); break;
+            cam.vkick -= 2.6 + imp * 7; if (!calm) cam.shake = Math.max(cam.shake, .35 + imp * .7); break;
           case 'pump':
             if (ev.quality === 'perfekt') { ring(surfaceAt(st), z, 1.9, .42, C.lime); ring(surfaceAt(st), z, 1.1, .34, C.lime); burst(st, 10, 3, [C.lime, C.ui], 3, .4, .045, 1); copeMat.uniforms.uFlash.value = .8; }
             else if (ev.quality === 'gut') ring(surfaceAt(st), z, 1.2, .34, C.lime); break;
@@ -1096,7 +1263,7 @@
             if (num(ev.height, 0) >= 1.6) starT = .34;
             if (!calm) cam.pulse = 1; break;
           }
-          case 'grindStart': burst(st, 16, 3.4, [0xfff3b0, C.orange], 9, .45, .045, 1); cam.vkick -= .8; break;
+          case 'grindStart': burst(st, 16, 3.4, [0xfff3b0, C.orange], 9, .45, .045, 1); cam.vkick -= 1.4; break;
           case 'record':
             jumpT = 1.4;
             for (let i = 0; i < (low ? 28 : 72); i++) emit((i % 2 ? 1 : -1) * (7.9 + Math.random()), H + 1.2, z + rr(4), (i % 2 ? -1 : 1) * (1 + Math.random() * 4), 4 + Math.random() * 4.5, rr(2), .14, 1.7, [C.pink, C.skyTop, C.ui, C.orange][(i >> 1) % 4], 6);
@@ -1107,7 +1274,7 @@
       },
       frame(st, dt, hitstop) {
         if (!st || !st.pos) return;
-        dt = clamp(num(dt, 1 / 60), 0, .05); U.uTime.value += dt; U.uHype.value += (clamp(num(st.hype, 0), 0, 1) - U.uHype.value) * ease(3, dt);
+        dt = clamp(num(dt, 1 / 60), 0, .05); frameDt = dt; U.uTime.value += dt; U.uHype.value += (clamp(num(st.hype, 0), 0, 1) - U.uHype.value) * ease(3, dt);
         const snap = fresh; fresh = false;
         slowK += ((slowmo ? 1 : 0) - slowK) * ease(32, dt); starT = Math.max(0, starT - dt);
         starK += ((slowmo || starT > 0 ? 1 : 0) - starK) * ease(slowmo || starT > 0 ? 24 : 13, dt);
@@ -1118,20 +1285,30 @@
         const f = copeMat.uniforms.uFlash; f.value *= Math.exp(-7 * dt);
         const bh = num(st.bestHeight, 0); best.visible = bh > .02; best.position.y = H + bh;
         clouds.position.x = Math.sin(U.uTime.value * .02) * 14;
-        const amt = st.phase === 'ready' ? 0 : clamp(Math.max((num(st.speed, 0) - 6.5) / 6, air / 3.2) * .85, 0, .9) * (calm ? .35 : 1), lu = lines.material.uniforms;
+        const amt = st.phase === 'ready' ? 0 : clamp(Math.max((num(st.speed, 0) * num(st.pace, 1) - 6.5) / 6.5, air / 3.2) * .85, 0, .9) * (calm ? .35 : 1), lu = lines.material.uniforms;
         lineKick *= Math.exp(-5 * dt); jumpT = Math.max(0, jumpT - dt); U.uJump.value += ((jumpT > 0 ? 1 : 0) - U.uJump.value) * ease(12, dt);
-        lu.uAmt.value += (Math.min(1, amt + (calm ? 0 : .35 * slowK) + lineKick * (calm ? 0 : 1)) - lu.uAmt.value) * ease(lineKick > .1 ? 16 : 6, dt);
+        lu.uAmt.value += (Math.min(1, amt + (calm ? 0 : .35 * slowK) + lineKick * (calm ? 0 : 1)) - lu.uAmt.value) * ease(lineKick > .1 ? 24 : 12, dt);
         star.visible = starK > .03 && st.mode === 'air';
         if (star.visible) {
           tA.copy(Y_).applyQuaternion(rider.quaternion).multiplyScalar(1.0).add(rider.position);
           star.position.copy(tA).add(tB.subVectors(tA, camera.position).normalize().multiplyScalar(1.5)); star.quaternion.copy(camera.quaternion);
           star.scale.setScalar(1.95); star.material.uniforms.uK.value = starK;
         }
-        const c = project(tA.set(st.pos.x, st.pos.y + .8, st.pos.z)); lu.uCtr.value.set(c.x / W, 1 - c.y / HH);
+        paintCue(st); const c = project(tA.set(st.pos.x, st.pos.y + .8, st.pos.z)); lu.uCtr.value.set(c.x / W, 1 - c.y / HH);
         invTime += dt; invert.visible = invFrames > 0 && invTime < .09; if (invFrames > 0) invFrames--;
         renderer.render(scene, camera);
       },
       project,
+      // Test only: deepest drawn rider vertex inside ramp, vert, coping or deck, in metres (0 = clean), and the body part it belongs to.
+      debugPenetration() {
+        let depth = 0, name = ''; rider.updateMatrixWorld(true);
+        const all = B.core.concat(B.knees, B.boots, B.ax.map(m => ({ mesh: m, name: 'wheel' + (m.userData.i ? 'R' : 'L') })), ...B.arms.map(a => a.filter(b => b.mesh.visible)));
+        for (const b of all) b.mesh.children.concat(b.mesh).forEach(m => {
+          if (m.geometry.isInstancedBufferGeometry || m.name.startsWith('hand') && m !== b.mesh) return;
+          const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { tA.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const d = -solid(tA.x, tA.y); if (d > depth) { depth = d; name = b.name; } }
+        });
+        return { depth, probe: name };
+      },
       info: () => renderer.info.render,
       dispose() { renderer.dispose(); },
     };

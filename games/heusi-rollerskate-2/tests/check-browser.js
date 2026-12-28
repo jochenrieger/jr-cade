@@ -13,6 +13,13 @@
   allPass.threeModes = document.querySelectorAll('#menu .mode').length === 3;
   allPass.twoCharacters = document.querySelectorAll('#menu .character-choice').length === 2;
 
+  // Help and settings describe the current controls
+  $('howBtn').click();
+  allPass.helpMentions180 = visible($('help')) && $('helpTurn').textContent.includes('180') && /180/.test($('footerHint').textContent);
+  $('closeHelp').click();
+  allPass.flowAssistLabel = document.querySelector('label[for=assistMode]').textContent.includes('Flow assist');
+  allPass.touch180Label = [...document.querySelectorAll('#pads [data-in=left], #pads [data-in=right]')].every((b) => b.textContent.includes('180 / SPIN'));
+
   // Start a score run through the hook
   allPass.starts = g.start('ruhm') === true;
   await sleep(250);
@@ -66,6 +73,27 @@
   $('menuBtn').click();
   await sleep(300);
   allPass.backToSplash = visible($('menu'));
+
+  // Flow assist: a rider who only drops in still gets an air. Then a real tap on the arrow key turns the rider around.
+  const until = async (test, ms) => { const end = performance.now() + ms; while (performance.now() < end) { if (test()) return true; await new Promise(requestAnimationFrame); } return false; };
+  const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+  g.start('frei');
+  await sleep(100);
+  key('keydown', 'Space'); key('keyup', 'Space'); // shorter than a frame
+  allPass.shortTapDropsIn = await until(() => g.state().phase === 'run', 1000);
+  if ('cue' in g.state()) {
+    allPass.noInputAir = await until(() => g.state().mode === 'air' && g.state().airHeight > 0.2, 15000);
+    allPass.cueStripShown = await until(() => visible($('cueStrip')), 8000);
+  }
+  if ('pivot' in g.state()) {
+    await until(() => g.state().mode === 'ground' && Math.abs(g.state().s) < 2, 8000);
+    const before = g.state().fakie;
+    key('keydown', 'ArrowLeft'); key('keyup', 'ArrowLeft');
+    allPass.tapTurns = await until(() => g.state().fakie !== before, 1000);
+    allPass.fakieBadge = await until(() => g.state().fakie && visible($('gFakie')), 8000);
+  }
+  g.start('ruhm');
+  allPass.restartIsInstant = g.state().phase === 'ready' && visible($('ghud'));
 
   return JSON.stringify({ allPass, frames, maxHeight: end.result ? end.result.maxHeight : mid.maxHeight, score: end.result ? end.result.score : mid.score });
 })()

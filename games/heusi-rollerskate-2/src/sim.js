@@ -1,5 +1,5 @@
 // Heusi Rollerskate 2: deterministic halfpipe simulation. No DOM, no clock, no unseeded randomness.
-// Speed only ever comes from gravity and from leg work against the centripetal load.
+// Speed comes from gravity and from leg work against the centripetal load. Flow assist adds help on top.
 (function (root) {
   const RS2 = root.RS2 = root.RS2 || {};
 
@@ -11,12 +11,14 @@
 
   // ---- tuning -------------------------------------------------------------
   const T = {
+    PACE: 1.3,           // physics seconds per real second; clock, penalties and input windows stay in real seconds
     H_MIN: 0.45, H_RANGE: 0.5,
     LEG_G: 4.05,         // max leg force in body weights; this caps the reachable height
-    LEG_W: 15,           // leg command bandwidth (rad/s)
+    LEG_W: 34, LEG_V: 5, // leg command bandwidth (rad/s) and top speed (m/s)
+    DROP_V: 2,           // drop-in speed
     ROLL: 0.0053,        // rolling resistance, proportional to load
     BEARING: 0.08,       // bearing friction at walking pace (m/s²), brings a slow rider to rest
-    DRAG: 0.0037,        // air drag per metre
+    DRAG: 0.0039,        // air drag per metre
     BRAKE: 5.5,
     POP: 0.3,            // share of the leg extension rate that becomes vertical speed at the lip
     RET_BASE: 0.97, RET_BEST: 0.995, RET_TUCK: 0.94,
@@ -24,12 +26,32 @@
     YAW_OPEN: 0.75 * TAU, FLIP_OPEN: 0.7 * TAU,
     TUCK_YAW: 0.55, TUCK_FLIP: 0.65, TUCK_TIME: 0.15,
     AIR_TORQUE: 1.2,
-    THROW_FULL: 0.18, THROW_BUF: 26,
+    THROW_FULL: 0.18, THROW_BUF: 30,
     CLEAN: 18, SKETCHY: 40, ASSIST: 12,
-    CARVE: 5.5, VZ_MAX: 4.5,
-    BAIL_T: 1.5, BAIL_MU: 0.06, BAIL_KEEP: 0.6,
+    CARVE: 8, VZ_MAX: 5, LEAN_W: 14,
+    PERFEKT: 0.9, GUT: 0.45, // share of the best gain
+    HOP_Y: 2.2, HOP_T: 0.3, AIR_QUEUE: 0.15, // ground 180: highest skate position (m), duration, last moment of an air that always queues one (real s)
+    FLIP_MIN_APEX: 1.5,  // flips need at least this predicted air (m)
+    FLIP_WINDOW: 0.3,    // a flip needs a fresh Up / Down press this close to the lip (real s)
+    // Flow assist only
+    FLOOR_AIR: 0.7, PUSH: 3,  // air (m) the push keeps up, and its strength (m/s²)
+    AUTO: 0.88,          // share of the best gain the automatic stroke is timed for
+    LEG_G_FALL: 5,       // leg force in falling curves
+    GUT_SHARE: 0.4, MAU_SHARE: 0.1, // share of the gain earned just below perfekt, and at the lower end of gut
+    FALL_SHARE: 0.5,     // share of the gain in falling curves
+    SNAP: 20 / DEG,      // an untucked rotation trimmed by more than this banks 60 %
+    GOOD_AIR: 1.9, AUTO_RELEASE_AIR: 1.75, HAMMER_AIR: 0.8, // least air (m) after a gut, after any released stroke, after hammering
+    EARLY: 0.02,         // a release on the flat earlier than this before the curve (real s) is at best gut
+    PUMP_BOOST: 0.35,    // extra m/s for a perfekt pump
+    TIMED: 0.12, TIMED_PERFEKT: 0.07, PREP: 0.25, // pop and absorb windows (real s)
+    POP_GUT: 0.4, POP_PERFEKT: 0.6, // m/s at the lip
+    STROKE_MIN: 0.18,     // a release must last this long (real s) to count as a pump when the player crouches again
+    LAUNCH_MAX: 9.9,     // fastest launch, 5 m of air
+    RET_HARD: 0.04,      // extra landing loss, times (air − 1.5 m)², and the share a timed absorb leaves of it
+    HARD_GUT: 0.8, HARD_PERFEKT: 0.6, RET_ABSORB: 1, ABSORB_POINTS: 1.1,
+    GRIND_V_ASSIST: 4, GRIND_V: 2.2, // fastest upward speed that still locks a grind
+    BAIL_T: 1.1, BAIL_MU: 0.06, BAIL_KEEP: 0.6,
     GRIND_MU: 0.05,
-    FLIP_MIN: 308 / DEG, FLIP_MAX: 385 / DEG, // open rotation the assist allows an uncommitted flip
     RECORD_STEP: 0.05,
     RUN_TIME: 75, LIVES: 3, END_T: 3
   };
@@ -48,7 +70,7 @@
     grab: { name: 'Safety Grab', points: 150 },
     grind: { name: 'Coping Grind', points: 200 }
   });
-  const MEDALS = Object.freeze({ bronze: 8000, silber: 30000, gold: 80000 });
+  const MEDALS = Object.freeze({ bronze: 8000, silber: 30000, gold: 100000 });
   const COACH = {
     crouch: 'Get low',
     extend: 'Extend now!',
@@ -76,6 +98,8 @@
     const modeId = opts.mode === 'hoehe' || opts.mode === 'frei' ? opts.mode : 'ruhm';
     const best = Object.assign({ height: 0, score: 0 }, opts.best);
     const assist = opts.assist !== false, lossless = !!opts.lossless, lockLegs = !!opts.lockLegs;
+    const flow = assist && !lossless;
+    const pace = T.PACE, RT = DT / pace; // real seconds per tick
     let seed = (opts.seed === undefined ? 20260 : opts.seed) >>> 0;
     const rnd = () => { // mulberry32
       seed = (seed + 0x6D2B79F5) >>> 0;
@@ -87,7 +111,7 @@
 
     const v3 = () => ({ x: 0, y: 0, z: 0 });
     const S = {
-      time: 0, phase: 'ready', mode: 'ground', wall: 1,
+      time: 0, pace, phase: 'ready', mode: 'ground', wall: 1,
       s: S_LIP, u: 0, z: 0, vz: 0,
       pos: v3(), n: v3(), fwd: v3(), com: v3(), vel: v3(),
       leg: 1, lean: 0, load: 1, speed: 0, fakie: false,
@@ -96,6 +120,8 @@
       grab: false, grabTime: 0,
       grind: { active: false, balance: 0, length: 0 },
       bail: { t: 0, kind: '' },
+      pivot: { active: false, t: 0, dir: 1, kind: 'hop' },
+      cue: { release: null, zone: null },
       pumpWindow: 0, pumpGain: 0,
       score: 0, pending: 0, mult: 1, line: 0,
       maxHeight: 0, bestHeight: best.height || 0,
@@ -113,12 +139,21 @@
     let face = -1;              // chest direction along +s (+1) or -s (-1)
     let heading = 0;            // visual carve angle around the body axis
     let prev = {};              // previous input, for edges
-    const throwYaw = new Array(T.THROW_BUF).fill(0), throwFlip = new Array(T.THROW_BUF).fill(0);
+    const throwYaw = new Array(T.THROW_BUF).fill(0);
     let bufAt = 0;
+    let flipAt = -9, flipDir = 0, flipHeld = 0; // last fresh Up / Down press (real s) and how long it was held (s)
+    let clashAt = -9;           // last time Up and Down contradicted each other
     let vy = 0, cy = H, v0 = 0, Lyaw = 0, Lflip = 0, apexDone = false, airPeak = 0;
-    let spinN = 0, flipN = 0, usedTuck = false, rotated = false;
+    let spinN = 0, flipN = 0, usedTuck = false, wasTucked = false, snapped = false, rotated = false;
     let lastKey = null, lastGrabOnly = false; // repeat detection: rotation (or grind) and grab-only airs
-    let pass = null;            // running transition pass {gain, act, n, dir, s0, v0}
+    let pass = null;            // running transition pass {gain, act, ext, n, dir, s0, v0, best, autoAt, auto}
+    let spent = false;          // the automatic stroke used up the held key; it counts again after a release or on the flat
+    let pressAt = -9, releaseAt = -9, releaseLeg = 1, prep = false; // pump key timing (real s)
+    let turnDir = 1, turnWant = false; // a Left / Right press waiting for its 180; each press gives one at most
+    let taps = 0;               // crouch presses since the flat; hammering the key earns no pop
+    let popFloor = 0;           // lip speed the stroke would have given, kept when the player crouches again
+    let knees = false;          // legs still settling after a touchdown
+    let stale = 0;              // direction key held since the takeoff; the assist ignores it in the air
     let balV = 0, noise = 0, tickAt = 0, grindPts = 0, noGrind = 0;
     let restT = 0, endT = 0, landed = false, scoreRec = false;
     let recH = best.height || 0;
@@ -144,13 +179,15 @@
     // ---- legs ---------------------------------------------------------------
     // base: load (m/s²) the legs must carry without moving. Extension force is capped, so a high
     // centripetal load first blocks the extension and then squashes the rider.
+    let legMax = T.LEG_G;
     function stepLeg(target, base, dt) {
       if (lockLegs) { hv = 0; return base; }
       const h = S.leg * T.H_RANGE, want = target * T.H_RANGE;
       let a = T.LEG_W * T.LEG_W * (want - h) - 2 * T.LEG_W * hv;
-      const hi = T.LEG_G * G - base, lo = -Math.max(1.4 * G, Math.min(base, 2.5 * G));
+      const hi = legMax * G - base, lo = -Math.max((hv > 0 ? 6 : 3) * G, base);
       a = clamp(a, Math.min(lo, hi), hi);
-      let nv = clamp(hv + a * dt, -3.2, 3.2), nh = h + (hv + nv) * 0.5 * dt;
+      if (flow && target === 1 && S.leg > 0.95 && a < 0 && hv >= 0) a = 0; // Flow assist: straight legs lock and hold any load
+      let nv = clamp(hv + a * dt, -T.LEG_V, T.LEG_V), nh = h + (hv + nv) * 0.5 * dt;
       if (nh <= 0) { nh = 0; nv = Math.max(0, nv); if (a < 0) a = 0; }
       if (nh >= T.H_RANGE) { nh = T.H_RANGE; nv = Math.min(0, nv); if (a > 0) a = 0; }
       hv = nv; S.leg = nh / T.H_RANGE;
@@ -164,42 +201,66 @@
       return G * Math.cos((a - FLAT) / R) + v * v / (R - legH());
     }
 
+    // Flow assist lends stronger legs in falling curves, so the second pump of a crossing has a usable window.
+    const legFor = (s, v) => flow && s * v < 0 && inArc(Math.abs(s)) ? T.LEG_G_FALL : T.LEG_G;
     function windowAt(s, v) {
       if (!inArc(Math.abs(s))) return 0;
       const base = baseLoad(s, v), cent = v * v / (R - legH());
       return smooth(Math.abs(v) / 2.5) * smooth((0.97 - S.leg) / 0.3) *
-        smooth((T.LEG_G * G - base) / (0.6 * G)) * smooth((cent / G - 0.3) / 0.5);
+        smooth((legFor(s, v) * G - base) / (0.6 * G)) * smooth((cent / G - 0.3) / 0.5);
     }
 
     // ---- transition pass bookkeeping ----------------------------------------
-    // Best gain this pass allows: replay it from its entry state, crouched, over a range of release times.
-    function bestGain(s0, vIn) {
-      const leg = S.leg, rate = hv, dt = DT, dir = sgn(vIn);
-      let top = 0;
-      for (let release = 0; release < 120; release += 4) {
-        let s = s0, v = vIn, gain = 0, i = 0;
-        S.leg = 0; hv = 0;
-        for (; i < 240; i++) {
-          const r0 = R - legH(), N = stepLeg(i < release ? 0 : 1, baseLoad(s, v), dt), r = R - legH();
-          const k = v * (r0 / r - 1);
-          gain += k * dir;
-          v += k - G * sgn(s) * Math.sin(clamp((Math.abs(s) - FLAT) / R, 0, PI / 2)) * dt - dir * (T.ROLL * N + T.DRAG * v * v) * dt;
-          s += v * R / r * dt;
-          if (v * dir <= 0 || !inArc(Math.abs(s))) break;
-        }
-        top = Math.max(top, gain);
-        if (i < release) break; // the pass is over before a later release
+    // One tick of a rider q on the same equations as stepGround; false once the transition is over.
+    function ride(q, target) {
+      const s = q.s, v = q.v, a = Math.abs(s), out = s * q.dir > 0;
+      const arc = inArc(a) || (a === FLAT && out) || (a === S_VERT && !out);
+      legMax = legFor(s, v);
+      const r0 = R - legH(), N = stepLeg(target, baseLoad(s, v), DT), r = R - legH();
+      const k = !arc || (flow && r > r0) ? 0 : v * (r0 / r - 1);
+      const g = arc ? G * sgn(s) * Math.sin((a - FLAT) / R) : a >= S_VERT ? G * sgn(s) : 0;
+      q.gain += k * q.dir;
+      q.v += k - g * DT - q.dir * (T.ROLL * N + T.DRAG * v * v) * DT;
+      q.s += q.v * (arc ? R / r : 1) * DT;
+      const b = Math.abs(q.s);
+      return q.v * q.dir > 0 && !(q.s * q.dir > 0 ? b >= S_VERT : b <= FLAT && arc);
+    }
+    // Ride ahead through the next transition, crouched, and try every release. Returns the best gain, the arc
+    // positions of the best release and of the strip that grades perfekt, and where the automatic stroke starts.
+    function plan(s0, vIn) {
+      const leg = S.leg, rate = hv, rides = [];
+      S.leg = 0; hv = 0;
+      const q = { s: s0, v: vIn, dir: sgn(vIn), gain: 0 };
+      for (let i = 0; i < 400; i++) {
+        const s = q.s, v = q.v, l = S.leg, e = hv;
+        q.gain = 0;
+        for (let j = 0; j < 400 && ride(q, 1); j++);
+        rides.push({ a: Math.abs(s), gain: q.gain });
+        q.s = s; q.v = v; S.leg = l; hv = e;
+        if (!ride(q, 0)) break;
       }
       S.leg = leg; hv = rate;
-      return top;
+      let top = 0;
+      rides.forEach((q, i) => { if (q.gain > rides[top].gain) top = i; });
+      const most = rides[top].gain;
+      let i0 = top, i1 = top, i2 = top;
+      while (i0 > 0 && rides[i0 - 1].gain >= T.PERFEKT * most) i0--;
+      while (i1 < rides.length - 1 && rides[i1 + 1].gain >= T.PERFEKT * most) i1++;
+      while (i2 < rides.length - 1 && rides[i2 + 1].gain >= T.AUTO * most) i2++;
+      return { best: most, at: rides[top].a, from: rides[i0].a, to: rides[i1].a, auto: rides[i2].a };
+    }
+    function setCue(p, outward) {
+      if (!p || p.best < 0.15) { S.cue.release = S.cue.zone = null; return; }
+      const f = a => { const q = clamp((a - FLAT) / (S_VERT - FLAT), 0, 1); return outward ? q : 1 - q; };
+      S.cue.release = f(p.at); S.cue.zone = [f(p.from), f(p.to)];
     }
     function endPass() {
       const p = pass; pass = null;
       if (!p || p.n < 4) return;
-      S.pumpGain = p.gain;
+      S.pumpGain = p.paid;
       if (S.mode === 'bail') return;
-      const rel = p.gain / Math.max(0.05, bestGain(p.s0, p.v0));
-      if (p.v0 * p.s0 > 0) climb = p.leg0 > 0.5 && p.gain < 0.15 ? 'soon' : p.leg0 <= 0.5 && rel < 0.9 ? 'behind' : 'fine';
+      const rel = Math.min(p.gain / Math.max(0.05, p.best), p.early ? T.PERFEKT - 0.01 : 9);
+      if (p.v0 * p.s0 > 0) climb = p.leg0 > 0.5 && p.gain < 0.15 ? 'soon' : p.leg0 <= 0.5 && rel < T.PERFEKT ? 'behind' : 'fine';
       else if (climb) { // back down without having touched the coping
         misses++; tooSoon = climb === 'soon' ? tooSoon + 1 : 0;
         if (tooSoon >= 3) rescue = 'late';
@@ -207,9 +268,11 @@
         climb = null;
       }
       if (p.act < 0.1) return;
-      const quality = rel >= 0.9 ? 'perfekt' : rel >= 0.45 ? 'gut' : rel >= -0.2 ? 'mau' : 'falsch';
-      emit('pump', { quality, gain: p.gain });
-      if (rel >= 0.45) {
+      const quality = p.auto ? 'auto' : rel >= T.PERFEKT ? 'perfekt' : rel >= T.GUT ? 'gut' : rel >= -0.2 ? 'mau' : 'falsch';
+      if (flow && quality === 'perfekt' && vc * p.dir > 0) { vc += p.dir * T.PUMP_BOOST; S.pumpGain += T.PUMP_BOOST; }
+      emit('pump', { quality, gain: S.pumpGain });
+      if (p.auto) S.hype = Math.min(1, S.hype + 0.01);
+      else if (rel >= T.GUT) {
         S.score += quality === 'perfekt' ? 75 : 50; taught.extend++;
         S.hype = Math.min(1, S.hype + (quality === 'perfekt' ? 0.03 : 0.015));
       }
@@ -217,17 +280,29 @@
 
     // ---- ground -------------------------------------------------------------
     function stepGround(inp, dt, sliding) {
-      const target = sliding ? 0.15 : inp.crouch ? 0 : 1;
+      if (flow && !sliding) flowStroke(inp);
+      const target = sliding ? 0.15 : inp.crouch && !spent ? 0 : 1;
       const base = baseLoad(S.s, vc);
       const r0 = R - legH();
+      legMax = sliding ? T.LEG_G : legFor(S.s, vc);
       const N = stepLeg(target, base, dt);
-      const r = R - legH(), squeeze = (r0 / r - 1) / dt; // angular momentum about the curve centre is conserved
+      const r = R - legH();
+      let squeeze = (r0 / r - 1) / dt; // angular momentum about the curve centre is conserved
+      if (flow && pass) { // Flow assist: bending costs nothing, and each curve pays for one full stroke
+        if (knees && (S.leg > 0.95 || !target)) knees = false; // the knees giving at touchdown are no pump
+        if (r > r0 || knees) squeeze = 0;
+        else {
+          const dh = r0 - r, pays = clamp(T.H_RANGE - pass.ext, 0, dh);
+          pass.ext += dh;
+          if (dh > 0) squeeze *= pays / dh * strokeShare(inp);
+        }
+      }
       S.load += (N / G - S.load) * 0.35;
 
       // lateral carve, limited by grip
       const dir = sliding ? 0 : (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
-      S.lean += (dir - S.lean) * Math.min(1, dt * 9);
-      const grip = Math.min(T.CARVE, 0.55 * N + 0.8) * Math.min(1, Math.abs(vc) / 3);
+      S.lean += (dir - S.lean) * Math.min(1, dt * T.LEAN_W);
+      const grip = Math.min(T.CARVE, 0.8 * N + 1.2) * Math.min(1, Math.abs(vc) / 3);
       S.vz += S.lean * grip * dt;
       if (!dir) S.vz *= Math.exp(-(sliding ? 1.5 : 0.9) * dt);
       stepLateral(dt);
@@ -239,6 +314,8 @@
         if (sliding) loss += T.BAIL_MU * N;
         else if (inp.brake) loss += T.BRAKE * Math.min(1, N / G);
       }
+      if (flow && !sliding && !inp.brake) { if (pass && inp.grind) pass.slow = true; strokeFloor(dt); floorPush(dt); }
+      else if (pass) pass.slow = true;
 
       let left = dt;
       for (let i = 0; i < 4 && left > 1e-9; i++) {
@@ -253,13 +330,21 @@
           const mid = Math.abs(S.s + vc * ratio * left * 0.5); // midpoint keeps the energy honest
           const th = clamp((mid - FLAT) / R, 0, PI / 2), k = vc * squeeze;
           acc1 = -G * w * Math.sin(th) + k;
+          if (pass && pass.free) acc1 += sgn(vc) * G * Math.cos(th) * (r - r0) / dt / Math.max(1, Math.abs(vc)); // sinking for the pop is free, too
           if (pass && pass.dir !== sgn(vc)) endPass();
-          if (!pass) pass = { gain: 0, act: 0, n: 0, dir: sgn(vc), s0: S.s, v0: vc, leg0: S.leg };
-          pass.gain += k * sgn(vc) * left; pass.act += Math.abs(hv) * left;
+          if (!pass) {
+            const p = sliding || !vc ? null : plan(S.s, vc);
+            pass = { gain: 0, paid: 0, share: 0, goal: 0, slow: false, act: 0, ext: 0, n: 0, dir: sgn(vc), s0: S.s, v0: vc, leg0: S.leg, best: p ? p.best : 0,
+              free: false, out: false, autoAt: p && p.best > 0.15 && outward ? p.auto : null, auto: false };
+            pass.early = flow && outward && !inp.crouch && S.time - releaseAt > T.EARLY;
+            setCue(p, outward); popFloor = 0;
+          }
+          pass.paid += k * sgn(vc) * left;
+          pass.gain += k * sgn(vc) * left / (pass.share || 1); pass.act += knees ? 0 : Math.abs(hv) * left;
           pass.n++;
         } else {
           if (vert) acc1 = -G * w;
-          if (pass) endPass();
+          if (pass) { endPass(); setCue(!vert && !sliding && vc ? plan(S.s, vc) : null, true); }
         }
         let v1 = vc + acc1 * left;
         const dv = loss * left;
@@ -291,6 +376,84 @@
       if (Math.abs(vc) > 0.15) S.fakie = vc * face < 0;
     }
 
+    // Flow assist: a stroke below perfekt earns a part of its gain. Judged once, when the legs start to push.
+    function strokeShare(inp) {
+      if (pass.share) return pass.share;
+      if (pass.auto) return pass.share = 1;
+      if (inp.crouch) return 1; // not released yet
+      const q = { s: S.s, v: vc, dir: pass.dir, gain: 0 }, leg = S.leg, rate = hv;
+      for (let i = 0; i < 400 && ride(q, 1); i++);
+      S.leg = leg; hv = rate;
+      const rel = (pass.gain + q.gain) / Math.max(0.05, pass.best);
+      pass.goal = rel >= T.GUT ? T.GOOD_AIR : T.AUTO_RELEASE_AIR;
+      return pass.share = (rel >= T.PERFEKT && !pass.early ? 1 : T.MAU_SHARE + (T.GUT_SHARE - T.MAU_SHARE) * clamp((rel - T.GUT) / (T.PERFEKT - T.GUT), 0, 1)) * (pass.dir * S.s > 0 ? 1 : T.FALL_SHARE);
+    }
+    // Flow assist: the key held past the good moment of a rising curve stands the rider up alone.
+    function flowStroke(inp) {
+      const a = Math.abs(S.s);
+      const again = inp.crouch && !prev.crouch && a > FLAT;
+      if (a <= FLAT) { spent = false; taps = 0; } else if (again) taps++;
+      if (!pass) return;
+      if (again && pass.dir * S.s > 0 && pass.out && S.time - releaseAt >= T.STROKE_MIN) { // crouching again for the pop: the stroke still counts in full
+        const q = { s: S.s, v: vc, dir: pass.dir, gain: 0 }, leg = S.leg, rate = hv;
+        for (let i = 0; i < 400 && q.v * q.dir > 0 && Math.abs(q.s) < S_LIP; i++) ride(q, 1);
+        popFloor = Math.max(popFloor, T.POP * Math.max(0, hv));
+        S.leg = leg; hv = rate;
+        if (pass.ext < T.H_RANGE - 0.01) { const share = strokeShare(inp); vc += q.gain * share * pass.dir; pass.gain += q.gain; pass.paid += q.gain * share; pass.ext = T.H_RANGE; } // once per curve
+        pass.free = true; pass.out = false;
+      }
+      if (!inp.crouch) pass.out = true;
+      if (pass.autoAt === null) return;
+      if (!inp.crouch) pass.autoAt = null; // the player pumps
+      else if (a >= pass.autoAt) { pass.autoAt = null; spent = pass.auto = true; }
+    }
+    // Flow assist: a released stroke never pays less than holding the key. The missing energy comes in evenly
+    // over the upper half of the rising curve. Hammering gets next to nothing, braking and a held grind key get none.
+    const floorAir = () => pass && pass.dir * S.s > 0 && !pass.auto && !pass.slow && pass.goal ? (taps < 2 ? pass.goal : T.HAMMER_AIR) : 0;
+    function strokeFloor(dt) {
+      const goal = floorAir(), a = Math.abs(S.s), left = S_VERT - a;
+      if (!goal || !inArc(a) || left > (S_VERT - FLAT) / 2 || vc * S.s <= 0) return;
+      const p = rampPoint(S.s), v = Math.abs(vc);
+      const need = G * (H + goal) - G * (p.y + p.ny * (T.H_MIN + T.H_RANGE)) - 0.5 * v * v;
+      if (need > 0) vc += sgn(vc) * Math.min(12 * dt, need / Math.max(left, v * dt) * dt);
+    }
+    // Flow assist: push a slow rider along until the energy is enough for a small air.
+    function floorPush(dt) {
+      const p = rampPoint(S.s), v = Math.abs(vc);
+      if (Math.abs(S.s) > FLAT && v < 1.5) return; // let a stalled rider turn around
+      const need = G * (H + T.FLOOR_AIR) - G * (p.y + p.ny * (T.H_MIN + T.H_RANGE)) - 0.5 * v * v;
+      if (need > 0) vc += (v > 0.05 ? sgn(vc) : face) * Math.min(T.PUSH * dt, need / Math.max(v, 1));
+    }
+
+    // ---- ground 180 ---------------------------------------------------------
+    function startPivot(kind) {
+      const p = S.pivot;
+      p.active = true; p.t = 0; p.dir = turnDir; p.kind = kind; turnWant = false;
+    }
+    function endPivot() {
+      const p = S.pivot;
+      if (!p.active) return;
+      heading += p.dir * PI * (1 - smooth(p.t)); // cut short: the pose turns the rest of the way
+      p.active = false; p.t = 1; face = -face; S.fakie = S.mode === 'ground' && vc * face < 0;
+      emit('pivot', { dir: p.dir, kind: p.kind, fakie: S.fakie });
+    }
+    function stepPivot(inp) {
+      const p = S.pivot;
+      if (p.active) { p.t = Math.min(1, p.t + RT / T.HOP_T); if (p.t >= 1) endPivot(); return; }
+      if (!turnWant) return;
+      const q = rampPoint(S.s), v = Math.abs(vc), rising = vc * S.s > 0 && Math.abs(S.s) > FLAT;
+      // About to turn around below the lip: a kickturn, centred on the turning point. A rider rising
+      // backwards rolls down forwards anyway, which answers the press.
+      if (rising && v < G * Math.abs(q.ty) * T.HOP_T * pace * 0.5 && v * v / 2 < G * (H - q.y - q.ny * legH())) {
+        if (vc * face > 0) startPivot('kickturn'); else turnWant = false;
+      } else if (q.y < T.HOP_Y) startPivot('hop'); // a press made higher up waits for this
+    }
+    // A press in the air is a turn for after the landing, unless it can still correct a running spin.
+    function airPress() {
+      const spinning = Math.abs(Lyaw) > 0.1 * T.YAW_OPEN;
+      turnWant = !spinning || (2 * v0 / G - S.airTime) / pace <= T.AIR_QUEUE;
+    }
+
     function stepLateral(dt) {
       S.vz = clamp(S.vz, -T.VZ_MAX, T.VZ_MAX);
       const over = Math.abs(S.z) - (RIDE_W - 0.8);
@@ -305,37 +468,64 @@
       climb = null; misses = tooSoon = 0;
       S.s = w * S_LIP;
       if (sliding) { vc = -w * out * 0.5; S.u = vc; return; }
-      if (inp.grind && !noGrind && out < 2.2 && Math.abs(S.vz) >= 1 && S.phase === 'run') { startGrind(); return; }
-      const pop = lossless ? 0 : T.POP * Math.max(0, hv);
-      const v = out + pop;
-      if (v < T.MIN_AIR_V) { vc = -w * out * (lossless ? 1 : 0.97); S.u = vc; return; }
-      S.mode = 'air';
+      if (inp.grind && !noGrind && out < (flow ? T.GRIND_V_ASSIST : T.GRIND_V) && Math.abs(S.vz) >= 1 && S.phase === 'run') { startGrind(); return; }
+      let extra = lossless ? 0 : T.POP * Math.max(0, hv), pop = null;
+      const ago = S.time - releaseAt;
+      if (flow && !inp.crouch && ago <= T.TIMED && releaseLeg < 0.85 && taps < 2) {
+        pop = ago <= T.TIMED_PERFEKT ? 'perfekt' : 'gut';
+        extra = Math.max(extra, pop === 'perfekt' ? T.POP_PERFEKT : T.POP_GUT);
+      }
+      if (flow) extra = Math.min(Math.max(extra, popFloor), Math.max(0, T.LAUNCH_MAX - out));
+      popFloor = 0;
+      const v = flow ? Math.min(out + extra, T.LAUNCH_MAX) : out + extra;
+      if (v < T.MIN_AIR_V) {
+        if (!S.pivot.active && turnWant && vc * face > 0) startPivot('kickturn');
+        turnWant = false;
+        vc = -w * out * (lossless ? 1 : 0.97); S.u = vc; return;
+      }
+      endPivot();
+      S.mode = 'air'; prep = false; stale = (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
       vy = v0 = v; cy = H; airPeak = 0; apexDone = false;
       S.airTime = 0; S.airHeight = 0; S.apex = v * v / (2 * G);
       S.yaw = S.pitch = 0; S.tuck = 0; S.grab = false; S.grabTime = 0;
-      S.tricks = []; S.pending = 0; spinN = flipN = 0; usedTuck = false;
+      S.tricks = []; S.pending = 0; spinN = flipN = 0; usedTuck = wasTucked = snapped = false;
       S.load = 0; S.pumpWindow = 0; S.lean = 0;
-      let ty = 0, tf = 0;
-      for (let i = 0; i < T.THROW_BUF; i++) { ty += throwYaw[i]; tf += throwFlip[i]; }
+      let ty = 0;
+      for (let i = 0; i < T.THROW_BUF; i++) ty += throwYaw[i];
       const full = T.THROW_FULL / DT;
       Lyaw = clamp(ty / full, -1, 1) * T.YAW_OPEN;     // angular momentum in units of the open inertia
-      Lflip = clamp(tf / full, -1, 1) * T.FLIP_OPEN;
-      if (assist) trimThrow(2 * v / G, inp.crouch);
+      const flick = S.time - flipAt <= T.FLIP_WINDOW && S.time - clashAt > T.FLIP_WINDOW; // a key held for carving since before the window is no throw
+      Lflip = flick ? flipDir * Math.min(1, flipHeld / T.THROW_FULL) * T.FLIP_OPEN : 0;
+      const blocked = S.apex < T.FLIP_MIN_APEX;
+      if (blocked) Lflip = 0;
+      if (assist) trimThrow(2 * v / G, inp.crouch && !spent);
+      if (Math.abs(Lyaw) > 0.1 * T.YAW_OPEN) turnWant = false; // the press was a spin throw
       stat.airs++; rescue = null;
-      emit('takeoff', { wall: w, speed: v, predictedApex: S.apex });
+      emit('takeoff', { wall: w, speed: v, predictedApex: S.apex, pop, bonus: pop ? extra : 0 });
+      if (blocked && flick) emit('flipBlocked', { need: T.FLIP_MIN_APEX });
+      setCue(plan(w * S_LIP, -w * v * T.RET_BEST), false);
     }
 
-    // Assist: the rider does not commit to a rotation the air is too short for, and trims the throw a
-    // little so that an open spin meets the next half turn. Tucking still decides everything beyond that.
+    // Assist: an open throw is trimmed to meet the nearest half turn (spin) or full turn (flip).
+    // Crouch held at the lip commits to a tucked flip and keeps the full throw.
     function trimThrow(T_air, committed) {
-      const open = Math.abs(Lyaw) * T_air, n = Math.round(open / PI);
-      if (n) Lyaw *= clamp((n * PI - 0.03) / open, 0.8, 1.15);
-      else if (open > 0.4) Lyaw *= 0.4 / open;
-      const flip = Math.abs(Lflip) * T_air;
-      if (!committed) { // carving into the lip must not slam: open, the flip comes round or does not start
-        if (flip < T.FLIP_MIN) Lflip = 0;
-        else if (flip > T.FLIP_MAX) Lflip *= T.FLIP_MAX / flip;
-      } else if (S.apex < 0.45) Lflip *= Math.min(1, 0.3 / (flip + 1e-9));
+      const spin = Math.abs(Lyaw), flip = Math.abs(Lflip), was = [Lyaw, Lflip];
+      if (spin < 0.2 * T.YAW_OPEN || S.apex < 0.15) Lyaw = 0;
+      else Lyaw *= (Math.max(1, Math.round(spin * T_air / PI)) * PI - 0.03) / (spin * T_air);
+      if (flip < 0.2 * T.FLIP_OPEN) Lflip = 0;
+      else if (!committed) Lflip *= (TAU - 0.03) / (flip * T_air);
+      snapped = Math.max(Math.abs(Lyaw - was[0]), Math.abs(Lflip - was[1])) * T_air > T.SNAP;
+    }
+
+    // Opening from a tuck gets the same help for the time that is left, within a quarter of the speed.
+    function trimOpening() {
+      let yaw = 0, pitch = 0, tuck = S.tuck;
+      for (let left = 2 * v0 / G - S.airTime; left > 0; left -= DT) {
+        const e = smooth(tuck); tuck = Math.max(0, tuck - DT / T.TUCK_TIME);
+        yaw += Lyaw / (1 - T.TUCK_YAW * e) * DT; pitch += Lflip / (1 - T.TUCK_FLIP * e) * DT;
+      }
+      if (yaw) Lyaw *= clamp((Math.round((S.yaw + yaw) / PI) * PI - S.yaw) / yaw, 0.75, 1.25);
+      if (pitch) Lflip *= clamp((Math.round((S.pitch + pitch) / TAU) * TAU - S.pitch) / pitch, 0.75, 1.25);
     }
 
     // ---- air ----------------------------------------------------------------
@@ -360,10 +550,16 @@
       S.airTime += dt;
       vy -= G * dt; cy = H + v0 * S.airTime - 0.5 * G * S.airTime * S.airTime;
       S.airHeight = Math.max(0, cy - H); airPeak = Math.max(airPeak, S.airHeight);
-      S.tuck = clamp(S.tuck + (inp.crouch ? dt : -dt) / T.TUCK_TIME, 0, 1);
+      if (inp.crouch && !prev.crouch) prep = flow && (2 * v0 / G - S.airTime) / pace <= T.PREP; // legs ready, no tuck
+      const tucked = inp.crouch && !spent && !prep;
+      S.tuck = clamp(S.tuck + (tucked ? dt : -dt) / T.TUCK_TIME, 0, 1);
       if (S.tuck > 0.5) usedTuck = true;
-      stepLeg(inp.crouch ? 0 : 1, 0, dt);
-      Lyaw += ((inp.left ? 1 : 0) - (inp.right ? 1 : 0)) * T.AIR_TORQUE * dt;
+      if (tucked) wasTucked = true;
+      else if (wasTucked) { wasTucked = false; if (flow) trimOpening(); }
+      stepLeg(inp.crouch && !spent ? 0 : 1, 0, dt);
+      const turn = (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
+      if (turn !== stale) stale = 0;
+      if ((!flow || !stale) && !(turnWant && Math.abs(Lyaw) <= 0.1 * T.YAW_OPEN)) Lyaw += turn * T.AIR_TORQUE * dt;
       const ease = smooth(S.tuck);
       S.yawRate = Lyaw / (1 - T.TUCK_YAW * ease);
       S.pitchRate = Lflip / (1 - T.TUCK_FLIP * ease);
@@ -397,10 +593,15 @@
       const impact = clamp((v0 - 1.5) / 7, 0, 1);
       S.airHeight = 0; S.apex = height;
 
+      const still = flow && !halfTurns && !flips; // without rotation a tucked landing costs nothing
+      let absorb = null;
+      if (flow && prep && inp.crouch && S.time - pressAt <= T.TIMED && angleErr <= T.CLEAN && !S.grab) {
+        absorb = S.time - pressAt <= T.TIMED_PERFEKT ? 'perfekt' : 'gut';
+      }
       let reason = null, sketchy = angleErr > T.CLEAN;
       if (angleErr > T.SKETCHY) reason = 'rotation';
       else if (S.grab && S.grabTime >= 0.1) { if (height > 1 || S.tuck > 0.6) reason = 'grab'; else sketchy = true; }
-      else if (S.tuck > 0.6) { if (height > 3.2) reason = 'tuck'; else sketchy = true; }
+      else if (S.tuck > 0.6 && !still) { if (height > 3.2) reason = 'tuck'; else sketchy = true; }
       if (reason) { bail(reason, clamp(impact + 0.25, 0.4, 1), v0 * T.BAIL_KEEP); return; }
 
       // the assist may complete a rotation that was a few degrees short
@@ -411,9 +612,10 @@
       if (halfTurns % 2) face = -face;
       let ret = 1;
       if (!lossless) {
-        ret = S.tuck > 0.5 ? T.RET_TUCK : T.RET_BASE + (T.RET_BEST - T.RET_BASE) * smooth((S.leg - 0.4) / 0.5);
+        ret = absorb ? T.RET_ABSORB : prep || still ? T.RET_BEST : S.tuck > 0.5 ? T.RET_TUCK : T.RET_BASE + (T.RET_BEST - T.RET_BASE) * smooth((S.leg - 0.4) / 0.5);
         if (sketchy) ret -= 0.05;
-        if (S.leg > 0.5 && !lockLegs) hv = -Math.min(2.4, 0.35 * v0); // knees absorb the touchdown
+        if (flow) ret -= T.RET_HARD * Math.max(0, height - 1.5) ** 2 * (absorb === 'perfekt' ? T.HARD_PERFEKT : absorb ? T.HARD_GUT : 1);
+        if (S.leg > 0.5 && !lockLegs) { hv = -Math.min(2.4, 0.35 * v0); knees = flow && !inp.crouch; } // knees absorb the touchdown
       }
       landed = true;
       S.mode = 'ground'; S.s = w * S_LIP; vc = -w * v0 * ret; S.u = vc;
@@ -428,7 +630,10 @@
       const key = S.tricks.filter(t => t.id !== 'grab').map(t => t.id.replace(/^(back|front)/, '')).sort().join(' ');
       if (key) {
         rotated = true;
-        if (assist && !usedTuck && key.includes(' ')) pts *= 0.6; // a combo the assist brought home
+        if (assist && !usedTuck) { // rotation the assist brought home: a combo as a whole, a single one by its own points
+          if (key.includes(' ')) pts *= 0.6;
+          else if (snapped) pts -= 0.4 * S.tricks.reduce((sum, q) => sum + (q.id === 'grab' ? 0 : q.points), 0);
+        }
         if (key === lastKey) pts *= 0.5;
         lastKey = key; lastGrabOnly = false;
       } else {
@@ -437,9 +642,9 @@
         if (!grabPts || lastGrabOnly) pts = 0.5 * (pts - grabPts) + 0.25 * grabPts;
         if (grabPts) lastGrabOnly = true;
       }
-      pts = Math.round(pts * (sketchy ? 0.6 : 1.25) * S.mult);
+      pts = Math.round(pts * (sketchy ? 0.6 : 1.25) * (absorb ? T.ABSORB_POINTS : 1) * S.mult);
       S.score += pts; S.pending = 0;
-      emit('land', { quality: sketchy ? 'sketchy' : 'clean', points: pts, mult: S.mult, height, tricks: names, angleErr, impact,
+      emit('land', { quality: sketchy ? 'sketchy' : 'clean', points: pts, mult: S.mult, height, tricks: names, angleErr, impact, absorb, fakie: S.fakie,
         clean: !sketchy, rotation: { yaw: halfTurns * 180, flips }, grab: S.tricks.some(t => t.id === 'grab') });
       S.lastAir = { height, points: pts, tricks: names };
       if (sketchy) {
@@ -461,7 +666,7 @@
 
     // ---- coping grind -------------------------------------------------------
     function startGrind() {
-      startMix();
+      startMix(); endPivot(); setCue(null); turnWant = false;
       S.mode = 'grind'; vc = 0; S.u = 0; hv = 0; S.load = 1; S.pumpWindow = 0;
       S.grind.active = true; S.grind.length = 0;
       S.grind.balance = (rnd() - 0.5) * 0.2; balV = 0; noise = 0; tickAt = 0.5; grindPts = 0;
@@ -504,7 +709,7 @@
 
     // ---- bail ---------------------------------------------------------------
     function bail(reason, impact, speed) {
-      startMix(0.35);
+      startMix(0.35); setCue(null); spent = turnWant = false;
       S.mode = 'bail'; S.bail.t = 0; S.bail.kind = reason;
       S.s = S.wall * S_LIP; vc = -S.wall * speed; S.u = vc; face = -S.wall; S.fakie = false;
       S.yawRate = S.pitchRate = 0; S.tuck = 0; S.grab = false; S.pending = 0; S.pumpWindow = 0;
@@ -518,7 +723,7 @@
       }
     }
     function stepBail(inp, dt) {
-      S.bail.t += dt;
+      S.bail.t += RT;
       stepGround(inp, dt, true);
       if (S.bail.t >= T.BAIL_T) {
         startMix();
@@ -557,7 +762,7 @@
       if (!outward) crouchSeen = false;
       if (a >= S_VERT) { setCoach(outward ? null : 'crouch'); return; }
       // look a reaction time ahead so the hint is not late
-      const s2 = S.s + S.u * 0.18, y = rampPoint(s2).y - rampPoint(S.s).y;
+      const s2 = S.s + S.u * 0.18 * pace, y = rampPoint(s2).y - rampPoint(S.s).y;
       const v2 = Math.sqrt(Math.max(0, vc * vc - 2 * G * y));
       if (Math.max(windowAt(s2, v2), S.pumpWindow) > 0.3) setCoach('extend');
       else if (!outward || S.leg > 0.7 || (S.coach && S.coach.id !== 'extend')) setCoach(null);
@@ -594,6 +799,7 @@
           ? clamp(Math.atan(S.vz * az / (vc * face)), -0.6, 0.6) * Math.min(1, Math.abs(vc) / 2) : 0;
         heading += (want - heading) * Math.min(1, dt * 10);
         let psi = heading, phi = 0;
+        if (S.pivot.active) psi -= S.pivot.dir * PI * smooth(S.pivot.t);
         if (S.mode === 'air') { psi += S.yaw; phi = S.pitch; }
         const cp = Math.cos(phi), sp = Math.sin(phi), cy1 = Math.cos(psi), sy1 = Math.sin(psi);
         const n2x = nx * cp - fx * sp, n2y = ny * cp - fy * sp;
@@ -635,7 +841,7 @@
     // ---- fixed tick ---------------------------------------------------------
     function dropIn() {
       S.mode = 'ground'; S.wall = S.s < 0 ? -1 : 1; S.s = S.wall * S_LIP;
-      vc = -S.wall; S.u = vc; hv = 0; face = -S.wall; S.fakie = false; pass = null; restT = 0;
+      vc = -S.wall * T.DROP_V; S.u = vc; hv = 0; face = -S.wall; S.fakie = false; pass = null; restT = 0;
       emit('dropin', {});
     }
     function tick(inp) {
@@ -644,13 +850,28 @@
         if (pressed) { S.phase = 'run'; dropIn(); }
         prev = inp; writePose(DT); return;
       }
-      S.time += DT;
-      if (S.phase === 'run' && S.timeLeft !== null) tickClock(DT);
+      S.time += RT;
+      if (S.phase === 'run' && S.timeLeft !== null) tickClock(RT);
+      if (pressed) pressAt = S.time;
+      if (!inp.crouch) {
+        if (prev.crouch) { releaseAt = S.time; releaseLeg = spent ? 1 : S.leg; }
+        spent = false;
+      }
+      const side = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      if (side && side !== (prev.right ? 1 : 0) - (prev.left ? 1 : 0)) {
+        turnDir = side; turnWant = S.mode === 'ground';
+        if (S.mode === 'air') airPress();
+      }
+      if (S.mode === 'ground') stepPivot(inp);
       throwYaw[bufAt] = (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
-      throwFlip[bufAt] = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
+      const vert = (inp.up && !prev.up ? 1 : 0) - (inp.down && !prev.down ? 1 : 0);
+      if ((inp.up && inp.down) || (vert && vert === -flipDir && S.time - flipAt <= T.FLIP_WINDOW)) clashAt = S.time;
+      if (inp.up && !prev.up) { flipAt = S.time; flipDir = 1; flipHeld = 0; }
+      if (inp.down && !prev.down) { flipAt = S.time; flipDir = -1; flipHeld = 0; }
+      if (flipDir > 0 ? inp.up : inp.down) flipHeld += DT;
       bufAt = (bufAt + 1) % T.THROW_BUF;
-      noGrind = Math.max(0, noGrind - DT);
-      S.hype = Math.max(0, S.hype - 0.012 * DT);
+      noGrind = Math.max(0, noGrind - RT);
+      S.hype = Math.max(0, S.hype - 0.012 * RT);
 
       if (S.mode === 'ground') stepGround(inp, DT, false);
       else if (S.mode === 'air') stepAir(inp, DT);
@@ -659,7 +880,7 @@
 
       // Standing still on the flat there is nothing to pump against: climb back up and drop in again.
       if (S.mode === 'ground' && Math.abs(S.s) < FLAT && Math.abs(vc) < 0.4) {
-        restT += DT;
+        restT += RT;
         if (restT > 0.8 && pressed && S.phase === 'run') { S.z = S.vz = 0; S.s = S_LIP; S.leg = 1; mix = 0; dropIn(); }
       } else restT = 0;
 
@@ -670,7 +891,7 @@
       if (S.phase === 'ending') {
         // Out of lives: over once the slide ends. Out of time: ride on to the next landing or for END_T,
         // but never cut off an air or a grind.
-        endT += DT;
+        endT += RT;
         const rolling = S.mode === 'ground' || S.mode === 'bail';
         if (S.lives === 0 ? S.mode === 'ground' : landed || (endT >= T.END_T - 1e-9 && rolling)) finish();
       }
@@ -685,7 +906,7 @@
         const i = input || {};
         const inp = { crouch: !!i.crouch, left: !!i.left, right: !!i.right, up: !!i.up, down: !!i.down,
           grab: !!i.grab, grind: !!i.grind, brake: !!i.brake };
-        acc += Math.min(dt, 0.1);
+        acc += Math.min(dt, 0.1) * pace;
         while (acc >= DT - 1e-9 && S.phase !== 'done') { acc -= DT; tick(inp); }
       },
       drainEvents() { const e = events; events = []; return e; },
@@ -704,6 +925,6 @@
     };
   }
 
-  RS2.Sim = { VERSION: 1, RAMP, TRICKS, MEDALS, TUNING: T, rampPoint, create };
+  RS2.Sim = { VERSION: 2, RAMP, TRICKS, MEDALS, TUNING: T, rampPoint, create };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = (typeof window !== 'undefined' ? window : globalThis).RS2.Sim;

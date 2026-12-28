@@ -15,11 +15,11 @@ An air is worth `100 × height²` (height in metres above the coping) plus its t
 | Safety Grab | 150 per second held, from 0.2 s |
 | Coping Grind | 200 per metre |
 
-Within one air only the largest spin counts, and only the largest flip. The assist may complete a rotation that is a few degrees short, and the trick then counts.
+Within one air only the largest spin counts, and only the largest flip. Flow assist may complete a rotation that is a few degrees short, and the trick then counts.
 
-On landing the sum is multiplied by 1.25 if clean or 0.6 if sketchy, then by the current multiplier. The multiplier rises after the points are awarded. A bail forfeits the pending points.
+On landing the sum is multiplied by 1.25 if clean or 0.6 if sketchy, then by the current multiplier. With Flow assist an absorbed landing (`land.absorb`) adds another 10%. The multiplier rises after the points are awarded. A bail forfeits the pending points.
 
-Grind points use the multiplier but no landing factor. A `gut` pump adds a flat 50, a `perfekt` pump 75.
+Grind points use the multiplier but no landing factor. A `gut` pump adds a flat 50, a `perfekt` pump 75, an `auto` pump nothing. Ground 180s (hop and kickturn) and timed pops score nothing by themselves.
 
 ### Repeats
 
@@ -32,7 +32,9 @@ Some airs and grinds are worth half (grab points in the third case a quarter):
 
 A bail clears this memory.
 
-With assist on, an air that combines a spin and a flip is worth 60% if the rider never tucked in it. This stacks with the repeat rule.
+With Flow assist on, an air that combines a spin and a flip is worth 60% if the rider never tucked in it. This stacks with the repeat rule.
+
+A single spin or flip that Flow assist trimmed by more than 20° (`SNAP`) at the throw banks 60% of its own points if the rider never tucked in that air. The height points stay whole.
 
 ## Multiplier, line and Flow
 
@@ -40,7 +42,7 @@ With assist on, an air that combines a spin and a flip is worth 60% if the rider
 | --- | --- | --- | --- |
 | Clean landing from at least 0.25 m | +0.5, up to ×5 | +1 | rises with height and multiplier |
 | Grind of at least 1 m | +0.5, up to ×5 | +1 | +10% |
-| Good pump | unchanged | unchanged | +1.5% or +3% |
+| Pump: `auto`, `gut`, `perfekt` | unchanged | unchanged | +1%, +1.5%, +3% |
 | Sketchy landing | rounded down, then halved; at least ×1 | 0 | −8% |
 | Bail | ×1 | 0 | keeps 35% |
 
@@ -56,7 +58,7 @@ Flow (`hype`, 0 to 1) also fades slowly. It drives music and visuals only, never
 
 When time is up, the rider rides on until the next landing or for 3 s, and that landing still scores. An air or grind in progress is never cut off.
 
-Medals exist in `ruhm` only: bronze from 8,000, silver (`silber`) from 30,000, gold from 80,000 points. Gold also needs at least one landed spin or flip in the run. Without one the medal stops at silver and `result.goldBlocked` is `true`. The results panel names the distance to the next medal, or the missing rotation for gold.
+Medals exist in `ruhm` only: bronze from 8,000, silver (`silber`) from 30,000, gold from 100,000 points. As a guide with Flow assist: no input earns none, a crouch key that is always held earns bronze, one timed pump per crossing silver. Gold also needs at least one landed spin or flip in the run. Without one the medal stops at silver and `result.goldBlocked` is `true`. The results panel names the distance to the next medal, or the missing rotation for gold.
 
 ## Line card
 
