@@ -32,7 +32,7 @@
   setTimeout(() => {
     const stage = document.getElementById('stage');
     R.resize(stage.clientWidth, stage.clientHeight, 2);
-    R.debugStage({ yaw: -.95 * s.wall, rise: .02, dist: 6.1, fov: 34, y: .82, x: .68, at: .5 });
+    R.debugStage({ yaw: -.95 * s.wall, rise: .02, dist: 5.9, fov: 34, y: .82, x: .68, at: .61 });
     setTimeout(() => { window.__cover = `staged ${s.lip.name} on wall ${s.wall}`; }, 400);
   }, 600);
   return 'staging';
