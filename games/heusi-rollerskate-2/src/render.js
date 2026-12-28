@@ -865,7 +865,8 @@
       const side = i ? 'R' : 'L';
       for (const z of AXLES) for (const x of [-WX, WX]) { local(f, x, WR, z, bA); solid(bA.x + ox, bA.y + oy); note(SD.d - reachOf(f.x, WHEEL, WHEEL_W) - SKIN, 'wheel' + side); }
       local(f, TOE.x, TOE.y, TOE.z, bA); solid(bA.x + ox, bA.y + oy); bB.copy(f.y).multiplyScalar(.9).addScaledVector(f.z, -.435); note(SD.d - reachOf(bB, TOE_R * SCALE, 0) - SKIN, 'toestop' + side);
-      const p = nearTube(f.at.x + ox, f.at.y + oy) ? B.boots[i].q : B.boots[i].p; for (let k = 0; k < p.length; k += 3) { local(f, p[k], p[k + 1], p[k + 2], bA); note(solid(bA.x + ox, bA.y + oy) - SKIN, 'skate' + side); }
+      const near = nearTube(f.at.x + ox, f.at.y + oy), p = near ? B.boots[i].q : B.boots[i].p, room = near && swing.phase && swing.phase !== 'reach' ? .012 : SKIN;   // on the way over the hand the tube could slip in between two probes
+      for (let k = 0; k < p.length; k += 3) { local(f, p[k], p[k + 1], p[k + 2], bA); note(solid(bA.x + ox, bA.y + oy) - room, 'skate' + side); }
     }
     function boneHit(b, ox, oy) {
       const e = b.mesh.matrixWorld.elements; if (solid(e[12] + ox, e[13] + oy) > 1) return;
@@ -959,6 +960,83 @@
       if (first) { fall.root.copy(rootWas).sub(push).sub(rootPos).sub(fall.off); fall.v.copy(midVel).sub(tA.copy(st.vel).multiplyScalar(num(st.pace, 1))).clampLength(0, 2.4); }
       const c = Math.min(1, fall.t / .3); fall.off.multiplyScalar(fall.k).addScaledVector(fall.root, 1 - smooth(c)).addScaledVector(fall.v, .3 * c * (1 - c) * (1 - c)).addScaledVector(n, .3 * smooth(fall.t / (.4 * DOWN)) * (1 - smooth(fall.t / DOWN * 1.7 - .7)));   // thrown clear of the ramp, down again after DOWN; the turn goes on along the ramp
     }
+    // The way over the hand is one swing, all of it in the plane across the coping. `el`: how far the body has gone from standing on the wall (0) to upside
+    // down (90°), `al`: its turn around itself (0 chest to the deck, 180° chest to the ramp), `ph` and `len`: angle and length of the arm from the
+    // planted wrist to its shoulder, `dz`: that shoulder along the coping. Each one runs from the place and speed it has to the next goal, so nothing stops in between.
+    const DEG = Math.PI / 180, WRIST = [.125, .04 * SCALE], REACH_T = .13, RELEASE_T = .22, HOLD_T = .08, UPSIDE = 78 * DEG, ACC = 4000 * DEG;
+    const swing = { phase: '', lip: false, trick: '', g: 1, arm: 1, sg: 1, t: 0, T: .31, o: 0, oT: RELEASE_T, hold: 0, reach: 0, pin: 0, pin2: 0, drop: 0, v: 5, W: V(), W2: V(), off: V(), offV: V(), goal: V(), now: V(), res: new THREE.Quaternion(), feet: [V(), V()], fq: [new THREE.Quaternion(), new THREE.Quaternion()], sh: [V(), V()], shV: [V(), V()],
+      el: {}, al: {}, ph: {}, len: {}, dz: {} };
+    const RUN = ['el', 'al', 'ph', 'len', 'dz'];
+    const set = (k, v, rate) => { const a = swing[k]; a.v = v; a.w = rate || 0; a.T = 0; a.q = []; };
+    const go = (k, ...legs) => { const a = swing[k]; a.q = legs; a.T = 0; next(a); };
+    const next = a => { const leg = a.q.shift(); if (!leg) { a.T = 0; return; } a.a = a.v; a.b = a.w; a.to = leg[0]; a.T = leg[1]; a.e = leg[2] || 0; a.t = 0; };
+    function run(a, dt) {
+      while (a.T > 0 && dt > 0) {
+        const d = Math.min(dt, a.T - a.t); a.t += d; dt -= d; const T = a.T, u = Math.min(1, a.t / T), n = 1 - u;
+        a.v = a.a * n * n * (1 + 2 * u) + a.b * T * u * n * n + a.to * u * u * (3 - 2 * u) - a.e * T * u * u * n;
+        a.w = 6 * u * n * (a.to - a.a) / T + a.b * n * (1 - 3 * u) + a.e * u * (3 * u - 2);
+        if (a.t >= T - 1e-9) next(a);
+      }
+    }
+    // Seconds a turn to `to` takes at least when it may not speed up faster than ACC.
+    const least = (k, to) => { const a = swing[k], D = Math.abs(to - a.v), w = a.w * Math.sign(to - a.v); return Math.max(w > 0 ? 2 * (-w + Math.sqrt(w * w + 1.5 * ACC * D)) / ACC : (-4 * w + Math.sqrt(16 * w * w + 24 * ACC * D)) / (2 * ACC), 0); };
+    function letGo(st, T) {   // hand off: the middle of the body goes on from its place and speed into the roll the sim is on
+      Object.assign(swing, { phase: 'out', o: 0, oT: T }); swing.off.copy(centre).sub(swing.goal); swing.offV.copy(drift).sub(tA.set(num(st.vel.x, 0), num(st.vel.y, 0), 0).multiplyScalar(st.mode === 'ground' ? num(st.pace, 1) : 0));
+      const t = T + .02; go('el', [0, t]); go('al', [Math.PI, t]);
+    }
+    function stepSwing(st, dt, snap) {
+      const w = swing, L = st.lip || {}, plant = st.mode === 'lip' && L.kind === 'plant', side = num(st.pos.x, 7) < 0 ? -1 : 1, held = w.lip; w.lip = plant;
+      if (snap || w.phase && st.mode !== 'ground' && !plant) { w.phase = ''; w.pin = w.pin2 = w.reach = 0; if (snap) for (const k of RUN) set(k, 0); return; }
+      const settleIn = (u, T) => clamp(u / T, 0, 1);
+      if (!plant && !w.phase || w.phase === 'reach' && !plant) {   // on the way up: the shoulder drops, the arm goes out to the tube, the body starts to lean back
+        const s = num(st.s, 0), u = num(st.u, 0), v = Math.abs(u), left = S_LIP - Math.abs(s), top = v * v - 2 * GRAV * left, rising = st.mode === 'ground' && s * u > 0 && top > 0;
+        const tc = rising ? Math.max(0, left / ((v + Math.sqrt(top)) / 2) / num(st.pace, 1)) : 9;
+        if (rising) w.v = Math.sqrt(top);
+        if (rising && L.pending === 'plant' && tc < REACH_T) {
+          if (!w.phase) { w.phase = 'reach'; w.reach = 0; w.g = side; w.arm = side > 0 ? 1 : 0; w.t = 0; set('el', 0); set('al', st.fakie ? Math.PI : 0); w.al0 = w.al.v; w.sg = -side; }
+          w.T = swingTime(w.v); w.reach = Math.max(w.reach, settleIn(REACH_T - tc, REACH_T)); w.W.set(side * COPE - side * WRIST[0], TUBE_Y + TUBE_R + WRIST[1], num(st.pos.z, 0));
+          const fast = .8 * UPSIDE / w.T, turn = (w.al0 ? -1 : 1) * .5 * fast, T = Math.max(tc + dt, dt, .001);
+          for (const [k, want] of [['el', fast], ['al', turn]]) { const a = w[k], acc = clamp((want - a.w) / T, -ACC, ACC); a.v += a.w * dt + acc * dt * dt / 2; a.w += acc * dt; }
+        } else if (w.phase) {
+          if (w.reach > 0 && !w.back) { w.back = true; go('el', [0, .16]); go('al', [w.al0, .16]); }
+          w.reach = Math.max(0, w.reach - dt / .16); run(w.el, dt); run(w.al, dt); if (!w.reach) w.phase = '';
+        }
+        if (w.phase) { if (L.pending === 'plant') w.back = false; w.pin = smooth(w.reach) * .92; return; }
+      }
+      if (plant && !held) {   // wheels at the lip: from here the shoulder swings around the wrist
+        const t = Math.min(num(L.t, 0), dt || 1), h = L.hand || {}; if (w.phase !== 'reach') { set('el', 0); set('al', L.fakie ? Math.PI : 0); w.al0 = w.al.v; w.pin = 0; }
+        Object.assign(w, { phase: 'in', g: side, arm: side > 0 ? 1 : 0, sg: -side, t: 0, trick: '', drop: 0, pin2: 0, reach: 0, back: false }); w.T = swingTime(w.v);
+        w.W.set(side * (COPE - WRIST[0]), TUBE_Y + TUBE_R + WRIST[1], num(h.z, num(st.pos.z, 0)));
+        w.res.copy(qWas).multiply(paramQ(w.el.v, w.al.v, qTurn).invert());
+        const p = tA.copy(w.sh[w.arm]).addScaledVector(w.shV[w.arm], Math.max(0, dt - t)).sub(w.W), q = w.shV[w.arm], x = -side * p.x, d = Math.hypot(x, p.y), qx = -side * q.x;
+        w.el.v += w.el.w * Math.max(0, dt - t); w.al.v += w.al.w * Math.max(0, dt - t);
+        set('ph', Math.atan2(p.y, x), clamp((x * q.y - p.y * qx) / d / d, -9, 9)); set('len', d, clamp((x * qx + p.y * q.y) / d, -9, 4)); set('dz', p.z, q.z);
+        dt = t;
+      } else if (!plant && held && w.phase === 'in') {   // rolling off: the hand stays down for a moment
+        w.phase = 'off'; w.hold = 0; w.o = 0; const T = Math.max(HOLD_T + RELEASE_T, least('el', 0), least('al', Math.PI)); w.oT = T - HOLD_T; go('el', [0, T]); go('al', [Math.PI, T]); go('ph', [w.ph.v - 45 * DEG, T]); go('len', [.66, T]); go('dz', [0, T]);
+      }
+      if (w.phase === 'in') {
+        if (L.trick !== w.trick) {
+          const was = w.trick, rest = Math.max(.08, w.T - w.t); w.trick = L.trick;
+          if (w.trick === 'invert') {
+            const a = UPSIDE + 4 * DEG, T = w.T = Math.max(rest, least('el', a)); go('el', [a, T], [UPSIDE, .1]); go('ph', [82 * DEG, T], [78.6 * DEG, .1]); go('al', [Math.PI / 2, Math.max(T, least('al', Math.PI / 2))]); go('len', [.66, .06], [.683, Math.max(.05, T - .06)]); go('dz', [0, T]);
+          } else if (w.trick === 'handplant') {
+            const T = Math.max(.30 - w.t, least('el', 65 * DEG)), end = Math.max(.1, .66 - w.t); go('el', [65 * DEG, T], [8 * DEG, .36]); go('ph', [66 * DEG, T], [24 * DEG, .36]); if (!was) go('len', [.66, .06], [.683, .2]); go('dz', [0, T]);
+            if (w.al0) go('al', [Math.PI * .68, end * .55], [Math.PI, end * .55]); else go('al', [Math.PI, end]);
+          } else { w.drop = 1e-6; go('el', [84 * DEG, .2], [72 * DEG, .2]); go('ph', [84 * DEG, .2], [76 * DEG, .2]); go('al', [165 * DEG, Math.max(.24, least('al', 165 * DEG))]); go('len', [.68, .13], [.50, .12], [.70, .13]); w.W2.copy(w.W); w.W2.z += .44; }
+        }
+        w.t += dt; if (w.drop) { w.drop += dt; w.pin2 = smooth(w.drop / .12); }
+        for (const k of RUN) run(w[k], dt); w.pin = Math.max(w.pin, clamp(w.t / .045, 0, 1));
+        if (w.trick === 'handplant' && w.t >= .52 || w.drop >= .385) letGo(st, .28);
+      } else if (w.phase === 'off') { w.hold += dt; for (const k of RUN) run(w[k], dt); if (w.hold >= HOLD_T) { const T = w.oT; Object.assign(w, { phase: 'out', o: 0 }); w.off.copy(centre).sub(w.goal); w.offV.copy(drift).sub(tA.set(num(st.vel.x, 0), num(st.vel.y, 0), 0).multiplyScalar(num(st.pace, 1))); w.oT = T; } }
+      else if (w.phase === 'out') { w.o += dt; run(w.el, dt); run(w.al, dt); w.pin = Math.max(0, w.pin - dt / .09); w.pin2 = Math.max(0, w.pin2 - dt / .09); if (w.o >= w.oT) w.phase = ''; }
+    }
+    const swingTime = v => v < 5 ? lerp(.36, .31, clamp((v - 3) / 2, 0, 1)) : lerp(.31, .27, clamp((v - 5) / 2, 0, 1));
+    // The body that has swung by `el` and turned by `al`, on the surface below the sim.
+    function paramQ(el, al, out) {
+      const g = swing.g, up = tA.set(-g * Math.cos(el), -Math.sin(el), 0), belly = tB.set(-g * Math.sin(el), Math.cos(el), 0), roll = tC.crossVectors(up, belly).multiplyScalar(swing.sg * Math.cos(al - Math.PI / 2)).addScaledVector(belly, Math.cos(al)).normalize();
+      return out.setFromRotationMatrix(basis.makeBasis(belly.crossVectors(up, roll), up, roll));
+    }
     function stageCoping(st, w) {
       const L = st.lip || {}, on = st.mode === 'grind' || st.mode === 'lip'; cop.on = on; if (!on) { trickWas = ''; return; }
       const g = num(st.pos.x, 1) < 0 ? -1 : 1, d = num(L.dir, 0) || (num(st.vz, num(st.vel.z, 1)) < 0 ? -1 : 1), t = num(L.t, 1), p = clamp(num(L.progress, 1), 0, 1), back = !!L.fakie, trick = L.trick || 'fifty';
@@ -1006,30 +1084,29 @@
         case 'toestall':   // tiptoe on both stops: tall, narrow, arms like a tightrope walker
           face.copy(back ? out : I).addScaledVector(CAMZ, .7); lead = null; body(1.40, -.02, .12, 0, 0, .10, .1); arms(.74, 1.98, .02, -.74, 1.98, .02);
           cop.feet = [{ at: 'toe', z: .17, dir: back ? out : I, pitch: 1.0, roll: 0 }, { at: 'toe', z: -.17, dir: back ? out : I, pitch: 1.0, roll: 0 }]; break;
-        case 'handplant': case 'invert': case 'deathdrop': {
-          const inv = trick === 'invert', drop = trick === 'deathdrop', swing = Math.sin(Math.PI * p);
-          const tilt = drop ? lerp(1.42, .9, smooth((p - .75) / .25)) : inv ? .5 + .86 * smooth(t / .5) : .18 + .55 * swing;   // 0 = lying out over the ramp, pi/2 = upside down
-          up.copy(I).multiplyScalar(Math.cos(tilt)).y = -Math.sin(tilt);
-          face.set(0, 1, 0).multiplyScalar(Math.cos(tilt)).addScaledVector(I, Math.sin(tilt));   // belly side while going up the wall
-          const roll = V().crossVectors(up, face), sg = roll.z < 0 ? -1 : 1, a = drop ? Math.PI : inv ? Math.PI / 2 * smooth(t / .45) : Math.PI * smooth(p);
-          face.multiplyScalar(Math.cos(a)).addScaledVector(roll, Math.sin(a) * sg); lead = null;
-          if (drop) {   // turned to the viewer, so both arms and the tuck read
-            face.addScaledVector(CAMZ, 1.6);
-            const kn = smooth(p / .35) * smooth((1 - p) / .3); cop.plant[0] = cop.plant[1] = true; cop.len = .74;
-            body(lerp(1.16, .82, kn), 0, lerp(-.05, .28, kn), 0, 0, -.75, 0); cop.feet = [free(.12, lerp(.36, .66, kn), lerp(-.04, .22, kn), .5), free(-.12, lerp(.36, .58, kn), lerp(-.04, .14, kn), .5)];
-            break;
+        case 'handplant': case 'invert': case 'deathdrop': {   // knees in on the way up, long again as the body arrives; the free hand finds the skate last
+          const inv = trick === 'invert', drop = swing.drop, u = swing.t / swing.T, tucked = smooth(u / .5), tall = smooth((u - .4) / .55), mir = swing.arm === 0, z = mir ? -.17 : .17;
+          const mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), foot = (a, b, c) => free(...mix(mix(a, b, tucked), c, tall));
+          cop.plant[swing.arm] = swing.phase === 'in'; cop.mir = mir; lead = null;
+          if (drop) {   // both hands down, down into the arms and off
+            const kn = smooth(drop / .22) * (1 - smooth((drop - .26) / .14)); cop.plant[1 - swing.arm] = swing.phase === 'in';
+            body(lerp(1.10, .80, kn), 0, lerp(-.02, .26, kn), 0, 0, -.6, 0); cop.feet = [free(.12, lerp(.30, .66, kn), lerp(-.04, .22, kn), .5), free(-.12, lerp(.24, .58, kn), lerp(-.04, .14, kn), .5)]; arms(.6, 1.6, .2, -.3, 1.9, 0);
+          } else if (inv) {
+            body(lerp(.62, 1.0, tall), lerp(-.10, 0, tall), lerp(.72, .06, smooth(u / .85)), .10 * tall, 0, lerp(-.75, -.45, tall), 0);
+            cop.feet = [foot([.145, 0, z, 0, 0], [.22, .56, .16, .30, -.05], [.36, 1.00, .14, .35, -.20]), foot([-.145, 0, -z, 0, 0], [-.17, .44, .02, .45, 0], [-.20, .30, 0, .55, 0])];
+            const reach = smooth((u - .72) / .4); w.hold0 = reach; w.kn = 1.3 * tucked; arms(lerp(.72, .5, reach), lerp(1.25, 1.0, reach), lerp(.34, .1, reach), -.3, 1.9, 0);
+          } else {
+            const top = smooth(u / .8), legs = [.78, .42]; body(lerp(.62, legs[0], top), -.05, lerp(.72, legs[1], top), .12 * top, 0, -.45, 0);
+            cop.feet = [free(...mix([.145, 0, z, 0, 0], [.14, .62, .10, .3, 0], top)), free(...mix([-.145, 0, -z, 0, 0], [-.14, .62, .04, .3, 0], top))]; w.kn = w.kn1 = .5 * top; arms(.80, 1.60, .12, -.3, 1.9, 0);
           }
-          // the hand on the deck side carries the body, the other one is free over the ramp
-          const left = V().crossVectors(up, V().copy(roll).multiplyScalar(sg)).dot(I) > 0; cop.plant[left ? 1 : 0] = true; cop.mir = !left;
-          if (inv) { body(1.0, 0, .06, .10, 0, -.45, 0); cop.feet = [free(.36, 1.00, .14, .35, -.20), free(-.20, .30, 0, .55)]; w.hold0 = 1; w.kn = 1.3; arms(.5, 1.0, .1, -.3, 1.9, 0); }
-          else { body(.78, -.05, .42, .12, 0, -.45, 0); cop.feet = [free(.14, .80, 0, .3), free(-.14, .80, 0, .3)]; w.kn = w.kn1 = .5; arms(.80, 1.72, .12, -.3, 1.9, 0); }
+          paramQ(swing.el.v, swing.al.v, qI1); up.copy(Y_).applyQuaternion(qI1); face.copy(Z_).applyQuaternion(qI1);
           break; }
         default:           // 50-50: low, both skates in line, arms level
           face.copy(F).addScaledVector(I, .55); lead = I; up.addScaledVector(I, .06); body(.80, -.12, .50, 0, 0, -.35, -.15); arms(.68, 1.44, .16, -.68, 1.44, .10);
           cop.feet = [truck(.31, F), truck(-.31, F)];
       }
       up.normalize(); face.addScaledVector(up, -face.dot(up)).normalize();
-      const lx = V().crossVectors(up, face); if (lead) cop.mir = lx.dot(lead) < 0; else if (!cop.plant[0] || cop.plant[1]) if (!cop.plant[1] || cop.plant[0]) cop.mir = false;
+      const lx = V().crossVectors(up, face); if (lead) cop.mir = lx.dot(lead) < 0; else if (st.lip && st.lip.kind === 'plant'); else if (!cop.plant[0] || cop.plant[1]) if (!cop.plant[1] || cop.plant[0]) cop.mir = false;
       if (back && !cop.plant[0] && !cop.plant[1]) { w.headY = (lx.dot(T) * (cop.mir ? -1 : 1) > 0 ? 1 : -1) * 1.15; w.twist = w.headY * .3; }   // rolling backwards: eyes over the shoulder toward travel
       if (cop.mir) {
         const sw = (a, b, k) => { const v = w[a]; w[a] = k * w[b]; w[b] = k * v; };
@@ -1317,14 +1394,19 @@
         }
       }
       if (snap || cop.on || ready || fall.kind === 'tumble') lead.x = lead.v = 0; else if (air || lead.x) makeRoom(st, dt);   // a tumble and the coping take over from the drawn place
-      stageCoping(st, w);
+      stepSwing(st, dt, snap); stageCoping(st, w);
+      const swinging = swing.phase === 'in' || swing.phase === 'off' || swing.phase === 'out', leaning = swing.phase === 'reach';
+      if (leaning) {   // low and folded over the coping, one arm ahead, the other one out for balance
+        const back = swing.al0 > 1, a = swing.arm ? 'r' : 'l', b = swing.arm ? 'l' : 'r', sb = swing.arm ? 1 : -1; blend(smooth(swing.reach / .8), { hip: .62, hipZ: -.10, pitch: back ? .35 : .95, headP: back ? .2 : -.75, twist: -sb * (back ? .5 : .15), [b + 'x']: sb * .72, [b + 'y']: 1.25, [b + 'z']: back ? .3 : -.1 });
+      } else if (swinging && !cop.on) blend(1 - smooth(swing.o / swing.oT * 1.4 - .4), { hip: .84, hipZ: -.10, pitch: .55, ay: .12, az: .05 });
       // Every change of stance (on, off, or variant) carries the drawn pose over and lets it die out: 0.18 s onto the coping, 0.24 s off it, longer for the way over the hand. The speed carries over as well, so nothing stops dead or whips around.
       const key = cop.on ? cop.trick : 'free';
       if (cop.on) { basis.makeBasis(tC.crossVectors(cop.up, cop.face), cop.up, cop.face); qBase.setFromRotationMatrix(basis); }
-      const planted0 = planted, was = mixer.key, swap = !snap && key !== was && (cop.on || mixer.cop); mixer.key = key; mixer.cop = cop.on;
-      if (snap) mixer.k = 0; else if (swap) { mixer.T = cop.on ? (cop.plant[0] || cop.plant[1] ? .30 : .18) : planted ? .38 : .24; mixer.k = Math.max(0, 1 - dt / mixer.T); mixer.fresh = true; mixer.q.copy(qWas).multiply(qI1.copy(qBase).invert()); } else mixer.k = Math.max(0, mixer.k - dt / mixer.T); planted = cop.on && (cop.plant[0] || cop.plant[1]);
+      const planted0 = planted, was = mixer.key, swap = !snap && key !== was && (cop.on || mixer.cop); mixer.key = key; mixer.cop = cop.on; if (swap && swinging) mixer.fresh = true;
+      if (snap) mixer.k = 0; else if (swap) { mixer.T = swinging ? .14 : cop.on ? .18 : planted ? .38 : .24; mixer.k = Math.max(0, 1 - dt / mixer.T); mixer.fresh = true; mixer.q.copy(qWas).multiply(qI1.copy(qBase).invert()); } else mixer.k = Math.max(0, mixer.k - dt / mixer.T); planted = cop.on && (cop.plant[0] || cop.plant[1]);
       const over = fall.kind === 'tumble' && fall.flip, rush = bail && !over ? 14 * bailT * (1 - smooth((bailT - .45) / .2)) : 0;   // off the coping gravity has the body: it may close in faster and faster (m/s)
       if (snap) chase.on = false; else if (cop.on || bail || mixer.k || fall.kind === 'tumble') chase.on = true;
+      if (swinging) chase.on = false;
       if (over) chase.pivot = MIDDLE; else if (swap && bail && planted0) chase.pivot = MIDDLE; else if (!chase.on || swap) chase.pivot = 0;
       chase.at.copy(rootWas).sub(pushWas).sub(baseWas).addScaledVector(tA.copy(Y_).applyQuaternion(qWas), chase.pivot);
       ride(rootPos.x, rootPos.y); tB.set(SD.x, SD.y, 0); if (chase.on && chase.pivot && !cop.on) chase.at.applyQuaternion(qI1.setFromUnitVectors(chase.n, tB)); chase.n.copy(tB);   // a body high above the curve swings along with it
@@ -1333,11 +1415,17 @@
       // Around the tube in a small bow: onto the coping the feet come up first, then across; off it first in over the pipe, then down.
       const early = smooth((mixer.k - .45) / .55) - carry, bow = side * (bail ? 1.3 : .4) * mixer.k * (1 - mixer.k);
       const bring = (p, from, foot) => { p.addScaledVector(from, carry).addScaledVector(mixer.v, mixer.glide); p.x -= bow; if (cop.on) { if (foot && from.y < 0) p.y += from.y * early; } else if (from.x * side > 0) p.x += from.x * early; return p; }; qBody.identity().slerp(mixer.q, carry).multiply(qBase); if (!carry) qBody.copy(qBase); if (Math.abs(num(pose.turn, 0)) > .002) qBody.multiply(qI1.setFromAxisAngle(Y_, pose.turn));
+      if (leaning) { qBody.premultiply(qI1.setFromAxisAngle(Z_, swing.g * swing.el.v)).multiply(qI1.setFromAxisAngle(Y_, swing.sg * (swing.al0 ? -1 : 1) * Math.abs(swing.al.v - swing.al0))); }
+      else if (swinging) {
+        const k = 1 - smooth(swing.t / .16), end = swing.phase === 'out' ? smooth((swing.o / swing.oT - .55) / .45) : 0; paramQ(swing.el.v, swing.al.v, qBody);
+        if (swing.phase === 'in' && k > 0) qBody.premultiply(qI1.identity().slerp(swing.res, k));
+        ride(rootPos.x, rootPos.y); qBody.premultiply(qI1.setFromUnitVectors(tA.set(-swing.g, 0, 0), tB.set(SD.x, SD.y, 0))); swing.now.copy(rootPos).addScaledVector(tB, MIDDLE); if (end) qBody.slerp(qBase, end);
+      }
       rider.quaternion.copy(qBody); qInv.copy(qBody).invert();
       // Limbs follow on critically damped springs: they start soft, arrive soft and never overshoot. In the air and on the coping they take their time, the legs on the ramp answer at once.
       soft = air || cop.on ? 1 : Math.max(0, soft - dt / .25);
       for (const k of PK) {
-        poseWas[k] = num(pose[k], w[k]); const rate = show.stage && !air && !cop.on ? 13 : rise.on && !bail ? 17 : k === 'hip' ? (air ? 26 : cop.on ? 24 : 60) : lerp(k[0] === 'l' || k[0] === 'r' ? 28 : 32, 18, soft), q = 2 * rate;
+        poseWas[k] = num(pose[k], w[k]); const rate = swinging && !cop.on ? 26 : swinging || leaning ? (k[0] === 'l' || k[0] === 'r' ? 30 : 42) : show.stage && !air && !cop.on ? 13 : rise.on && !bail ? 17 : k === 'hip' ? (air ? 26 : cop.on ? 24 : 60) : lerp(k[0] === 'l' || k[0] === 'r' ? 28 : 32, 18, soft), q = 2 * rate;
         if (snap || pose[k] === undefined) { pose[k] = w[k]; poseV[k] = 0; continue; }
         const off = pose[k] - w[k], j = poseV[k] + q * off, e = Math.exp(-q * dt); pose[k] = w[k] + (off + j * dt) * e; poseV[k] = (poseV[k] - q * j * dt) * e;
       }
@@ -1357,7 +1445,7 @@
       sway = spring('sway', clamp(-whirl * .045, -.4, .4), 90, 9);   // hair and hem trail a turn and swing on when it stops
       const spread = (air && tuck < .5) || bail || grind;
       const state = [w.hold0 ? 'grab' : spread || st.grab ? 'open' : 'curl', w.hold ? 'grab' : spread ? 'open' : 'curl'];
-      for (let i = 0; i < 2; i++) if (cop.on && cop.plant[i]) state[i] = 'curl';
+      for (let i = 0; i < 2; i++) if (cop.on && cop.plant[i]) state[i] = 'curl'; if (leaning) state[swing.arm] = 'open';
       if (!ready && !air && !bail && !grind && leg < .3) state[0] = state[1] = 'fist';
       if (joy > 0 || ready && !B.female) state[1] = 'fist';
       if (show.stage && !air && !grind) for (let i = 0; i < 2; i++) state[i] = show.hands[i]; else if (settled > .5) state[0] = state[1] = 'curl';
@@ -1366,24 +1454,21 @@
       faceMat.uniforms.uMap.value = B.faces[(press.print.uEdge.value < .74 ? 'far ' : '') + (show.stage && show.face && !fall.k ? show.face : bail || rise.on && rise.v < 1.5 ? 'pain' : rise.on ? 'focus' : st.mode === 'lip' ? (cop.trick === 'toestall' ? 'cool' : 'focus') : fall.k ? 'pain' : air ? (st.legTrick === 'zen' ? 'cool' : st.grab || tuck < .5 ? 'grin' : 'focus') : grind ? 'grin' : !ready && leg < .45 ? 'focus' : 'cool')];
       const r = lv.z * pace * dt / WHEEL; wheel = (wheel + (cop.on ? 0 : air ? speed * dt * 5 : r)) % 6.2832;
 
-      const now = onDeck ? 'deck' : cop.on ? 'coping' : (st.mode === 'ground' || bail && rise.v > 0) && deck.off.lengthSq() < .01 ? 'ramp' : null;
+      const now = onDeck ? 'deck' : cop.on ? 'coping' : (st.mode === 'ground' && !(swinging && swing.oT - swing.o > .07) || bail && rise.v > 0) && deck.off.lengthSq() < .01 ? 'ramp' : null;
       if (snap) grip01 = now ? 1 : 0; else if (swap && !now) grip01 = 0; else if (now && now !== kind) grip01 = cop.on || swap ? 1 : 0; else grip01 = clamp(grip01 + (now ? dt / .05 : -dt / .05), 0, 1);
       if (now) kind = now;
       hop.multiplyScalar(snap ? 0 : Math.exp(-dt / .035)); if (arc) { ride(rootPos.x, rootPos.y); hop.set(SD.x, SD.y, 0).multiplyScalar(arc * (pv180.kind === 'kickturn' ? .07 : .12)); }
 
       function solve() {
         rider.position.copy(rootPos).add(deck.off).add(hop).add(fall.off); rider.position.x -= side * lead.x;
-        if (cop.on) {
-          rider.position.set(cop.g * COPE, H, rootPos.z); const n = (cop.plant[0] ? 1 : 0) + (cop.plant[1] ? 1 : 0);
-          if (n) {   // hang the body on the planted arm: the shoulder stands over the hand, everything else follows
-            eul.set(P.pitch, P.twist, P.roll); qT.setFromEuler(eul); tB.set(0, 0, 0);
-            for (let i = 0; i < 2; i++) if (cop.plant[i]) tB.add(tA.set((i ? -1 : 1) * (B.female ? .163 : .197), SH - .04, 0).applyQuaternion(qT).multiplyScalar(1 / n));
-            tB.x += -lean * .05; tB.y += hipY + .04; tB.z += P.hipZ; tB.multiplyScalar(SCALE).applyQuaternion(qBase);
-            rider.position.copy(cop.hand).addScaledVector(cop.wall, .10 + .16).sub(tB); rider.position.y += .06 + cop.len * (A1 + A2) * SCALE;
-            rider.position.x -= side * clamp((rider.position.y - rootPos.y - chase.at.y) * .35, 0, .25);   // still pressing up: head and shoulders pass the tube with room
-          }
+        if (cop.on) rider.position.set(cop.g * COPE, H, rootPos.z);
+        if (swing.phase === 'in' || swing.phase === 'off') {   // the shoulder stands on its circle around the wrist, everything else follows
+          eul.set(P.pitch, P.twist, P.roll); qT.setFromEuler(eul); tB.set((swing.arm ? -1 : 1) * (B.female ? .163 : .197), SH - .04, 0).applyQuaternion(qT); tB.x += -lean * .05; tB.y += hipY + .04; tB.z += P.hipZ; tB.multiplyScalar(SCALE).applyQuaternion(qBody);
+          const a = swing.ph.v, d = swing.len.v; rider.position.copy(swing.W).sub(tB); rider.position.x -= swing.g * Math.cos(a) * d; rider.position.y += Math.sin(a) * d; rider.position.z += swing.dz.v;
+        } else if (swinging) {
+          const u = Math.min(1, swing.o / swing.oT), n = 1 - u; rider.position.copy(swing.now).addScaledVector(swing.off, n * n * (1 + 2 * u)).addScaledVector(swing.offV, swing.oT * u * n * n).addScaledVector(tA.copy(Y_).applyQuaternion(qBody), -MIDDLE);
         }
-        if (carry) {
+        if (carry && !swinging) {
           rider.position.addScaledVector(tA.copy(Y_).applyQuaternion(qBase), chase.pivot);
           if (mixer.fresh) { mixer.root.copy(chase.at).add(rootPos).sub(rider.position); mixer.T = bail ? DOWN : clamp(1.7 * mixer.root.length() / PULL, mixer.T, .6); }
           bring(rider.position, mixer.root).addScaledVector(tA.copy(Y_).applyQuaternion(qBody), -chase.pivot);
@@ -1403,8 +1488,11 @@
             tA.multiplyScalar(SCALE).applyQuaternion(qBody).add(rider.position); qF.premultiply(qBody);
             if (grip01 > 0) { f.at.lerp(tA, 1 - grip01); f.q.slerp(qF, 1 - grip01); } else { f.at.copy(tA); f.q.copy(qF); }
           }
-          if (mixer.fresh) { mixer.foot[i].subVectors(footWas[i], f.at); mixer.fq[i].copy(footQ[i]).multiply(qI1.copy(f.q).invert()); }
-          if (carry) { bring(f.at, mixer.foot[i], true); f.q.premultiply(qI1.identity().slerp(mixer.fq[i], carry)); }
+          if (swinging) {   // the skates keep their place on the body and go on from there
+            if (mixer.fresh) { mixer.foot[i].copy(f.at).sub(rider.position).applyQuaternion(qInv).multiplyScalar(-1).add(swing.feet[i]); mixer.fq[i].copy(qInv).multiply(f.q).invert().premultiply(swing.fq[i]); }
+            if (carry) { f.at.add(tA.copy(mixer.foot[i]).applyQuaternion(qBody).multiplyScalar(carry)); qI1.copy(qInv).multiply(f.q); f.q.identity().slerp(mixer.fq[i], carry).multiply(qI1).premultiply(qBody); }
+          } else if (mixer.fresh) { mixer.foot[i].subVectors(footWas[i], f.at); mixer.fq[i].copy(footQ[i]).multiply(qI1.copy(f.q).invert()); }
+          if (carry && !swinging) { bring(f.at, mixer.foot[i], true); f.q.premultiply(qI1.identity().slerp(mixer.fq[i], carry)); }
           axes(f); f.raise.set(0, 0, 0);
           for (let k = 0; k < 12; k++) { hit.d = 0; footHit(f, i, 0, 0); if (hit.d > -1e-4) break; tA.set(-hit.x * hit.d, -hit.y * hit.d, 0); f.at.add(tA); f.raise.add(tA); }
           toBody(local(f, 0, ANK, 0, ankles[i]));
@@ -1433,15 +1521,13 @@
             a.quaternion.copy(sk.quaternion).multiply(qT.setFromAxisAngle(X_, wheel));
           }
           const sh = shoulders[i].set(s * (B.female ? .163 : .197), SH - .04, 0).applyQuaternion(tq).add(B.torso.position);
-          const pin = cop.on && cop.plant[i], goal = hands[i]; i ? goal.set(P.rx, P.ry, P.rz) : goal.set(P.lx, P.ly, P.lz);
-          if (pin) {   // palm on top of the tube, fingers over the far side
-            const both = cop.plant[0] && cop.plant[1] ? (shoulders[i].dot(tB.copy(CAMZ).applyQuaternion(qInv)) > 0 ? .34 : -.34) : 0;
-            toBody(goal.copy(cop.hand).addScaledVector(cop.wall, .125).addScaledVector(CAMZ, both * SCALE)); goal.addScaledVector(tB.copy(Y_).applyQuaternion(qInv), .04);
-          } else if (!ready && !bail && !cop.on) goal.y += (hipY - P.hip) * .6;
+          const pinned = i === swing.arm ? swing.pin : swing.pin2, pin = pinned > 0, goal = hands[i]; i ? goal.set(P.rx, P.ry, P.rz) : goal.set(P.lx, P.ly, P.lz);
+          if (!pin && !ready && !bail && !cop.on) goal.y += (hipY - P.hip) * .6;
+          if (pin) goal.lerp(toBody(tG.copy(i === swing.arm ? swing.W : swing.W2)), pinned);   // the wrist over the palm on top of the tube
           const hold = pin ? 0 : i ? P.hold : P.hold0, arm = B.arms[i], brace = bail && i ? Math.min(1, bailT * 6) * (1 - fall.k) * (1 - settled) : 0;
           for (let n = 0; n < 5; n++) {   // a hand that would reach into the ramp slides along it instead; the bracing hand is laid onto it
-            const ha = tA.copy(goal); pole.set(s * .7, -.5, -.8); grip.set(s * P.gx, P.gy, P.gz); if (pin) { grip.copy(cop.wall).applyQuaternion(qInv); pole.copy(cop.wall).multiplyScalar(-.6).addScaledVector(CAMZ, .5).applyQuaternion(qInv); }
-            ik(sh, ha, A1, A2, pole, tC);
+            const ha = tA.copy(goal); pole.set(s * .7, -.5, -.8); grip.set(s * P.gx, P.gy, P.gz); if (pin) { grip.lerp(tG.set(-swing.g, 0, 0).applyQuaternion(qInv), pinned); pole.set(swing.g, 0, 0).multiplyScalar(.6).addScaledVector(CAMZ, .5).applyQuaternion(qInv); }
+            ik(sh, ha, A1, A2 + .006 * pinned, pole, tC);   // the hand sits a touch past the wrist
             if (hold > .02) {   // wrap the hand around the outside of the boot: fingertips meet the grip point, wrist stays straight
               const free = tG.copy(ha), at = tH.set(s * .088, .134, .015).applyQuaternion(sk.quaternion).add(sk.position), reach = .134 * B.grab[i].scale.x / 1.28;
               for (let k = 0; k < 4; k++) { ha.sub(tC).normalize().multiplyScalar(-reach).add(at); ha.lerp(free, 1 - hold); ik(sh, ha, A1, A2, pole, tC); }
@@ -1450,7 +1536,7 @@
             setBone(B.up[i], sh, tC, Z_); setBone(B.fore[i], tC, ha, grip);
             const flex = clamp(P.flex * (1 - hold), -.5, .6), palm = B[state[i]][i]; for (const k of HANDS) B[k][i].rotation.set(flex, 0, 0);
             if (pin) {   // palm down, fingers over the far side of the tube, whatever the forearm does
-              bE.copy(cop.wall).applyQuaternion(qInv); bD.copy(Y_).applyQuaternion(qInv); mB.makeBasis(bC.crossVectors(bE, bD.negate()), bE, bD); palm.quaternion.copy(B.fore[i].quaternion).invert().multiply(qF.setFromRotationMatrix(mB));
+              bE.set(-swing.g, 0, 0).applyQuaternion(qInv); bD.copy(Y_).applyQuaternion(qInv); mB.makeBasis(bC.crossVectors(bE, bD.negate()), bE, bD); palm.quaternion.slerp(qI1.copy(B.fore[i].quaternion).invert().multiply(qF.setFromRotationMatrix(mB)), pinned);
             }
             place(B.fore[i], rider); place(palm, B.fore[i]);
             hit.d = brace ? 1 : 0; boneHit(arm[0], 0, 0); boneHit(arm[1 + HANDS.indexOf(state[i])], 0, 0);
@@ -1466,7 +1552,7 @@
       const landed = fall.kind === 'tumble' ? smooth((fall.t / DOWN - .5) / .5) : 1, slide = bail ? Math.min(1, bailT * 4) * (over ? 1 - fall.k : landed) : rise.on ? down[1] : 0;
       const reach = () => { hit.d = .55; for (const b of B.core) boneHit(b, 0, 0); for (const b of B.knees) boneHit(b, 0, 0); for (let i = 0; i < 2; i++) footHit(feet[i], i, 0, 0); };
       if (!fall.kind) gap = 0;
-      const settle = () => { for (let pass = 0, last = bail || carry ? 11 : 4; pass <= last; pass++) {
+      const settle = () => { for (let pass = 0, last = swinging ? 15 : bail || carry ? 11 : 4; pass <= last; pass++) {
         solve(); let ox = 0, oy = 0;
         if (!pass && fall.kind === 'tumble' && (over || landed < 1)) { reach(); if (hit.d < .55) { const d = Math.max(0, hit.d), away = Math.max((1 - d / .55) * (1 - landed) * PULL * dt, gap - hit.d - Math.sqrt(2 * 140 * d) * dt); ox = hit.x * away; oy = hit.y * away; } }   // a falling body keeps off the ramp before it touches it, and brakes in time when the two close in on each other
         if (slide && !pass) { hit.d = 1; for (const b of B.knees) boneHit(b, 0, 0); if (hit.d < 1) { const pull = Math.min(hit.d * slide, late ? 0 : (2.2 + rush) * dt); ox = -hit.x * pull; oy = -hit.y * pull; } }   // knee pads glide on the surface
@@ -1476,6 +1562,7 @@
           if (hit.d > -1e-4) break; ox -= hit.x * hit.d; oy -= hit.y * hit.d;
         }
         const far = Math.hypot(ox, oy); if (far < 5e-4) break;
+        if (swinging && pass > 7 && pass < last) { ox *= .5; oy *= .5; }   // at the corner of the tube two answers can take turns: meet in the middle
         push.x += ox; push.y += oy; if (pass === last) { rider.position.x += ox; rider.position.y += oy; }
       } };
       if (!bail || !chase.on || snap || !(dt > 0)) settle();
@@ -1496,7 +1583,9 @@
         if (fall.kind) { reach(); gap = hit.d; }
         hit.d = 1; for (const b of B.knees) boneHit(b, 0, 0); kneel = hit.d; reach(); lowest = hit.d;
       }
-      if (num(st.time, 0) !== clock && dt > 0) { midVel.copy(midWas); midWas.copy(rider.position).sub(push).addScaledVector(tA.copy(Y_).applyQuaternion(qBody), MIDDLE); if (snap) { midVel.set(0, 0, 0); rootVel.copy(midVel); } else { midVel.subVectors(midWas, midVel).divideScalar(dt); rootVel.copy(rider.position).sub(rootWas).divideScalar(dt); } clock = num(st.time, 0); } if (dt > 0) { tC.copy(Y_).applyQuaternion(qBody).multiplyScalar(MIDDLE).add(rider.position); if (snap) drift.set(0, 0, 0); else drift.subVectors(tC, centre).divideScalar(dt); centre.copy(tC); } rootWas.copy(rider.position); baseWas.copy(rootPos); pushWas.copy(push); qWas.copy(qBody); if (!cop.on && !bail && !mixer.k && !fall.kind && !late) chase.on = false; for (let i = 0; i < 2; i++) { footWas[i].copy(feet[i].at); footQ[i].copy(feet[i].q); }
+      if (num(st.time, 0) !== clock && dt > 0) { midVel.copy(midWas); midWas.copy(rider.position).sub(push).addScaledVector(tA.copy(Y_).applyQuaternion(qBody), MIDDLE); if (snap) { midVel.set(0, 0, 0); rootVel.copy(midVel); } else { midVel.subVectors(midWas, midVel).divideScalar(dt); rootVel.copy(rider.position).sub(rootWas).divideScalar(dt); } clock = num(st.time, 0); } if (dt > 0) { tC.copy(Y_).applyQuaternion(qBody).multiplyScalar(MIDDLE).add(rider.position); if (snap) drift.set(0, 0, 0); else drift.subVectors(tC, centre).divideScalar(dt); centre.copy(tC); } ride(rootPos.x, rootPos.y); swing.goal.copy(rootPos); swing.goal.x += SD.x * MIDDLE; swing.goal.y += SD.y * MIDDLE;
+      for (let i = 0; i < 2; i++) { tC.copy(shoulders[i]).multiplyScalar(SCALE).applyQuaternion(qBody).add(rider.position); if (dt > 0) { if (snap) swing.shV[i].set(0, 0, 0); else swing.shV[i].subVectors(tC, swing.sh[i]).divideScalar(dt); } swing.sh[i].copy(tC); swing.feet[i].copy(feet[i].at).sub(rider.position).applyQuaternion(qInv); swing.fq[i].copy(qInv).multiply(feet[i].q); }
+      rootWas.copy(rider.position); baseWas.copy(rootPos); pushWas.copy(push); qWas.copy(qBody); if (!cop.on && !bail && !mixer.k && !fall.kind && !late) chase.on = false; for (let i = 0; i < 2; i++) { footWas[i].copy(feet[i].at); footQ[i].copy(feet[i].q); }
     }
 
     // ───────── shadow decal, bent to the transition
