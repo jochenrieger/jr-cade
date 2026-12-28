@@ -17,7 +17,7 @@ Where the arcade started: the real ramp at the Heusenstamm skatepark, with skate
 | 03 | **Heusenstamm BMX** | BMX on the measured mini ramp: articulated rigid-body bike (Rapier), tabletops, barspins, tailwhips | [README](games/heusi-bmx/README.md) · [Physics](games/heusi-bmx/docs/PHYSICS.md) |
 | 04 | **Heusi Königssturz** | Inked-comic boss fight on the vert: tricks load the hits that knock a pomegranate king off his chain, and every run ends as a comic page | [README](games/heusi-koenigssturz/README.md) · [Physics](games/heusi-koenigssturz/docs/PHYSICS.md) |
 | 05 | **Heusi Flow** | Comic vert trick session with real pump rhythm, coping grinds, same-wall airs and ranked lines | [README](games/heusi-flow/README.md) · [Physics](games/heusi-flow/docs/PHYSICS.md) |
-| 06 | **Heusi Rollerskate 2** | Cel-shaded comic vert with physics-first quad skating: speed comes only from leg timing in the transitions, tucks speed up spins and flips, adaptive synth-punk | [README](games/heusi-rollerskate-2/README.md) · [Physics](games/heusi-rollerskate-2/docs/PHYSICS.md) |
+| 06 | **Heusi Rollerskate 2** | Inked comic vert on quad skates with real pump physics: coping grinds, slides and handplants, hold-to-turn spins and flips with honest landings, a 90-second run that ends as a comic cover | [README](games/heusi-rollerskate-2/README.md) · [Physics](games/heusi-rollerskate-2/docs/PHYSICS.md) |
 
 ## The Juno Trilogy
 
